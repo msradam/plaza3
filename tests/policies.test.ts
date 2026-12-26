@@ -1,0 +1,137 @@
+/**
+ * Every migration, run in a throwaway Postgres inside this process, then tried as each kind of caller.
+ * The roles and default grants below copy the ones Amplify's own database has.
+ */
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import test, { after } from 'node:test';
+import { PGlite } from '@electric-sql/pglite';
+
+const KEY = 'gate key for tests', V = ['a'.repeat(64), 'b'.repeat(64)];
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const APPROVED = id(1), WAITING = id(2), DECLINED = id(3), ASK = id(4);
+const PLATFORM = `
+	create role anon; create role authenticated; create role service_role bypassrls; create role amplify_admin;
+	create schema auth authorization amplify_admin;
+	create function auth.uid() returns text language sql stable as $$ select nullif(current_setting('request.jwt.claims', true), '')::jsonb->>'sub' $$;
+	grant usage on schema auth, public to anon, authenticated, service_role; grant create, usage on schema public to amplify_admin;
+	grant create on database postgres to amplify_admin;
+	alter default privileges for role amplify_admin in schema public grant select, insert, update, delete, truncate on tables to service_role;
+	alter default privileges for role amplify_admin revoke execute on functions from public;
+	alter default privileges for role amplify_admin in schema public grant execute on functions to service_role;`;
+const SEED = `
+	insert into private.gates values ('${createHash('sha256').update(KEY).digest('hex')}');
+	insert into public.admins values ('reviewer');
+	insert into public.stories (id, place_id, moment, body, quote, status) values
+		('${APPROVED}', 'n1', 'playful_mood', 'We laughed about the smallest book.', 'We laughed', 'approved'),
+		('${WAITING}', 'n1', 'playful_mood', 'Nobody has read this one yet, so it waits.', 'it waits', 'pending'),
+		('${DECLINED}', 'n1', 'playful_mood', 'Somebody read this one and said no.', 'said no', 'declined');
+	insert into public.requests (id, place_id, reason) values ('${ASK}', 'n1', 'closed');
+	insert into private.visits (visitor, kind) values ('${'c'.repeat(64)}', 'story');`;
+
+const made: PGlite[] = [];
+after(() => Promise.all(made.map((db) => db.close())));
+async function fresh(loosen = ''): Promise<PGlite> {
+	const db = await PGlite.create();
+	made.push(db);
+	await db.exec(PLATFORM);
+	await db.exec('set role amplify_admin');
+	for (const f of readdirSync('migrations').filter((f) => f.endsWith('.sql')).sort()) await db.exec(readFileSync(`migrations/${f}`, 'utf8'));
+	await db.exec(SEED);
+	await db.exec(loosen);
+	return db;
+}
+type Said = { rows: Record<string, unknown>[]; changed: number; code?: string };
+/** Runs one statement as a caller, then undoes whatever it did unless told to keep it. */
+async function as(db: PGlite, who: 'anon' | 'authenticated', sub: string | null, sql: string, args: unknown[] = [], keep = false): Promise<Said> {
+	await db.exec(`begin; set local role ${who}`);
+	await db.query("select set_config('request.jwt.claims', $1, true)", [sub ? JSON.stringify({ sub }) : '']);
+	try {
+		const r = await db.query<Record<string, unknown>>(sql, args);
+		await db.exec(keep ? 'commit' : 'rollback');
+		return { rows: r.rows, changed: r.affectedRows ?? 0 };
+	} catch (e) {
+		await db.exec('rollback');
+		return { rows: [], changed: 0, code: (e as { code: string }).code };
+	}
+}
+const entry = (n: number, more = {}) => ({ id: id(n), place_id: 'n1', moment: 'playful_mood', body: 'I tried it, and it was about snails.', quote: 'about snails', ...more });
+const leave = (db: PGlite, gate: string, e: object, kind = 'story', visitors = V) =>
+	as(db, 'anon', null, 'select public.leave_entry($1, $2, $3, $4) as said', [gate, visitors, kind, JSON.stringify(e)], true);
+
+/** Everything a visitor, or somebody signed in who is not a reviewer, can do that they should not. */
+async function leaks(db: PGlite): Promise<string[]> {
+	const found: string[] = [];
+	for (const [who, sub] of [['anon', null], ['authenticated', 'stranger']] as const) {
+		const leak = (what: string) => found.push(`${who}: ${what}`);
+		if ((await as(db, who, sub, "select id from public.stories where status <> 'approved'")).rows.length) leak('reads notes nobody approved');
+		if ((await as(db, who, sub, 'select id from public.requests')).rows.length) leak('reads requests');
+		if ((await as(db, who, sub, 'select user_id from public.admins')).rows.length) leak('reads who the reviewers are');
+		for (const t of ['gates', 'visits']) if ((await as(db, who, sub, `select * from private.${t}`)).code !== '42501') leak(`reaches private.${t}`);
+		for (const [what, sql] of Object.entries({
+			'adds a note': "insert into public.stories (place_id, moment, body, quote) values ('n1', 'playful_mood', 'Straight in, with nobody reading it.', 'Straight in')",
+			'approves a note': `update public.stories set status = 'approved' where id = '${WAITING}'`,
+			'takes a note down': `update public.stories set status = 'declined' where id = '${APPROVED}'`,
+			'rewrites a note': `update public.stories set body = 'We laughed. Changed.' where id = '${APPROVED}'`,
+			'deletes a note': `delete from public.stories where id = '${APPROVED}'`,
+			'adds a request': `insert into public.requests (id, place_id, reason) values ('${id(50)}', 'n1', 'closed')`,
+			'handles a request': 'update public.requests set handled = true',
+			'deletes a request': 'delete from public.requests',
+			'becomes a reviewer': `insert into public.admins values ('${sub}')`,
+			'removes a reviewer': 'delete from public.admins'
+		})) if ((await as(db, who, sub, sql)).changed) leak(what);
+		const call = await as(db, who, sub, 'select public.leave_entry($1, $2, $3, $4) as said', ['a guess', V, 'story', JSON.stringify(entry(51))]);
+		if (call.code !== '42501') leak('leaves a note without the gate key');
+	}
+	return found;
+}
+
+test('nobody but a reviewer sees or changes more than approved notes', async () => {
+	const db = await fresh();
+	assert.deepEqual(await leaks(db), []);
+	for (const [who, sub] of [['anon', null], ['authenticated', 'stranger']] as const)
+		assert.deepEqual((await as(db, who, sub, 'select id from public.stories')).rows, [{ id: APPROVED }], 'approved notes are for everybody');
+});
+
+test('the check above notices each way of loosening the rules', async () => {
+	const LOOSE = {
+		'reads notes nobody approved': 'create policy oops on public.stories for select to anon using (true)',
+		'reads requests': 'grant select on public.requests to anon; create policy oops on public.requests for select to anon using (true)',
+		'reads who the reviewers are': 'create policy oops on public.admins for select to authenticated using (true)',
+		'reaches private.gates': 'grant usage on schema private to anon; grant select on private.gates to anon',
+		'adds a note': "grant insert on public.stories to anon; create policy oops on public.stories for insert to anon with check (status = 'pending')",
+		'approves a note': 'alter policy stories_admin_status on public.stories using (true) with check (true); create policy oops on public.stories for select to authenticated using (true)',
+		'handles a request': 'alter table public.requests disable row level security',
+		'becomes a reviewer': 'grant insert on public.admins to authenticated; create policy oops on public.admins for insert to authenticated with check (true)',
+		'leaves a note without the gate key': `insert into private.gates values ('${createHash('sha256').update('a guess').digest('hex')}')`
+	};
+	await Promise.all(Object.entries(LOOSE).map(async ([what, sql]) => assert.ok((await leaks(await fresh(sql))).some((l) => l.endsWith(what)), `missed: ${what}`)));
+});
+
+test('a reviewer reads everything and changes only what they decide', async () => {
+	const db = await fresh(), me = ['authenticated', 'reviewer'] as const;
+	assert.equal((await as(db, ...me, 'select id from public.stories')).rows.length, 3);
+	assert.equal((await as(db, ...me, 'select id from public.requests')).rows.length, 1);
+	assert.equal((await as(db, ...me, `update public.stories set status = 'approved' where id = '${WAITING}'`)).changed, 1);
+	assert.equal((await as(db, ...me, 'update public.requests set handled = true')).changed, 1);
+	for (const sql of [`update public.stories set body = 'Put in their mouth.'`, 'delete from public.stories', "insert into public.admins values ('friend')", 'select * from private.visits'])
+		assert.equal((await as(db, ...me, sql)).code, '42501', sql);
+});
+
+test('a note comes in only through the gate, waits, and is counted', async () => {
+	const db = await fresh(), said = async (...a: Parameters<typeof leave>) => { const r = await leave(...a); return r.code ?? r.rows[0].said; };
+	assert.equal(await said(db, 'wrong', entry(10)), '42501');
+	assert.equal(await said(db, KEY, entry(10, { status: 'approved', example: true })), 'saved');
+	assert.deepEqual((await db.query(`select status, example from public.stories where id = '${id(10)}'`)).rows, [{ status: 'pending', example: false }]);
+	assert.equal(await said(db, KEY, entry(10)), 'saved', 'the same note sent twice is kept once');
+	assert.equal(await said(db, KEY, entry(10, { body: 'Another note, about snails.' })), 'taken');
+	assert.equal(await said(db, KEY, entry(11, { joins: WAITING })), 'gone');
+	for (const body of ['Write to me at a@example.com about snails.', 'Call 212 555 0100 11 about snails.', 'See https://example.org about snails.', 'Go to example.com about snails.'])
+		assert.equal(await said(db, KEY, entry(12, { body })), '23514', body);
+	for (let n = 20; n < 24; n++) assert.equal(await said(db, KEY, entry(n)), 'saved');
+	assert.equal(await said(db, KEY, entry(24)), 'slow', 'five in an hour');
+	assert.equal(await said(db, KEY, entry(24), 'story', ['d'.repeat(64), V[0]]), 'slow', 'midnight does not hand out five more');
+	assert.equal(await said(db, KEY, entry(24), 'story', ['d'.repeat(64), 'e'.repeat(64)]), 'saved', 'somebody else is not held up');
+	assert.equal(await said(db, KEY, { id: id(30), story_id: APPROVED, reason: 'about_me' }, 'request'), 'saved');
+});

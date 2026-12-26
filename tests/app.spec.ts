@@ -1,0 +1,92 @@
+import { gzipSync } from 'node:zlib';
+import { BOX, expect, fits, kind, open, test, wish } from './page.ts';
+
+test('nothing typed, and no location, leaves the browser', async ({ page, context }) => {
+	const sent: string[] = [];
+	page.on('request', (r) => sent.push(`${r.url()} ${r.postData() ?? ''} ${JSON.stringify(r.headers())}`));
+	await context.grantPermissions(['geolocation']);
+	await context.setGeolocation({ latitude: 40.72917, longitude: -73.98713 });
+	await open(page);
+	expect(await wish(page, 'zebra coffee near me')).toMatch(/^A cafe (right by you|0\.\d miles from you)/);
+	await page.getByRole('button', { name: 'Try another place' }).click();
+	await expect(page.locator('.step h2')).toBeVisible();
+	expect(sent.length).toBeGreaterThan(5);
+	expect(sent.filter((s) => /zebra|40\.72|73\.98/.test(s))).toEqual([]);
+});
+test('the card says only what had a part in it', async ({ page }) => {
+	await open(page);
+	expect(await wish(page, 'coffee in Harlem')).toBe('A cafe in Harlem.');
+	expect(await page.locator('.step').innerText()).toContain('Cafe, Harlem');
+	await open(page);
+	expect(await wish(page, 'not a cafe')).toBe('Not a cafe.');
+	for (let i = 0; i < 4; i++) {
+		expect(await kind(page)).not.toBe('Cafe');
+		const was = page.url();
+		await page.getByRole('button', { name: 'Try another place' }).click();
+		await expect(page).not.toHaveURL(was);
+	}
+	await open(page);
+	expect(await wish(page, 'laughing')).toBe('Something that may be good for a laugh.');
+	expect(await fits(page)).toBe(true);
+	await open(page);
+	await page.locator('form.wish button.pill').click();
+	await page.waitForURL(/go=/);
+	await expect(page.locator('.plan')).toHaveText('A little thing to try');
+});
+test('a kind the city does not have is said before something else is given', async ({ page }) => {
+	await open(page, '/la');
+	expect(await wish(page, 'chess')).toMatch(/^We have no game cafes in Los Angeles\. Here is a (cafe|library|bookstore) instead\./);
+});
+test('somebody who keeps their location to themselves still gets a place', async ({ page }) => {
+	await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (_, no) => no?.({ code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError); });
+	await open(page);
+	expect(await wish(page, 'a library nearby')).toBe('We do not know where you are, so this is from all of New York. A library.');
+});
+test('a plan is kept, asked about once, and answered', async ({ page }) => {
+	await open(page);
+	await page.locator('form.wish button.pill').click();
+	await page.getByRole('link', { name: 'Take this with me' }).click();
+	await page.waitForURL(/card=1/);
+	await expect(page.locator('.plan')).toHaveText('Your little plan');
+	expect(await fits(page)).toBe(true);
+	await page.clock.setFixedTime(new Date('2027-01-11T17:00:00-05:00'));
+	await page.goto('/');
+	await page.getByRole('button', { name: 'I did' }).click();
+	await expect(page.getByRole('heading', { name: 'Nice. That was the whole plan.' })).toBeVisible();
+	await page.reload();
+	await expect(page.locator('#starters')).toBeVisible();
+	await expect(page.locator('.ask')).toHaveCount(0);
+});
+test('words that say nothing get a kind answer, and the city menu closes with Escape', async ({ page }) => {
+	await open(page);
+	await page.getByLabel(BOX).fill('asdfgh');
+	await expect(page.getByText('Not sure what that means')).toBeVisible();
+	await page.locator('.cities summary').click();
+	await expect(page.locator('.cities[open]')).toHaveCount(1);
+	await page.keyboard.press('Escape');
+	await expect(page.locator('.cities[open]')).toHaveCount(0);
+	expect(await fits(page)).toBe(true);
+});
+test('a note that was taken down is gone', async ({ page }) => {
+	await page.goto('/?story=00000000-0000-4000-8000-000000000099');
+	await expect(page.getByRole('heading', { name: 'That note is not here' })).toBeVisible();
+});
+test('without scripts the button still deals a place', async ({ browser }) => {
+	const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
+	await page.goto('/');
+	await page.locator('form.wish button.pill').click();
+	// The server goes by the real time, and late at night nothing may be open.
+	await expect(page).toHaveURL(/\?go=(none|[nwr]\d+&try=\w+-\d+)$/);
+	await page.context().close();
+});
+test('the first page stays light', async ({ page, browserName }) => {
+	test.skip(browserName !== 'chromium', 'the files are the same in every browser');
+	const scripts = new Map<string, Promise<Buffer>>();
+	page.on('response', (r) => { if (new URL(r.url()).pathname.endsWith('.js')) scripts.set(r.url(), r.body()); });
+	await open(page);
+	await page.waitForLoadState('networkidle');
+	const sizes = (await Promise.all([...scripts.values()])).filter((b) => !b.includes('maplibregl-')).map((b) => gzipSync(b).length);
+	const kb = sizes.reduce((a, b) => a + b, 0) / 1000;
+	console.log(`scripts on the first page: ${kb.toFixed(0)} KB compressed, ${sizes.length} files`);
+	expect(kb).toBeLessThan(125);
+});

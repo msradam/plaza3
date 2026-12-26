@@ -10,8 +10,8 @@ No account, no ratings, no tracking.
 
 ## What it does
 
-- **Surprise me** only picks places whose opening hours we can read and that stay open for at least 45 minutes more. Holidays and unclear hours count as unknown, so those places are never picked.
-- **What are you in the mood for?** The cover repaints itself as you type, and open places that fit light up in a list and on the map.
+- **Surprise me** only picks places whose opening hours we can read and that stay open for at least 45 minutes more, or 90 when there is a choice. Holidays and unclear hours count as unknown, so those places are never picked.
+- **What are you in the mood for?** The cover repaints itself as you type, and open places that fit light up in a list and on the map. It knows this city's neighborhoods, so "coffee in Harlem" stays within a mile of Harlem when it can, and "not a cafe" never gives a cafe. The card then says only what had a part in the choice.
 - **Seven cities**, each at its own address, such as `/la`. Opening hours follow that city's clock. A link to a place opens in the right city, and Near me says when you are closer to another one.
 - **Little plans** stay on your device until you finish with them.
 - **Notes** are one or two sentences. A person checks each one before it is public.
@@ -68,12 +68,16 @@ aws amplifygen3 local db query "$(node --env-file=.env.local scripts/gate.ts)"
 Checks:
 
 ```sh
-pnpm check   # types
-pnpm test    # logic
-pnpm build
+pnpm exec playwright install   # once, for the three test browsers
+pnpm verify                    # everything below, in order
+pnpm check                     # types
+pnpm test                      # logic, database rules, and a simulated week
+pnpm test:browser              # a production build in Chromium, WebKit and Firefox
 ```
 
-The unit tests cover opening hours, picking a place, mood reading, plans, notes and the server's checks. Browser tests and axe accessibility checks were run by hand against Chromium at phone and desktop sizes and are not in this repository. Safari, Firefox and screen readers have not been tested yet.
+None of these needs an AWS account. The database tests run every migration in a Postgres inside the test, then try to read and write as a visitor, as somebody signed in and as a reviewer. They also loosen the rules nine ways and check that each one is noticed. The simulated week deals about 36,000 places in the seven cities and fails if one is refused, farther than it had to be, about to close while another stays open, or given a reason that is not true. The browser tests use a stand-in for the database, which they also make refuse and hang, and run axe on 13 pages at two sizes.
+
+Real phones and screen readers have not been tested yet, and WebKit is close to Safari but is not Safari.
 
 ## Privacy and safety
 
@@ -96,7 +100,7 @@ This table compares each method with the average of the two larger models, on pl
 | | 1,000 random reviews | 1,062 harder reviews |
 | --- | --- | --- |
 | Small model, untrained | 0.45 | 0.58 |
-| Browser word list (101 KB) | 0.59 | 0.74 |
+| Browser word list (101 KB) | 0.60 | 0.73 |
 | Full word counting | 0.70 | 0.79 |
 | Larger 4B model, untrained | 0.70 | 0.79 |
 | **Small model, trained** | **0.88** | **0.91** |

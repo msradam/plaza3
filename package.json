@@ -14,13 +14,19 @@
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-		"test": "node --test"
+		"test": "node --test",
+		"test:browser": "playwright test",
+		"verify": "pnpm check && pnpm test && pnpm test:browser"
 	},
 	"devDependencies": {
 		"@aws-amplifygen3/adapter-sveltekit": "^1.0.1",
+		"@electric-sql/pglite": "0.6.4",
+		"@playwright/test": "1.66.1",
 		"@sveltejs/kit": "^3.2.0",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@types/node": "^24.19.5",
+		"axe-core": "4.14.1",
+		"opening_hours": "3.16.0",
 		"svelte": "^5.57.3",
 		"svelte-check": "^4.7.8",
 		"typescript": "^6.0.3",
