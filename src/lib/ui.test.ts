@@ -4,7 +4,7 @@ import type { Area, Place, Story } from './data.ts';
 import { asking, pickTry, TRIES, trying } from './tries.ts';
 import { cityAt, visit } from './city.ts';
 import { openNow } from './opening.ts';
-import { beginning, deal, due, few, findAreas, followers, miles, named, nearest, oneOff, pairs, planHref, sentences, together, when, type Plan } from './ui.ts';
+import { beginning, deal, due, few, findAreas, followers, miles, reason, nearest, oneOff, pairs, planHref, sentences, together, when, type Plan } from './ui.ts';
 import { around, arrive, blank, findPlaces, hasContact, headline, look, openFirst, recent, string, type Mine } from './ui.ts';
 
 test('around finds the phrase, or leaves the words whole', () => {
@@ -106,7 +106,7 @@ test('only places surely open for a while are ever dealt', () => {
 	for (let i = 0; i < 30; i++) {
 		assert.equal(deal(all, now, { not: ['yes'] })!.place.id, 'books');
 		assert.equal(deal(all, now, { from: [-74, 40.7] })!.place.id, 'yes');
-		assert.equal(deal(all, now, { order: ['shut', 'books'] })!.place.id, 'books');
+		assert.equal(deal(all, now, { order: ['shut', 'books', 'odd', 'yes'] })!.place.id, 'books');
 	}
 	assert.ok(deal(all, now, { not: ['yes', 'books'] }), 'starts over once every place has been dealt');
 });
@@ -187,11 +187,6 @@ test('hours follow the clock of the city, and links stay in it', () => {
 });
 
 test('what somebody names or feels like shapes what is dealt', () => {
-	assert.deepEqual(named('board games and laughing'), ['game']);
-	assert.deepEqual(named('coffee near a bookshop').sort(), ['book', 'cafe']);
-	assert.deepEqual(named('a quiet corner to read my book, no games'), []);
-	assert.deepEqual(named('un café'), ['cafe']);
-	assert.deepEqual(named('steak'), []);
 	for (let r = 0; r < 1; r += 0.01) assert.ok(!['library-5', 'library-7'].includes(pickTry('library', r, 'playful_mood')));
 	assert.equal(asking('book-3@n1', 'Unnameable Books'), 'Did you find the tiniest book at Unnameable Books?');
 	assert.equal(asking('0000-1', 'X'), 'Did you make it to X?');
@@ -200,4 +195,29 @@ test('what somebody names or feels like shapes what is dealt', () => {
 	for (let i = 0; i < 40; i++) assert.equal(deal(all, now, { kinds: ['game'], order: ['l', 'c', 'g'] })!.place.id, 'g');
 	assert.notEqual(deal(all, now, { kinds: ['game'], not: ['g'] })!.place.id, 'g', 'other kinds once those are used up');
 	for (const kind of ['book', 'cafe', 'library', 'game', 'any'] as const) TRIES[kind].forEach((_, i) => assert.match(asking(`${kind}-${i + 1}@n1`, 'X'), /^Did you (?!make it).+ at X\?$/));
+});
+
+test('a deal stays close, leaves time, and never gives what was refused', () => {
+	const now = new Date('2026-12-21T14:00:00-05:00'), HARLEM = ['Harlem', -73.95, 40.81] as Area;
+	/** `north` is in miles from the middle of Harlem. */
+	const p = (id: string, north: number, more: Partial<Place> = {}): Place => ({ id, name: id, kind: 'cafe', at: [-73.95, 40.81 + north / 69.1], hours: 'Mo-Su 09:00-22:00', ...more });
+	const each = (some: Place[], want: Parameters<typeof deal>[2]) => new Set(Array.from({ length: 60 }, () => deal(some, now, want)?.place.id));
+	const all = [p('in', 0.9, { area: 'Harlem' }), p('next', 0.6, { area: 'Other' }), p('two', 1.5), p('far', 5), p('book', 1.4, { kind: 'book' }), p('brief', 0.1, { area: 'Harlem', hours: 'Mo-Su 09:00-15:00' })];
+	assert.deepEqual([...each(all, { areas: [HARLEM] })], ['in'], 'in the neighborhood before next to it, and not one about to close');
+	assert.deepEqual([...each(all, { areas: [HARLEM], not: ['in'] })], ['next']);
+	assert.deepEqual([...each([all[5]], { areas: [HARLEM] })], ['brief'], 'the brief one when there is no other');
+	assert.deepEqual([...each(all, { areas: [HARLEM], refused: ['cafe'] })], ['book']);
+	assert.equal(deal(all, now, { refused: ['cafe', 'book'] }), null);
+	assert.deepEqual([...each(all, { avoid: ['Harlem', 'Other'], from: [-73.95, 40.81], refused: ['book'] })], ['two']);
+	assert.deepEqual([...each([p('late', 0.45, { hours: 'Mo-Su 09:00-14:50' })], { from: [-73.95, 40.81] })], [undefined], 'the walk has to fit too');
+	assert.deepEqual([...each([p('b', 5), p('a', 4)], { areas: [HARLEM] })], ['a'], 'only the nearest beyond two miles');
+	const says = (some: Place[], want: Parameters<typeof deal>[2] = {}) => reason(deal(some, now, want)!, { ...want, city: 'New York', has: new Set(['cafe', 'book', 'library']) });
+	const one = [p('in', 0.2, { area: 'Harlem' })];
+	assert.equal(says(one), '');
+	assert.equal(says(one, { kinds: ['cafe'], areas: [HARLEM], mood: 'playful_mood', order: ['in'] }), 'A cafe in Harlem. Maybe good for a laugh.');
+	assert.equal(says(one, { mood: 'playful_mood', order: ['x', 'y', 'z', 'in'] }), '', 'a place that suits a mood less than most is not said to suit it');
+	assert.equal(says(one, { kinds: ['game', 'library'] }), 'We have no game cafes in New York. We found no libraries open right now. Here is a cafe instead.');
+	assert.equal(says(one, { from: [-73.95, 40.81] }), 'A cafe 0.2 miles from you.');
+	assert.equal(says([all[4], ...one], { areas: [HARLEM], refused: ['cafe'] }), 'Not a cafe, 1.4 miles from Harlem.');
+	assert.equal(says([all[4], ...one], { kinds: ['cafe'], not: ['in'] }), 'You have seen the cafes open right now. Here is a bookstore instead.');
 });

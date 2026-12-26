@@ -65,12 +65,16 @@ function clock(minute: number): string {
 
 const clocks = new Map<string, Intl.DateTimeFormat>();
 const clockIn = (timeZone: string) => new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'long', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
+let last = { at: NaN, zone: '', time: { day: 0, minute: 0, date: 0 } };
 /** The weekday with Monday as 0, the minute of the day, and the date as midnight UTC so it can be counted from. */
 export function cityTime(now: Date): { day: number; minute: number; date: number } {
+	// Thousands of places are asked about at one moment, and working out the city's clock is the slow part.
+	if (last.at === now.getTime() && last.zone === CITY.zone) return last.time;
 	let inCity = clocks.get(CITY.zone);
 	if (!inCity) clocks.set(CITY.zone, (inCity = clockIn(CITY.zone)));
 	const part = Object.fromEntries(inCity.formatToParts(now).map((p) => [p.type, p.value]));
-	return { day: LONG.indexOf(part.weekday), minute: Number(part.hour) * 60 + Number(part.minute), date: Date.UTC(+part.year, +part.month - 1, +part.day) };
+	last = { at: now.getTime(), zone: CITY.zone, time: { day: LONG.indexOf(part.weekday), minute: Number(part.hour) * 60 + Number(part.minute), date: Date.UTC(+part.year, +part.month - 1, +part.day) } };
+	return last.time;
 }
 
 /** US federal holidays, the weekday they are observed on, Christmas Eve and New Year's Eve. Takes a date as midnight UTC. */

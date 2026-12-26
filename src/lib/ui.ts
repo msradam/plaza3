@@ -1,6 +1,7 @@
+import type { Asked } from './ask.ts';
 import type { Area, Kind, Part, Place, Story } from './data.ts';
 import { ROOT } from './city.ts';
-import type { Eight } from './moments.ts';
+import { MOMENTS, type Eight } from './moments.ts';
 import { openFor, openNow } from './opening.ts';
 import { pickTry } from './tries.ts';
 
@@ -200,45 +201,92 @@ export const due = (plans: Plan[], now: number): Plan | undefined =>
 	plans.filter((p) => !p.told && !p.went && now - p.at >= 2 * HOUR && (!p.asked || now - p.asked >= 20 * HOUR) && now - p.at < 30 * 24 * HOUR).sort((a, b) => a.at - b.at)[0];
 export const planHref = (p: Plan): string => (p.story ? `${ROOT}?story=${p.story}&card=1` : `${ROOT}?go=${p.place}&try=${p.id.split('@')[0]}&card=1`);
 
-/** The least time a place must still be open for us to send somebody there. */
-const LEFT = 45;
+/** The least time a place must still be open for us to send somebody there, and the time we would rather have. */
+const LEFT = 45, RATHER = 90;
+/** Minutes to walk a mile, with something added because streets are not straight lines. */
+const WALK = 25;
 /** Some corner shops are mapped as cafes. They stay on the map, but nobody is sent to one by surprise. */
 const SHOP = /\b(market|juice|deli)\b/i;
 const OFTEN: Record<Kind, number> = { cafe: 4, book: 3, library: 2, game: 1 };
-const NAMED: Record<Kind, RegExp> = {
-	game: /(?<!\b(?:no|not|without) )\b(?:board ?games?|games?|gaming|chess|checkers|dice|puzzles?)\b/i,
-	library: /(?<!\b(?:no|not|without) )\blibrar(?:y|ies)\b/i,
-	book: /(?<!\b(?:no|not|without) )\b(?:books|book ?(?:shops?|stores?))\b/i,
-	cafe: /(?<!\b(?:no|not|without) )\b(?:coffee|cafes?|cafés?|espresso|latte|cappuccino|tea)(?![\p{L}])/iu
-};
-/** The kinds of place somebody named outright. "My book" is something to bring, so only "books" and shops count. */
-export const named = (wish: string): Kind[] => (Object.keys(NAMED) as Kind[]).filter((k) => NAMED[k].test(wish));
 
-/**
- * One place that is surely open for a while, and something to try there. Null when no place is.
- * `kinds` is what they named, and wins when one of those is open. `order` is places by how well they suit a wish, best first. `from` is where the person is, if they pressed for it. `not` is places already dealt.
- */
-export function deal(places: Iterable<Place>, now: Date, { kinds = [], mood, order, from, not = [], random = Math.random }: { kinds?: Kind[]; mood?: Eight | null; order?: string[]; from?: [number, number] | null; not?: string[]; random?: () => number } = {}): { place: Place; name: string } | null {
-	let open = [...places].filter((p) => !SHOP.test(p.name) && (openFor(p.hours, now) ?? 0) >= LEFT);
-	if (from) { const near = open.filter((p) => miles(from, p.at) < 2); if (near.length) open = near; }
-	const fresh = open.filter((p) => !not.includes(p.id));
-	if (fresh.length) open = fresh;
-	const asked = open.filter((p) => kinds.includes(p.kind));
-	if (asked.length) open = asked;
-	let best = false;
-	if (order?.length) {
-		const rank = new Map(order.map((id, i) => [id, i])), known = open.filter((p) => rank.has(p.id)).sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
-		if (known.length) { open = known.slice(0, 8); best = true; }
-	} else {
+export type Want = Partial<Pick<Asked, 'kinds' | 'refused' | 'areas' | 'avoid'>> & {
+	mood?: Eight | null;
+	/** Places by how well they suit the mood, best first. */
+	order?: string[];
+	/** Where the person is, if they pressed for it. A neighborhood they name comes before it. */
+	from?: [number, number] | null;
+	/** Places already dealt. */
+	not?: string[];
+	random?: () => number;
+};
+/** A dealt place, what to try there, and what had a part in choosing it. */
+export type Dealt = {
+	place: Place; name: string;
+	kind: boolean; mood: boolean;
+	/** The neighborhood it was measured from, and how far that is in miles. */
+	area?: string; far?: number;
+	/** Kinds they named, when this is not one of them. `spent` is true when that is because each one within reach has been dealt. */
+	missing: Kind[]; spent: boolean;
+};
+
+/** One place that is surely open for a while, and something to try there. Null when no place is. What they refused is never dealt. */
+export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused = [], areas = [], avoid = [], mood, order, from, not = [], random = Math.random }: Want = {}): Dealt | null {
+	const centers = areas.length ? areas.map(([name, ...at]) => ({ name, at })) : from ? [{ name: undefined, at: from }] : [];
+	const all = [...places].flatMap((place) => {
+		if (SHOP.test(place.name) || refused.includes(place.kind) || avoid.includes(place.area ?? '')) return [];
+		const left = openFor(place.hours, now) ?? 0;
+		if (left < LEFT) return [];
+		const near = centers.map((c) => ({ ...c, far: miles(c.at, place.at) })).sort((a, b) => a.far - b.far)[0];
+		const stay = left - (areas.length ? 0 : (near?.far ?? 0) * WALK);
+		return stay < LEFT ? [] : [{ place, stay, area: near?.name, far: near?.far ?? 0 }];
+	});
+	type One = (typeof all)[number];
+	// Only the better half for a mood can be said to suit it.
+	const good = new Set(order?.slice(0, Math.ceil(order.length / 2))), rank = new Map(order?.map((id, i) => [id, i]));
+	const fresh = (x: One) => !not.includes(x.place.id), named = (x: One) => kinds.includes(x.place.kind), suits = (x: One) => good.has(x.place.id);
+	// Each step is as far as we look before going further. Inside a named neighborhood comes before next to it.
+	const inside = (x: One) => x.place.area === x.area && x.far <= 1, within = (n: number) => (x: One) => x.far <= n;
+	const steps = !centers.length ? [[() => true]] : areas.length ? [[inside, within(1)], [within(2)]] : [[within(0.5)], [within(1)], [within(2)]];
+
+	function choose(some: One[]): { from: One[]; mood: boolean } | null {
+		for (const step of steps) {
+			const reach = some.filter(step.at(-1)!), long = reach.filter((x) => x.stay >= RATHER), pool = long.length ? long : reach;
+			for (const test of [suits, () => true]) for (const ring of step) { const found = pool.filter((x) => test(x) && ring(x)); if (found.length) return { from: found, mood: test === suits }; }
+		}
+		return null;
+	}
+	/** Past two miles there is no choosing, only the nearest. */
+	const closest = (some: One[]) => (some.length ? { from: [some.reduce((a, b) => (b.far < a.far ? b : a))], mood: false } : null);
+	const asked = all.filter(named), again = all.filter((x) => x.place.id !== not.at(-1));
+	const got = choose(asked.filter(fresh)) ?? choose(all.filter(fresh)) ?? choose(again) ?? choose(all) ?? closest(asked) ?? closest(all.filter(fresh)) ?? closest(all);
+	if (!got) return null;
+
+	let pool = got.from;
+	if (got.mood) pool = pool.sort((a, b) => rank.get(a.place.id)! - rank.get(b.place.id)!).slice(0, 8);
+	else {
 		// There are thirteen times as many cafes as bookstores, so the kind is drawn first.
-		const kinds = [...new Set(open.map((p) => p.kind))];
-		let r = random() * kinds.reduce((s, k) => s + OFTEN[k], 0);
-		const kind = kinds.find((k) => (r -= OFTEN[k]) < 0) ?? kinds[0];
-		open = open.filter((p) => p.kind === kind);
+		const some = [...new Set(pool.map((x) => x.place.kind))];
+		let r = random() * some.reduce((s, k) => s + OFTEN[k], 0);
+		const kind = some.find((k) => (r -= OFTEN[k]) < 0) ?? some[0];
+		pool = pool.filter((x) => x.place.kind === kind);
 	}
 	// Among the eight that suit best, the better ones come up more often.
-	const place = open[Math.floor(random() ** (best ? 2 : 1) * open.length)];
-	return place ? { place, name: pickTry(place.kind, random(), mood) } : null;
+	const one = pool[Math.floor(random() ** (got.mood ? 2 : 1) * pool.length)];
+	return { place: one.place, name: pickTry(one.place.kind, random(), got.mood ? mood : null), kind: named(one), mood: got.mood, ...(centers.length && { area: one.area, far: one.far }), missing: named(one) ? [] : kinds, spent: !named(one) && !!choose(asked) };
+}
+
+const ONE: Record<Kind, string> = { book: 'a bookstore', cafe: 'a cafe', library: 'a library', game: 'a game cafe' }, MANY: Record<Kind, string> = { book: 'bookstores', cafe: 'cafes', library: 'libraries', game: 'game cafes' };
+const either = (some: string[]) => some.join(' or ');
+/** Why this place, naming only what had a part in choosing it. Empty when nothing they said did. */
+export function reason({ place, kind, mood, area, far, missing, spent }: Dealt, { refused = [], mood: felt, city, has }: Pick<Want, 'refused' | 'mood'> & { city: string; /** The kinds this city has at all. */ has: Set<Kind> }): string {
+	const by = area ? `near ${area}` : far !== undefined ? 'near you' : 'right now';
+	const where = far === undefined ? '' : far > 1 ? `${far.toFixed(1)} miles from ${area ?? 'you'}` : area ? `${place.area === area ? 'in' : 'near'} ${area}` : far < 0.1 ? 'right by you' : `${far.toFixed(1)} miles from you`;
+	const none = missing.filter((k) => !has.has(k)), shut = missing.filter((k) => has.has(k)), names = (some: Kind[]) => either(some.map((k) => MANY[k]));
+	const sorry = [none.length && `We have no ${names(none)} in ${city}.`, shut.length && (spent ? `You have seen the ${names(shut)} open ${by}.` : `We found no ${names(shut)} open ${by}.`)];
+	const what = kind ? ONE[place.kind] : missing.length ? `Here is ${ONE[place.kind]}` : refused.length ? `Not ${either(refused.map((k) => ONE[k]))}` : where ? ONE[place.kind] : '';
+	const guess = mood && felt ? `${what ? 'Maybe good' : 'Something that may be good'} ${MOMENTS[felt].good}.` : '';
+	const main = [what, where].filter(Boolean).join(what.startsWith('Not') && where ? ', ' : ' ');
+	return [...sorry, main && `${main[0].toUpperCase()}${main.slice(1)}${missing.length ? ' instead' : ''}.`, guess].filter(Boolean).join(' ');
 }
 
 /** A few places that are open for a while, two of each kind, from all over the city. The same ones for the same moment. */

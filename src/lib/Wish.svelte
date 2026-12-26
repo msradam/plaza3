@@ -5,11 +5,15 @@
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { CALM, lean, loadWords, only, settle, type Lean } from './mood.ts';
 	import { MOMENTS, type Eight } from './moments.ts';
-	import { MOOD_LOOK, named } from './ui.ts';
+	import { ask } from './ask.ts';
+	import type { Area } from './data.ts';
+	import { MOOD_LOOK } from './ui.ts';
 	import Art from './Art.svelte';
 
 	type Props = {
 		text: string;
+		/** This city's neighborhoods, so that their names are not read as moods. */
+		areas: Area[];
 		/** The mood the cover is painted for. */
 		mood: Eight | null;
 		/** True while a place is being found. */
@@ -17,7 +21,7 @@
 		onread: (want: Lean | null, mood: Eight | null) => void;
 		onsurprise: () => void;
 	};
-	let { text = $bindable(), mood, busy, onread, onsurprise }: Props = $props();
+	let { text = $bindable(), areas, mood, busy, onread, onsurprise }: Props = $props();
 
 	let calm = CALM;
 	/** The text as it was last read, so pressing the button does not undo a mood they chose. */
@@ -30,6 +34,9 @@
 	onDestroy(() => { clearTimeout(pause); clearTimeout(wait); });
 	const { paint, drawing } = $derived(mood ? MOOD_LOOK[mood] : { paint: '#ff6a45', drawing: 'seats' as const });
 
+	/** Whether they said something plain enough to go by without a mood. */
+	const clear = (words: string) => { const { kinds, refused, areas: near, avoid, near: close } = ask(words, areas); return close || [kinds, refused, near, avoid].some((x) => x.length); };
+
 	/** Reads what was typed, here in the page. Without the word list the button still deals a place. */
 	async function read() {
 		clearTimeout(pause);
@@ -37,7 +44,7 @@
 		const words = await loadWords().catch(() => null);
 		if (asked !== text) return;
 		done = asked;
-		const now = words && lean(asked, words);
+		const now = words && lean(asked, words, areas);
 		// A cleared box is a fresh start, not a mood that lingers.
 		calm = settle(asked.trim() ? calm : CALM, now);
 		const near = now && calm.mood ? (Object.entries(now) as [Eight, number][]).filter(([m]) => m !== calm.mood).sort((a, b) => b[1] - a[1])[0] : null;
@@ -45,7 +52,7 @@
 		onread(calm.mood ? now : null, calm.mood);
 		clearTimeout(wait);
 		puzzled = '';
-		if (words && asked.trim().length > 2 && !calm.mood && !named(asked).length) wait = setTimeout(() => (puzzled = asked), 700);
+		if (words && asked.trim().length > 2 && !calm.mood && !clear(asked)) wait = setTimeout(() => (puzzled = asked), 700);
 	}
 	function swap(to: Eight) {
 		other = calm.mood;

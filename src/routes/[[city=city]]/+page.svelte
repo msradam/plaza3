@@ -2,6 +2,7 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { ask as read } from '#lib/ask.ts';
 	import { NO_NOTES, loadMoods, loadPlaces, loadStories, type Area, type Place, type Story } from '#lib/data.ts';
 	import { CITY, cityAt, ROOT, rootOf } from '#lib/city.ts';
 	import Cities from '#lib/Cities.svelte';
@@ -10,7 +11,7 @@
 	import { opening, openNow } from '#lib/opening.ts';
 	import { asking, pickTry, trying } from '#lib/tries.ts';
 	import {
-		about, arrive, beginning, blank, deal, due, few, followers, headline, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, named, nearest, openFirst, pairs, planHref, together,
+		about, arrive, beginning, blank, deal, due, few, followers, headline, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, miles, nearest, openFirst, pairs, planHref, reason, together,
 		type Draft, type Mine, type Plan
 	} from '#lib/ui.ts';
 	import Card from '#lib/Card.svelte';
@@ -46,6 +47,8 @@
 	let dealt: string[] = [];
 	/** Why the last place was dealt, when what they asked for had a part in it. */
 	let because = $state.raw<{ place: string; says: string; paint?: string } | null>(null);
+	/** True when nothing was left after what they said no to. */
+	let picky = $state(false);
 	/** The question about a plan, once it has been answered. */
 	let reply = $state.raw<{ plan: Plan; went: boolean } | null>(null);
 	let picked = $state<string | null>(null);
@@ -127,14 +130,18 @@
 	const mood = $derived(wish.trim() ? typed.mood : moment);
 	const want = $derived(wish.trim() ? typed.want : moment && only(moment));
 	$effect(() => { if (want && !moods) loadMoods().then((m) => (moods = m)); });
-	const kinds = $derived(named(wish));
-	/** Places by how well they suit the mood. The kinds they named come first. */
-	const order = $derived.by(() => {
-		if (!want || !moods) return undefined;
-		const all = suited([...places.keys()], want, moods), is = (id: string) => kinds.includes(places.get(id)!.kind);
-		return [...all.filter(is), ...all.filter((id) => !is(id))];
+	const asks = $derived(read(wish, areas));
+	/** Places by how well they suit the mood. */
+	const order = $derived(want && moods ? suited([...places.keys()], want, moods) : undefined);
+	/** Open ones for the list and the map: the kinds they named first, and nothing they said no to. */
+	const fits = $derived.by(() => {
+		const { kinds, refused, areas: near, avoid } = asks;
+		const some = (order ?? []).flatMap((id) => {
+			const p = places.get(id);
+			return p && !refused.includes(p.kind) && !avoid.includes(p.area ?? '') && (!near.length || near.some(([, ...at]) => miles(at, p.at) <= 1)) && openNow(p.hours, now) ? [p] : [];
+		});
+		return [...some.filter((p) => kinds.includes(p.kind)), ...some.filter((p) => !kinds.includes(p.kind))].slice(0, 24);
 	});
-	const fits = $derived((order ?? []).flatMap((id) => { const p = places.get(id); return p && openNow(p.hours, now) ? [p] : []; }).slice(0, 24));
 
 	const threads = $derived(pairs(local));
 	const pair = $derived(threads.find((t) => t.id === picked));
@@ -247,10 +254,16 @@
 			if (!placesDone) await load();
 			if (want && !moods) moods = await loadMoods();
 			if (!placesDone || areas.length === 0) return;
-			const found = deal(places.values(), new Date(), { kinds, mood, order, from: away ? null : me, not: dealt });
+			// The device is asked where it is only when they wrote that they want somewhere near.
+			const near = asks.near && !asks.areas.length;
+			if (near && !me) await locate();
+			const from = away ? null : me, wants = { ...asks, mood, order, from };
+			const found = deal(places.values(), new Date(), { ...wants, not: dealt });
 			if (found) dealt = [...dealt, found.place.id].slice(-40);
-			const suits = found && (kinds.includes(found.place.kind) || order?.includes(found.place.id));
-			because = suits ? { place: found.place.id, says: wish.trim() ? `For “${wish.trim()}”` : `Something ${MOMENTS[mood!].good}`, paint: mood ? MOOD_LOOK[mood].paint : undefined } : null;
+			const lost = near && !from ? (me ? `You are not in ${CITY.name}, so this is from anywhere in it.` : `We do not know where you are, so this is from all of ${CITY.name}.`) : '';
+			const says = found ? [lost, reason(found, { ...wants, city: CITY.name, has: new Set([...places.values()].map((p) => p.kind)) })].filter(Boolean).join(' ') : '';
+			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined } : null;
+			picky = !found && asks.refused.length > 0;
 			reply = null;
 			replacing = view === 'card' && at.has('go');
 			await goto(found ? `${ROOT}?go=${found.place.id}&try=${found.name}` : `${ROOT}?go=none`, { replaceState: replacing });
@@ -266,14 +279,15 @@
 		picked = null;
 		said = `${name}, ${there.length} ${there.length === 1 ? 'place' : 'places'}`;
 	}
-	function locate() {
-		if (!navigator.geolocation) { finding = 'failed'; return; }
+	/** Done once the device has said where it is, or that it will not. */
+	function locate(): Promise<void> {
+		if (!navigator.geolocation) { finding = 'failed'; return Promise.resolve(); }
 		finding = 'looking';
-		navigator.geolocation.getCurrentPosition(
-			({ coords }) => { me = [coords.longitude, coords.latitude]; finding = ''; asOf = new Date(); },
-			(e) => { finding = e.code === e.PERMISSION_DENIED ? 'refused' : 'failed'; },
+		return new Promise((done) => navigator.geolocation.getCurrentPosition(
+			({ coords }) => { me = [coords.longitude, coords.latitude]; finding = ''; asOf = new Date(); done(); },
+			(e) => { finding = e.code === e.PERMISSION_DENIED ? 'refused' : 'failed'; done(); },
 			{ timeout: 10_000, maximumAge: 60_000 }
-		);
+		));
 	}
 	async function share(path: string, text: string, where: Place): Promise<boolean> {
 		const url = location.origin + path;
@@ -394,7 +408,7 @@
 				<h1 tabindex="-1" data-focus>A little thing to try. A real place to try it.</h1>
 				<p class="line">{KINDS} around {CITY.name}. No big plan required.</p>
 			</div>
-			<Wish bind:text={wish} {mood} busy={dealing} onread={(want, mood) => (typed = { want, mood })} onsurprise={surprise} />
+			<Wish bind:text={wish} {areas} {mood} busy={dealing} onread={(want, mood) => (typed = { want, mood })} onsurprise={surprise} />
 			<div class="also">
 				<a class="pill soft" href="{ROOT}?view=map">Browse the map</a>
 				<Cities />
@@ -428,7 +442,7 @@
 		<h1 tabindex="-1" data-focus>Saved</h1>
 	{:else if view === 'none'}
 		<div class="empty lost" role="alert">
-			<h1 tabindex="-1" data-focus>No places with confirmed hours are open nearby right now.</h1>
+			<h1 tabindex="-1" data-focus>{picky ? 'Nothing else is open right now, apart from what you said no to.' : 'No places with confirmed hours are open nearby right now.'}</h1>
 			<div class="row"><a class="pill" href="{ROOT}?view=map">Browse places anyway</a><a class="pill white" href="{ROOT}?view=near">Try another area</a></div>
 		</div>
 	{:else if view === 'map'}

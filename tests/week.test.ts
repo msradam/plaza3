@@ -1,0 +1,63 @@
+/**
+ * A simulated week in all seven cities: every neighborhood, and a set of plain requests, at four times on each day.
+ * Counts what must never happen and prints how close and how long the picks were.
+ */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { ask } from '../src/lib/ask.ts';
+import { CITIES, visit } from '../src/lib/city.ts';
+import type { Area, Kind, Place } from '../src/lib/data.ts';
+import { suited, only, type Moods } from '../src/lib/mood.ts';
+import { cityTime, openFor } from '../src/lib/opening.ts';
+import { deal, miles, reason } from '../src/lib/ui.ts';
+
+const ASKED = ['', 'coffee', 'a library', 'chess', 'not a cafe', 'I dont want a cafe', 'books, no coffee', 'anywhere but a library'];
+const KIND: Record<Kind, RegExp> = { book: /bookstore/, cafe: /cafe(?<!game cafe)/, library: /librar/, game: /game cafe/ };
+let seed = 1;
+const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+const read = (f: string) => JSON.parse(readFileSync(`static/places/${f}.json`, 'utf8'));
+const middle = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1];
+
+test('a simulated week in seven cities', () => {
+	const count = { deals: 0, 'refused kinds dealt': 0, 'too far when one was near': 0, 'closing soon when another stayed open': 0, 'too short to go': 0, 'reasons naming something unused': 0 };
+	for (const { slug, name: city } of CITIES) {
+		visit(slug);
+		const { areas, places } = read(slug) as { areas: Area[]; places: Place[] }, moods = read(`${slug}-moods`) as Moods;
+		const order = suited(places.map((p) => p.id), only('playful_mood'), moods), better = new Set(order.slice(0, Math.ceil(order.length / 2))), has = new Set(places.map((p) => p.kind));
+		const far: number[] = [], stay: number[] = [];
+		// A plain week with no holiday in it, from Monday, on the hour in this city.
+		for (let hour = 0; hour < 7 * 24; hour++) {
+			const now = new Date(Date.UTC(2027, 0, 11, 12) + hour * 3_600_000), { minute } = cityTime(now);
+			if (![600, 840, 1080, 1260].includes(minute)) continue;
+			const open = places.flatMap((p) => { const left = openFor(p.hours, now) ?? 0; return left >= 45 && !/\b(market|juice|deli)\b/i.test(p.name) ? [{ p, left }] : []; });
+			for (const [i, area] of [undefined, ...areas].entries()) for (const text of i ? [ASKED[(i + hour) % ASKED.length]] : ASKED) {
+				const wants = ask(area ? `${text} in ${area[0]}` : text, areas), mood = i % 2 ? ('playful_mood' as const) : null;
+				if (area) assert.deepEqual(wants.areas, [area]);
+				const got = deal(open.map((x) => x.p), now, { ...wants, mood, order: mood ? order : undefined, random });
+				if (!got) continue;
+				count.deals++;
+				const { place } = got, left = openFor(place.hours, now)!, away = area ? miles(area.slice(1) as [number, number], place.at) : 0;
+				const could = open.filter((x) => !wants.refused.includes(x.p.kind) && (!area || miles(area.slice(1) as [number, number], x.p.at) <= 1)), same = could.filter((x) => !got.kind || wants.kinds.includes(x.p.kind));
+				if (wants.refused.includes(place.kind)) count['refused kinds dealt']++;
+				if (left < 45) count['too short to go']++;
+				if (away > 1 && same.length) count['too far when one was near']++;
+				if (left < 90 && same.some((x) => x.left >= 90)) count['closing soon when another stayed open']++;
+				// What the words claim, checked against the place and not against what the dealer said about itself.
+				const says = reason(got, { ...wants, mood, city, has }), [claim] = says.replace(/^(?:We have no|We found no|You have seen the) .*?\. (?=Here is)/, '').split('. ');
+				const kinds = (Object.keys(KIND) as Kind[]).filter((k) => KIND[k].test(claim)), miss = says.startsWith('We ');
+				const wrong = (claim.startsWith('Not') ? kinds.includes(place.kind) || kinds.some((k) => !wants.refused.includes(k)) : kinds.length > 0 && kinds.join() !== place.kind)
+					|| (kinds.length > 0 && !area && !wants.kinds.length && !wants.refused.length)
+					|| (miss && wants.kinds.some((k) => could.some((x) => x.p.kind === k)))
+					|| (says.includes('Maybe good') && !better.has(place.id)) || (/ in (?!New York|Los)/.test(claim) && place.area !== area?.[0]);
+				if (wrong) count['reasons naming something unused']++;
+				if (area) far.push(away);
+				stay.push(left);
+			}
+		}
+		console.log(`${slug.padEnd(8)} middle distance from a named neighborhood ${middle(far).toFixed(2)} miles, middle time left ${(middle(stay) / 60).toFixed(1)} hours, closing within 90 minutes ${((100 * stay.filter((s) => s < 90).length) / stay.length).toFixed(0)}%`);
+	}
+	console.log(count);
+	assert.ok(count.deals > 20_000);
+	for (const [what, n] of Object.entries(count)) if (what !== 'deals') assert.equal(n, 0, what);
+});

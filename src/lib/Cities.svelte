@@ -2,15 +2,14 @@
 	import { CITIES, CITY, rootOf } from './city.ts';
 	/** Keeps somebody on the map, or on what they saved, when they change city. */
 	let { view }: { view?: 'map' | 'saved' } = $props();
-	let open = $state(false);
 	let menu: HTMLDetailsElement;
 </script>
 
-<svelte:document onclick={(e) => { if (!menu.contains(e.target as Node)) open = false; }}
-	onkeydown={(e) => { if (e.key === 'Escape' && open) { e.preventDefault(); open = false; menu.querySelector('summary')?.focus(); } }} />
+<svelte:document onclick={(e) => { if (!menu.contains(e.target as Node)) menu.open = false; }}
+	onkeydown={(e) => { if (e.key === 'Escape' && menu.open) { e.preventDefault(); menu.open = false; menu.querySelector('summary')?.focus(); } }} />
 
 <!-- Another city is a fresh page, so nothing of the last one is left on it. This works without scripts too. -->
-<details class="cities" bind:open bind:this={menu}>
+<details class="cities" bind:this={menu}>
 	<summary class={['pill', 'soft', { map: view === 'map' }]}><span class="sr">City: </span>{CITY.name}</summary>
 	<ul>
 		{#each CITIES as c (c.slug)}
