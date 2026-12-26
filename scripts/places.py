@@ -16,7 +16,7 @@ COUNTER = re.compile(r"(?i)\b(ice cream|gelato|juice|juicery|smoothies?|frozen|f
 MEMBERS = re.compile(r"(?i)\b(law|medical|health|hospital|school|academy|college|university|seminary|institute|faculty|employee|corporate|court|courthouse|cathedral|church|campus)\b")
 # These have a sign on the door that says museum or bar, and are still not a place to wander into. A playful suggestion has no place at a memorial.
 NOT_BAR = re.compile(r"(?i)\b(gentlem[ae]n'?s?|strip|topless|exotic|hookah|shisha|airport|terminal|nail|brow|blow ?dry|salad|juice|oxygen|v\.?f\.?w|legion|elks|lodge|private|members)\b")
-NOT_MUSEUM = re.compile(r"(?i)\b(child(ren)?'?s?|kids?|ice cream|illusions?|selfie|tussauds|wax|ripley'?s|believe it or not|escape|immersive|sex|cannabis|visitors? cent(er|re)|framing|frames?|tattoo|holocaust|memorial|jewish heritage|tolerance|genocide|slavery|9/11|prison|penitentiary|police|mortuary|funeral)\b")
+NOT_MUSEUM = re.compile(r"(?i)\b(child(ren)?'?s?|kids?|ice cream|illusions?|selfies?|tussauds|wax|ripley'?s|believe it or not|escape|immersive|sex|cannabis|visitors? cent(er|re)|framing|frames?|tattoo|holocaust|memorial|jewish heritage|tolerance|genocide|slavery|9/11|prison|penitentiary|police|mortuary|funeral|death|ground zero|please touch|vistor center|illadelph)\b")
 NOT_MUSIC = re.compile(r"(?i)\b(guitars?|pianos?|violins?|strings?|drums?|percussion|brass|woodwinds?|instruments?|lessons?|school|academy|studios?|rehearsal|repairs?|sheet music|dj|audio|sam ash|library)\b")
 NEW = {"bar": NOT_BAR, "museum": NOT_MUSEUM, "gallery": NOT_MUSEUM, "music": NOT_MUSIC}
 def earns(t, kind):
@@ -88,6 +88,10 @@ def chess(raw):
     return [{"id": g[0][1]["type"][0] + str(g[0][1]["id"]), "name": next((e["tags"]["name"] for _, e in g if e["tags"].get("name")), "Outdoor chess tables" if len(g) > 1 or g[0][1]["tags"]["leisure"] == "pitch" else "Outdoor chess table"),
              "kind": "chess", "at": [round(g[0][0][0], 5), round(g[0][0][1], 5)]} for g in groups]
 
+# The middle of each airport's terminals inside these city limits, and how far they reach in km. Nobody walks in past security.
+AIRPORTS = [((-73.7825, 40.6440), 1.1), ((-73.8726, 40.7740), 1.05), ((-87.9060, 41.9780), 1.4), ((-87.7405, 41.7868), .6), ((-118.4040, 33.9430), 1.0), ((-71.0180, 42.3660), .9), ((-75.2430, 39.8760), 1.1)]
+def airside(at): return any(km(at, middle) < reach for middle, reach in AIRPORTS)
+
 def build(slug, name, zone, ids):
     out, seen, areas = [], set(), {}
     raw = fetch(slug, ids)
@@ -104,7 +108,7 @@ def build(slug, name, zone, ids):
         if t.get("place") or not label or CHAIN.search(label) or "brand:wikidata" in t: continue
         kind = kind_of(t)
         key = (label.lower(), round(c["lat"], 3), round(c["lon"], 3))
-        if kind in (None, "chess") or key in seen or not earns(t, kind): continue
+        if kind in (None, "chess") or key in seen or not earns(t, kind) or airside((c["lon"], c["lat"])): continue
         seen.add(key)
         p = {"id": e["type"][0] + str(e["id"]), "name": label, "kind": kind, "at": [round(c["lon"], 5), round(c["lat"], 5)]}
         site = t.get("website") or t.get("contact:website") or ""
@@ -130,6 +134,7 @@ def build(slug, name, zone, ids):
 
 assert earns({"name": "Head Hi"}, "cafe") and earns({"name": "Poets House"}, "library") and earns({"name": "Bagel Pub", "indoor_seating": "yes"}, "cafe")
 assert earns({"name": "Rudy's", "opening_hours": "10:00-04:00"}, "bar") and not earns({"name": "Rudy's"}, "bar") and not earns({"name": "Guitar Center", "opening_hours": "10:00-20:00"}, "music") and not earns({"name": "Brooklyn Children's Museum", "opening_hours": "10:00-17:00"}, "museum")
+assert airside((-73.7815, 40.6445)) and not airside((-73.9235, 40.7157))
 assert not earns({"name": "10 Below Ice Cream"}, "cafe") and not earns({"name": "Law Library"}, "library") and not earns({"name": "Tea Makers", "takeaway": "only"}, "cafe")
 cities = [build(s, *CITIES[s]) for s in (sys.argv[1:] or CITIES)]
 (ROOT / "src/lib/cities.json").write_text(json.dumps(cities, ensure_ascii=False, indent="\t") + "\n")

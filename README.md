@@ -111,19 +111,19 @@ It measures agreement with two other models, not with people. How well short typ
 
 ## Limits
 
-- Seven cities and 8,375 places: 4,451 cafés, 2,066 bars and pubs, 644 libraries, 414 bookshops, 263 galleries, 257 museums, 186 spots with outdoor chess tables, 84 record shops and 10 game cafés, 7 of them in New York.
+- Seven cities and 8,302 places: 4,420 cafés, 2,047 bars and pubs, 644 libraries, 397 bookshops, 262 galleries, 252 museums, 186 spots with outdoor chess tables, 84 record shops and 10 game cafés, 7 of them in New York.
 
   | City | Places | With hours | With moods |
   | --- | --- | --- | --- |
-  | New York | 3,612 | 2,498 | 833 |
+  | New York | 3,594 | 2,493 | 830 |
   | Seattle | 1,085 | 937 | 336 |
-  | Chicago | 986 | 569 | 339 |
+  | Chicago | 963 | 551 | 337 |
   | San Francisco | 921 | 609 | 383 |
-  | Los Angeles | 823 | 445 | 311 |
-  | Boston and Cambridge | 475 | 291 | 150 |
-  | Philadelphia | 473 | 370 | 158 |
+  | Los Angeles | 805 | 438 | 307 |
+  | Boston and Cambridge | 464 | 285 | 149 |
+  | Philadelphia | 470 | 368 | 158 |
 
-- 5,719 places list opening hours. The rest are on the map but are never picked by Surprise me.
+- 5,681 places list opening hours. The rest are on the map but are never picked by Surprise me.
 - Late at night few places are open, so the same one can come up again.
 - Hours and places come from OpenStreetMap and can be out of date. For 35% of the places with hours, nobody has touched the map entry or checked the hours for two years. The card says so, and those places come up less often.
 - Places without moods still turn up in Surprise me. Moods come from reviews written up to 2021, so newer places have none. Bars, museums, galleries, record shops and chess tables have none yet either, because no reviews of them have been scored.
