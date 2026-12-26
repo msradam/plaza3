@@ -140,7 +140,9 @@
 			const p = places.get(id);
 			return p && !refused.includes(p.kind) && !avoid.includes(p.area ?? '') && (!borough || borough.areas.includes(p.area ?? '')) && (!near.length || near.some(([, lng, lat]) => miles([lng, lat], p.at) <= 1)) && openNow(p.hours, now) ? [p] : [];
 		});
-		return [...some.filter((p) => kinds.includes(p.kind)), ...some.filter((p) => !kinds.includes(p.kind))].slice(0, 24);
+		const named = some.filter((p) => kinds.includes(p.kind));
+		// The kinds that came later have no moods yet. Cafes are no answer to somebody who asked for a bar.
+		return kinds.length && !named.length ? [] : [...named, ...some.filter((p) => !kinds.includes(p.kind))].slice(0, 24);
 	});
 
 	const threads = $derived(pairs(local));
@@ -337,7 +339,7 @@
 	$effect(() => keepDraft($state.snapshot(draft)));
 
 	/** Only New York has enough game cafés on the map to promise one. */
-	const KINDS = CITY.slug === 'nyc' ? 'Bookshops, cafés, libraries and game tables' : 'Bookshops, cafés and libraries';
+	const KINDS = 'Cafés, bookshops, bars, museums and record shops';
 	const TAGLINE = 'A little thing to try, somewhere you can walk in.';
 	/** What a link to this page says about itself. Only what is public is ever in it. */
 	const head = $derived.by(() => {

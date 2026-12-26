@@ -12,15 +12,15 @@ import { suited, only, type Moods } from '../src/lib/mood.ts';
 import { cityTime, openFor } from '../src/lib/opening.ts';
 import { deal, miles, reason } from '../src/lib/ui.ts';
 
-const ASKED = ['', 'coffee', 'a library', 'chess', 'not a cafe', 'I dont want a cafe', 'books, no coffee', 'anywhere but a library'];
-const KIND: Record<Kind, RegExp> = { book: /bookstore/, cafe: /cafe(?<!game cafe)/, library: /librar/, game: /game cafe/ };
+const ASKED = ['', 'coffee', 'a library', 'chess', 'not a cafe', 'I dont want a cafe', 'books, no coffee', 'anywhere but a library', 'a bar', 'a museum', 'records', 'sober'];
+const KIND: Record<Kind, RegExp> = { book: /bookstore/, cafe: /cafe(?<!game cafe)/, library: /librar/, game: /game cafe/, bar: /\bbars?\b/, museum: /museum/, gallery: /galler/, music: /record store/, chess: /chess/ };
 let seed = 1;
 const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
 const read = (f: string) => JSON.parse(readFileSync(`static/places/${f}.json`, 'utf8'));
 const middle = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1];
 
 test('a simulated week in seven cities', () => {
-	const count = { deals: 0, 'refused kinds dealt': 0, 'too far when one was near': 0, 'closing soon when another stayed open': 0, 'too short to go': 0, 'reasons naming something unused': 0 };
+	const count = { deals: 0, 'refused kinds dealt': 0, 'too far when one was near': 0, 'closing soon when another stayed open': 0, 'too short to go': 0, 'bars before five that nobody asked for': 0, 'chess tables, which have no hours': 0, 'reasons naming something unused': 0 };
 	for (const { slug, name: city } of CITIES) {
 		visit(slug);
 		const { areas, places } = read(slug) as { areas: Area[]; places: Place[] }, moods = read(`${slug}-moods`) as Moods;
@@ -32,14 +32,16 @@ test('a simulated week in seven cities', () => {
 			if (![600, 840, 1080, 1260].includes(minute)) continue;
 			const open = places.flatMap((p) => { const left = openFor(p.hours, now) ?? 0; return left >= 45 && !/\b(market|juice|deli)\b/i.test(p.name) ? [{ p, left }] : []; });
 			for (const [i, area] of [undefined, ...areas].entries()) for (const text of i ? [ASKED[(i + hour) % ASKED.length]] : ASKED) {
-				const wants = ask(area ? `${text} in ${area[0]}` : text, areas), mood = i % 2 ? ('playful_mood' as const) : null;
+				const wants = ask(area ? `${text} in ${area[0]}` : text, areas), day = minute < 1020 && !wants.kinds.includes('bar'), mood = i % 2 ? ('playful_mood' as const) : null;
 				if (area) assert.deepEqual(wants.areas, [area]);
 				const got = deal(open.map((x) => x.p), now, { ...wants, mood, order: mood ? order : undefined, random });
 				if (!got) continue;
 				count.deals++;
 				const { place } = got, left = openFor(place.hours, now)!, away = area ? miles([area[1], area[2]], place.at) : 0;
-				const could = open.filter((x) => !wants.refused.includes(x.p.kind) && (!area || miles([area[1], area[2]], x.p.at) <= 1)), same = could.filter((x) => !got.kind || wants.kinds.includes(x.p.kind));
+				const could = open.filter((x) => !(day && x.p.kind === 'bar') && !wants.refused.includes(x.p.kind) && (!area || miles([area[1], area[2]], x.p.at) <= 1)), same = could.filter((x) => !got.kind || wants.kinds.includes(x.p.kind));
 				if (wants.refused.includes(place.kind)) count['refused kinds dealt']++;
+				if (day && place.kind === 'bar') count['bars before five that nobody asked for']++;
+				if (place.kind === 'chess') count['chess tables, which have no hours']++;
 				if (left < 45) count['too short to go']++;
 				if (away > 1 && same.length) count['too far when one was near']++;
 				if (left < 90 && same.some((x) => x.left >= 90)) count['closing soon when another stayed open']++;

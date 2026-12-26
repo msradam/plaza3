@@ -43,6 +43,8 @@ export function parseWeek(raw: string): Span[][] | null {
 				if (end < start) end += DAY;
 				// "20:00-19:00" is somebody's slip of the finger, not a shop that shuts for an hour.
 				if (end - start > 20 * 60 && end - start < DAY) return null;
+				// "18:00-12:00" meant midnight, and "10:00-05:00" meant five in the afternoon. Only a late bar runs until five in the morning.
+				if (end - start < DAY && (end > DAY + 300 || (end === DAY + 300 && h1 < 11))) return null;
 				spans.push([start, end]);
 			} else {
 				if (before !== 'day') return null;

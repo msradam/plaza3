@@ -14,8 +14,15 @@ GAME = re.compile(r"(?i)\buncommons\b|^hex ?&|board ?game|game (lab|cafe|café)|
 # A dot has to be earned: anybody can walk in, sit down and stay, without booking or belonging.
 COUNTER = re.compile(r"(?i)\b(ice cream|gelato|juice|juicery|smoothies?|frozen|froyo|yogurt|bubble tea|boba|creamery|a[cç]a[ií]|deli|grocery|bodega|bagels?|donuts?|doughnuts?|pizza|halal|kiosk|cart|truck|catering|express|to go|10 below)\b")
 MEMBERS = re.compile(r"(?i)\b(law|medical|health|hospital|school|academy|college|university|seminary|institute|faculty|employee|corporate|court|courthouse|cathedral|church|campus)\b")
+# These have a sign on the door that says museum or bar, and are still not a place to wander into. A playful suggestion has no place at a memorial.
+NOT_BAR = re.compile(r"(?i)\b(gentlem[ae]n'?s?|strip|topless|exotic|hookah|shisha|airport|terminal|nail|brow|blow ?dry|salad|juice|oxygen|v\.?f\.?w|legion|elks|lodge|private|members)\b")
+NOT_MUSEUM = re.compile(r"(?i)\b(child(ren)?'?s?|kids?|ice cream|illusions?|selfie|tussauds|wax|ripley'?s|believe it or not|escape|immersive|sex|cannabis|visitors? cent(er|re)|framing|frames?|tattoo|holocaust|memorial|jewish heritage|tolerance|genocide|slavery|9/11|prison|penitentiary|police|mortuary|funeral)\b")
+NOT_MUSIC = re.compile(r"(?i)\b(guitars?|pianos?|violins?|strings?|drums?|percussion|brass|woodwinds?|instruments?|lessons?|school|academy|studios?|rehearsal|repairs?|sheet music|dj|audio|sam ash|library)\b")
+NEW = {"bar": NOT_BAR, "museum": NOT_MUSEUM, "gallery": NOT_MUSEUM, "music": NOT_MUSIC}
 def earns(t, kind):
     if t.get("access") in ("private", "no", "members", "students", "permit") or t.get("opening_hours") in ("closed", "off") or any(k.startswith(("disused", "abandoned", "was:", "demolished")) for k in t): return False
+    # The kinds that came later are only taken with their hours, so that each one can be picked.
+    if kind in NEW: return bool(t.get("opening_hours")) and "appointment" not in t["opening_hours"] and not NEW[kind].search(t["name"]) and not (kind == "gallery" and MEMBERS.search(t["name"]))
     if kind == "library": return not MEMBERS.search(" ".join(t.get(k, "") for k in ("name", "operator", "operator:type"))) or "public library" in t.get("operator", "").lower()
     if kind == "book" and MEMBERS.search(t["name"]): return False
     if t.get("indoor_seating") in ("yes", "bar_table"): return True
@@ -30,6 +37,7 @@ def fetch(slug, ids):
     if not f.exists():
         area = "(" + "".join(f'area["wikidata"="{i}"]["boundary"="administrative"];' for i in ids) + ")->.a;"
         q = f'''[out:json][timeout:90];{area}(nwr["shop"="books"](area.a);nwr["amenity"="cafe"](area.a);nwr["amenity"="library"](area.a);nwr["shop"="games"](area.a);
+nwr["amenity"~"^(bar|pub|biergarten)$"](area.a);nwr["tourism"~"^(museum|gallery)$"](area.a);nwr["shop"="music"](area.a);nwr["leisure"~"^(picnic_table|pitch|table|chess_table)$"]["sport"~"chess"](area.a);
 node["place"~"^(neighbourhood|suburb|quarter)$"]["name"](area.a););out center meta;'''
         for host in ("overpass-api.de", "overpass.private.coffee", "overpass-api.de"):
             try:
@@ -63,39 +71,65 @@ def boroughs(raw, areas):
     known = {a: n.most_common(1)[0][0] for a, n in seen.items()}
     return {a: known.get(a) or known[min(known, key=lambda k: km(areas[a], areas[k]))] for a in areas}
 
+def kind_of(t):
+    if "chess" in t.get("sport", "") and t.get("leisure") in ("picnic_table", "pitch", "table", "chess_table"): return "chess"
+    if GAME.search(t.get("name", "")) and t.get("tourism") != "museum": return "game"   # Chess Records had a studio, which is a museum now
+    first = {"books": "book", "games": None}.get(t.get("shop"), t.get("amenity"))
+    if first in ("book", "cafe", "library"): return first
+    return "bar" if first in ("bar", "pub", "biergarten") else "music" if t.get("shop") == "music" else t.get("tourism") if t.get("tourism") in ("museum", "gallery") else None
+def chess(raw):
+    """Outdoor chess tables, with the ones beside each other as one place. Few have a name, so they get a plain one."""
+    groups = []
+    for e in sorted((e for e in raw if kind_of(e["tags"]) == "chess" and e["tags"].get("access") not in ("private", "no")), key=lambda e: (e["type"], e["id"])):
+        c = e.get("center", e); at = (c["lon"], c["lat"])
+        group = next((g for g in groups if km(g[0][0], at) < .12), None)
+        if group: group.append((at, e))
+        else: groups.append([(at, e)])
+    return [{"id": g[0][1]["type"][0] + str(g[0][1]["id"]), "name": next((e["tags"]["name"] for _, e in g if e["tags"].get("name")), "Outdoor chess tables" if len(g) > 1 or g[0][1]["tags"]["leisure"] == "pitch" else "Outdoor chess table"),
+             "kind": "chess", "at": [round(g[0][0][0], 5), round(g[0][0][1], 5)]} for g in groups]
+
 def build(slug, name, zone, ids):
     out, seen, areas = [], set(), {}
     raw = fetch(slug, ids)
+    spots = [(c["lon"], c["lat"]) for e in raw if not e["tags"].get("place") for c in [e.get("center", e)]]
+    # New York has two Chelseas. The one with more around it is the one people mean.
+    around = lambda at: sum(km(at, s) < 1.5 for s in spots)
     for e in raw:
         t = e["tags"]
-        if t.get("place") and t["name"] not in areas and t["name"] not in SKIP: areas[t["name"]] = [round(e["lon"], 4), round(e["lat"], 4)]
+        if not t.get("place") or t["name"] in SKIP: continue
+        at = [round(e["lon"], 4), round(e["lat"], 4)]
+        if t["name"] not in areas or around(at) > around(areas[t["name"]]): areas[t["name"]] = at
     for e in raw:
         t = e["tags"]; label = t.get("name"); c = e.get("center", e)
         if t.get("place") or not label or CHAIN.search(label) or "brand:wikidata" in t: continue
-        kind = "game" if GAME.search(label) else {"books": "book", "games": None}.get(t.get("shop"), t.get("amenity"))
+        kind = kind_of(t)
         key = (label.lower(), round(c["lat"], 3), round(c["lon"], 3))
-        if kind not in ("book", "cafe", "library", "game") or key in seen or not earns(t, kind): continue
+        if kind in (None, "chess") or key in seen or not earns(t, kind): continue
         seen.add(key)
         p = {"id": e["type"][0] + str(e["id"]), "name": label, "kind": kind, "at": [round(c["lon"], 5), round(c["lat"], 5)]}
         site = t.get("website") or t.get("contact:website") or ""
         if re.match(r"https?://", site) and p["id"] not in BLOCKED: p["site"] = site
         if t.get("opening_hours"): p |= {"hours": t["opening_hours"], **age(e)}
         if street := " ".join(x for x in (t.get("addr:housenumber"), t.get("addr:street")) if x): p["street"] = street
+        if kind in ("museum", "gallery") and t.get("fee") in ("yes", "no"): p["fee"] = t["fee"]
+        out.append(p)
+    out += chess(raw)
+    for p in out:
         near = min(areas, key=lambda a: km(p["at"], areas[a]), default=None)   # the closest name on the map, not a boundary
         if near and km(p["at"], areas[near]) < 1.5: p["area"] = near
-        out.append(p)
     assert len(out) > 100 and len({p["id"] for p in out}) == len(out), (slug, len(out))
     f = ROOT / f"static/places/{slug}.json"; f.parent.mkdir(exist_ok=True)
-    was = len(json.loads(f.read_text())["places"]) if f.exists() else len(out)
-    if abs(len(out) - was) > was * .05: raise SystemExit(f"{slug}: {was} places became {len(out)}. Look at why, then delete {f} to go on.")
+    n, was = collections.Counter(p["kind"] for p in out), collections.Counter(p["kind"] for p in json.loads(f.read_text())["places"]) if f.exists() else {}
+    for k, before in was.items():
+        if abs(n[k] - before) > max(3, before * .05): raise SystemExit(f"{slug}: {before} of {k} became {n[k]}. Look at why, then delete {f} to go on.")
     where = boroughs(raw, areas) if slug == "nyc" else {}
     f.write_text(json.dumps({"areas": [[n, *a, *([where[n]] if where else [])] for n, a in sorted(areas.items())], "places": sorted(out, key=lambda p: p["name"].lower())}, ensure_ascii=False, separators=(",", ":")))
     xs, ys = sorted(p["at"][0] for p in out), sorted(p["at"][1] for p in out); k = len(out) // 100   # the frame ignores the farthest 1% on each side
-    n = collections.Counter(p["kind"] for p in out)
     print(f"{slug:8} {len(out):5} places {dict(n)} | {len(areas)} areas, {sum('area' in p for p in out) / len(out):.0%} placed | hours {sum('hours' in p for p in out) / len(out):.0%} | {f.stat().st_size // 1024} KB")
     return {"slug": slug, "name": name, "zone": zone, "frame": [[xs[k], ys[k]], [xs[-1 - k], ys[-1 - k]]], "places": len(out)}
 
 assert earns({"name": "Head Hi"}, "cafe") and earns({"name": "Poets House"}, "library") and earns({"name": "Bagel Pub", "indoor_seating": "yes"}, "cafe")
+assert earns({"name": "Rudy's", "opening_hours": "10:00-04:00"}, "bar") and not earns({"name": "Rudy's"}, "bar") and not earns({"name": "Guitar Center", "opening_hours": "10:00-20:00"}, "music") and not earns({"name": "Brooklyn Children's Museum", "opening_hours": "10:00-17:00"}, "museum")
 assert not earns({"name": "10 Below Ice Cream"}, "cafe") and not earns({"name": "Law Library"}, "library") and not earns({"name": "Tea Makers", "takeaway": "only"}, "cafe")
 cities = [build(s, *CITIES[s]) for s in (sys.argv[1:] or CITIES)]
 (ROOT / "src/lib/cities.json").write_text(json.dumps(cities, ensure_ascii=False, indent="\t") + "\n")

@@ -20,6 +20,8 @@ test('day ranges, lists and closed days', () => {
 });
 test('minutes left, and hours that cannot be right', () => {
 	assert.equal(openFor('Mo-Fr 11:00-19:00; Sa 10:00-20:00; Su 20:00-19:00', at(21, '04:10')), null);
+	for (const typo of ['18:00-12:00', '18:00-11:30', '10:00-05:00', '10:00-06:00']) assert.equal(openFor(typo, at(21, '19:00')), null, typo);
+	for (const late of ['11:00-05:00', '08:00-04:00']) assert.ok(openFor(late, at(21, '19:00')), late);
 	assert.equal(openFor(uncommons, at(21, '22:30')), 30);
 	assert.equal(openFor(uncommons, at(21, '23:30')), 0);
 	assert.equal(openFor('Fr-Sa 17:00-02:00', at(20, '01:15')), 45);

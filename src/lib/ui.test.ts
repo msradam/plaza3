@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { FRAMES, MARK, MARKS, SIZE, TURNS } from './sprites.ts';
-import type { Area, Place, Story } from './data.ts';
+import type { Area, Kind, Place, Story } from './data.ts';
 import { asking, pickTry, TRIES, trying } from './tries.ts';
 import { cityAt, visit } from './city.ts';
 import { openNow } from './opening.ts';
 import { beginning, deal, due, few, findAreas, followers, miles, reason, nearest, oneOff, pairs, planHref, sentences, together, when, type Plan } from './ui.ts';
-import { around, arrive, blank, findPlaces, hasContact, headline, look, MOOD_LOOK, openFirst, recent, string, type Mine } from './ui.ts';
+import { around, arrive, blank, findPlaces, hasContact, headline, KINDS, look, MOOD_LOOK, openFirst, recent, string, type Mine } from './ui.ts';
 
 test('around finds the phrase, or leaves the words whole', () => {
 	assert.deepEqual(around('We sat. We laughed.', 'We laughed'), ['We sat. ', 'We laughed', '.']);
@@ -86,15 +86,15 @@ test('a plan is asked about from two hours on, oldest first, once a day, until t
 	assert.equal(planHref(plan('book-3@n12', 0, { place: 'n12' })), '/?go=n12&try=book-3&card=1');
 	assert.equal(planHref(plan('s1', 0, { story: 's1' })), '/?story=s1&card=1');
 });
-test('forty short things to try, and only ones that suit the place', () => {
+test('seventy-two short things to try, and only ones that suit the place', () => {
 	const all = Object.values(TRIES).flat();
-	assert.equal(all.length, 40);
-	assert.equal(new Set(all).size, 40);
+	assert.equal(all.length, 72);
+	assert.equal(new Set(all).size, 72);
 	for (const t of all) assert.ok(t.length < 60, t);
 	assert.equal(trying('book-3', 'book'), 'Find the tiniest book on one shelf.');
 	assert.equal(trying('any-2', 'cafe'), 'Count three shades of blue.');
 	for (const bad of ['book-3', 'cafe-0', 'cafe-9', 'cafe-1.5', 'toString-1', '', null]) assert.equal(trying(bad, 'cafe'), null, String(bad));
-	for (const kind of ['book', 'cafe', 'library', 'game'] as const) for (let r = 0; r < 1; r += 0.01) assert.ok(trying(pickTry(kind, r), kind));
+	for (const kind of Object.keys(KINDS) as Kind[]) for (let r = 0; r < 1; r += 0.01) assert.ok(trying(pickTry(kind, r), kind));
 });
 test('only places surely open for a while are ever dealt', () => {
 	const p = (id: string, hours: string | undefined, kind: Place['kind'] = 'cafe', lng = -74): Place => ({ id, name: id, kind, at: [lng, 40.7], hours });
@@ -230,8 +230,8 @@ test('a deal stays close, leaves time, and never gives what was refused', () => 
 });
 test('every drawing and symbol has its sheet of frames', () => {
 	const size = (name: string) => { const file = readFileSync(`static/art/${name}.png`); return [file.readUInt32BE(16), file.readUInt32BE(20)]; };
-	const drawings = new Set([...Object.values(MOOD_LOOK).map((l) => l.drawing), 'seats', ...(['cafe', 'book', 'library', 'game'] as const).flatMap((kind) => Array.from({ length: 60 }, (_, i) => look(kind, `p${i}`).drawing))]);
-	assert.equal(drawings.size, 13);
+	const drawings = new Set([...Object.values(MOOD_LOOK).map((l) => l.drawing), 'seats', ...(Object.keys(KINDS) as Kind[]).flatMap((kind) => Array.from({ length: 60 }, (_, i) => look(kind, `p${i}`).drawing))]);
+	assert.equal(drawings.size, 22);
 	for (const d of drawings) assert.deepEqual(size(d.replaceAll(' ', '-')), [SIZE[0], SIZE[1] * FRAMES], d);
 	for (const m of MARKS) assert.deepEqual(size(`mark-${m}`), [MARK, MARK * TURNS], m);
 });

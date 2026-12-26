@@ -31,6 +31,17 @@ test('neighborhoods are found inside ordinary sentences', () => {
 	for (const text of ['not a cafe in Harlem', 'nothing loud in Harlem']) assert.deepEqual(near(text), ['Harlem'], text);
 	assert.deepEqual(near('coffee in Harlem', 'la'), [], 'only this city’s');
 });
+test('of two neighborhoods with one name, the busier one is meant', () => {
+	const [chelsea] = ask('Chelsea', areas.nyc).areas;
+	assert.equal(chelsea[3], 'Manhattan');
+	assert.ok(Math.abs(chelsea[1] + 74) < 0.02);
+});
+test('bars, museums, galleries and record stores', () => {
+	const got = (text: string) => { const { kinds, refused } = ask(text, areas.nyc); return `${kinds} / ${refused}`; };
+	for (const [text, want] of [['a pub', 'bar / '], ['grab a drink', 'bar / '], ['somewhere to drink tea', 'cafe / '], ['no bars', ' / bar'], ['I dont drink', ' / bar'], ['sober fun', ' / bar'], ['somewhere without alcohol', ' / bar'],
+		['a musuem', 'museum / '], ['art', 'museum,gallery / '], ['old vinyl', 'music / '], ['a record store', 'music / '], ['set a record', ' / '], ['anything but a gallery', ' / gallery']]) assert.equal(got(text), want, text);
+	assert.ok(ask('sober fun', areas.nyc).rest.some((r) => r.word === 'fun' && !r.no));
+});
 test('a borough is all of its neighborhoods', () => {
 	const got = (text: string) => ask(text, areas.nyc).borough;
 	assert.equal(got('coffee in Brooklyn')!.name, 'Brooklyn');

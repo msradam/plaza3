@@ -1,4 +1,9 @@
 {
+	"n10052674804": {
+		"name": "Consignment Lounge",
+		"site": "https://www.consignmentlounge.com/",
+		"why": "for sale or parked: the title or description says 'is for sale'"
+	},
 	"n10726075393": {
 		"name": "The School House",
 		"site": "https://www.schoolhousechicago.com/cafe-bar",
@@ -9,15 +14,40 @@
 		"site": "https://asal-yn.com",
 		"why": "gambling: the title or description says 'Situs'"
 	},
+	"n10982822003": {
+		"name": "Buena Onda Mescalera",
+		"site": "https://buenaondany.com/",
+		"why": "unrelated: redirects from buenaondany.com to www.meteomaurice.com"
+	},
+	"n10992263596": {
+		"name": "Eden Gallery",
+		"site": "https://www.eden-gallery.com/gallery/nyc-soho",
+		"why": "unrelated: redirects from www.eden-gallery.com to www.edenart.com"
+	},
 	"n11005811332": {
 		"name": "Black Lab Cafe",
 		"site": "https://www.blacklabcafe.com/",
 		"why": "gambling: the title or description says 'TOTO 4D'"
 	},
+	"n11262787237": {
+		"name": "A very Serious Gallery",
+		"site": "https://veryseriousgallery.com/",
+		"why": "unrelated: redirects from veryseriousgallery.com to shop.vsgcontemporary.com"
+	},
+	"n11629287173": {
+		"name": "Zizi's Wine Bar",
+		"site": "https://www.ziziwinebarnyc.com/",
+		"why": "unrelated: redirects from www.ziziwinebarnyc.com to zizinyc.com"
+	},
 	"n12160326132": {
 		"name": "Tary",
 		"site": "https://tarycoffee.com/",
 		"why": "gambling: the title or description says 'Casino'"
+	},
+	"n12550746946": {
+		"name": "Eden Fine Art",
+		"site": "https://www.eden-gallery.com/",
+		"why": "unrelated: redirects from www.eden-gallery.com to www.edenart.com"
 	},
 	"n13120349507": {
 		"name": "Kazka",
@@ -34,10 +64,25 @@
 		"site": "https://www.stella-and-fly.com",
 		"why": "gambling: the title or description says 'Situs'"
 	},
+	"n13663966118": {
+		"name": "Guinness World Records Museum",
+		"site": "https://www.guinnessmuseumhollywood.com/",
+		"why": "gambling: the title or description says 'Toto 4D'"
+	},
 	"n13816803961": {
 		"name": "Crêpe de France",
 		"site": "https://www.crepedefranceseattle.com/",
 		"why": "gambling: the title or description says 'Situs'"
+	},
+	"n1730897404": {
+		"name": "Eastlake Zoo Tavern",
+		"site": "https://www.eastlakezoo.com/",
+		"why": "gambling: the title or description says 'Togel'"
+	},
+	"n2158750144": {
+		"name": "Bimbos Cantina",
+		"site": "https://bimboscantina.com/",
+		"why": "unrelated: redirects from bimboscantina.com to chachaloungeseattle.com"
 	},
 	"n2167198618": {
 		"name": "Royal Ground Coffee",
@@ -64,15 +109,45 @@
 		"site": "https://www.fuelcoffeeseattle.com",
 		"why": "unrelated: redirects from www.fuelcoffeeseattle.com to tarucoffeeandplay.com"
 	},
+	"n2562001527": {
+		"name": "The Adirondack",
+		"site": "http://www.theadirondackbar.com",
+		"why": "gambling: the title or description says 'Togel'"
+	},
 	"n2562460591": {
 		"name": "Bedford Studio",
 		"site": "https://bedfordstudio.nyc/",
 		"why": "unrelated: redirects from bedfordstudio.nyc to www.ourstudiocollective.com"
 	},
+	"n2567547059": {
+		"name": "Arlene's Grocery",
+		"site": "https://arlenesgrocery.net/",
+		"why": "gambling: the title or description says 'Casino'"
+	},
+	"n2568592584": {
+		"name": "Mood Ring",
+		"site": "http://moodringnyc.com/",
+		"why": "gambling: the title or description says 'judi'"
+	},
+	"n2704105152": {
+		"name": "AWOL Bar and Grill",
+		"site": "https://www.goawolnyc.com",
+		"why": "gambling: the title or description says 'Situs'"
+	},
 	"n2789559110": {
 		"name": "Chef Sara's Cafe",
 		"site": "https://www.chefsarascafe.com/index.html",
 		"why": "gambling: the title or description says 'Casino'"
+	},
+	"n2810080141": {
+		"name": "Game Day",
+		"site": "https://www.gamedaysportsbarny.com",
+		"why": "gambling: the title or description says 'Casino'"
+	},
+	"n2846780760": {
+		"name": "Halsey's Tavern",
+		"site": "https://www.halseystavern.com",
+		"why": "unrelated: redirects from www.halseystavern.com to www.lilysastoria.com"
 	},
 	"n2853050594": {
 		"name": "Coffeed",
@@ -84,6 +159,21 @@
 		"site": "https://portandanchor.com/",
 		"why": "for sale or parked: the title or description says 'Parked Domain'"
 	},
+	"n366713190": {
+		"name": "15 Romolo",
+		"site": "https://www.15romolo.com/",
+		"why": "unrelated: redirects from www.15romolo.com to vaers.org"
+	},
+	"n3822494061": {
+		"name": "Rattle n Hum",
+		"site": "http://www.rattlenhumbarnyc.com/home",
+		"why": "unrelated: redirects from www.rattlenhumbarnyc.com to theconcernsofmindykaling.com"
+	},
+	"n3882847057": {
+		"name": "The Jolly Roger Taproom",
+		"site": "https://maritimebrewing.com/visit/",
+		"why": "unrelated: redirects from maritimebrewing.com to rooftopbrew.co"
+	},
 	"n4259744392": {
 		"name": "Sutter Street Cafe",
 		"site": "http://ordersutterstreetcafe.com/",
@@ -93,6 +183,41 @@
 		"name": "Rosalia's Cafe",
 		"site": "https://coffeeshopbrooklyn.com",
 		"why": "for sale or parked: the title or description says 'is for sale'"
+	},
+	"n4683183607": {
+		"name": "NoBAR",
+		"site": "http://www.vintagebargroup.com/no-bar.php",
+		"why": "gambling: the title or description says 'Slot Gacor'"
+	},
+	"n4711222943": {
+		"name": "Forman's Tavern",
+		"site": "https://www.formansla.com/",
+		"why": "for sale or parked: the title or description says 'Buy this domain'"
+	},
+	"n4843854724": {
+		"name": "The Dead Rabbit",
+		"site": "https://www.deadrabbitnyc.com/",
+		"why": "unrelated: redirects from www.deadrabbitnyc.com to xoilactv-linkbongda.cc"
+	},
+	"n4860241127": {
+		"name": "Chelsea Craft Brewing Company",
+		"site": "https://www.chelseacraftbrewing.com/",
+		"why": "gambling: the title or description says 'Situs'"
+	},
+	"n4903011569": {
+		"name": "Sam Adams Boston Brewery",
+		"site": "https://samadamsbostonbrewery.com/",
+		"why": "unrelated: redirects from samadamsbostonbrewery.com to www.samueladams.com"
+	},
+	"n5103598321": {
+		"name": "Circa Brewing Co.",
+		"site": "https://www.circabrewing.co",
+		"why": "gambling: the title or description says 'Situs'"
+	},
+	"n5159857122": {
+		"name": "Domaine",
+		"site": "https://www.domainewinebar.com/",
+		"why": "gambling: the title or description says 'Situs'"
 	},
 	"n5272597583": {
 		"name": "bookbook",
@@ -104,15 +229,90 @@
 		"site": "https://www.btwentyfourcafe.com/",
 		"why": "for sale or parked: the title or description says 'Afternic'"
 	},
+	"n5463758239": {
+		"name": "Katra Lounge",
+		"site": "https://www.katranyc.com/",
+		"why": "gambling: the title or description says 'สล็อต'"
+	},
+	"n5515185730": {
+		"name": "The Gordon Bar",
+		"site": "https://www.thegordonbar.com/",
+		"why": "gambling: the title or description says 'Casinos'"
+	},
+	"n5557068977": {
+		"name": "Kimberly Klark Gallery",
+		"site": "https://kimberly-klark.com/",
+		"why": "gambling: the title or description says 'Toto Slot'"
+	},
+	"n5599364192": {
+		"name": "East River Bar",
+		"site": "https://eastriverbar.com/",
+		"why": "gambling: the title or description says 'Situs'"
+	},
+	"n5620520170": {
+		"name": "SideBAR",
+		"site": "https://www.sidebarny.com/",
+		"why": "unrelated: redirects from www.sidebarny.com to link.me"
+	},
+	"n5624790243": {
+		"name": "The Sampler Bushwick",
+		"site": "https://thesamplerbk.com/",
+		"why": "unrelated: redirects from thesamplerbk.com to www.stlheadlightrestoration.com"
+	},
+	"n5625524072": {
+		"name": "Echo Bravo Bar",
+		"site": "https://www.echobravobar.com/",
+		"why": "unrelated: redirects from www.echobravobar.com to www.bravobarparty.com"
+	},
+	"n5626983263": {
+		"name": "Left Hand Path",
+		"site": "https://lefthandpathbk.com/",
+		"why": "gambling: the title or description says 'สล็อต'"
+	},
 	"n5734669214": {
 		"name": "Human Relations",
 		"site": "http://humanrelationsbooks.com/",
 		"why": "for sale or parked: the title or description says 'this domain'"
 	},
+	"n5762488554": {
+		"name": "The Roof",
+		"site": "https://www.theroofny.com/",
+		"why": "gambling: the title or description says 'Slot Gacor'"
+	},
 	"n5891198685": {
 		"name": "Barbary Coast",
 		"site": "http://barbarycoastsf.org",
 		"why": "for sale or parked: the title or description says 'Buy this domain'"
+	},
+	"n6124468282": {
+		"name": "The Cooper Gallery",
+		"site": "https://www.coopergalleryhc.org/",
+		"why": "unrelated: redirects from www.coopergalleryhc.org to www.trackydacks.com"
+	},
+	"n6175586131": {
+		"name": "Vessel Bar & Grill",
+		"site": "https://vesselbarandgrill.com/",
+		"why": "gambling: the title or description says 'Situs'"
+	},
+	"n6222318519": {
+		"name": "Vol de Nuit",
+		"site": "https://voldenuitbar.com/",
+		"why": "gambling: the title or description says 'Slot Online'"
+	},
+	"n6233607285": {
+		"name": "Con Artist Collective",
+		"site": "https://conartistnyc.com",
+		"why": "unrelated: redirects from conartistnyc.com to tructiepbongdaxoilac171.com"
+	},
+	"n6234654089": {
+		"name": "5 Bar Karaoke Lounge",
+		"site": "https://www.5barkaraoke.com",
+		"why": "unrelated: redirects from www.5barkaraoke.com to becekwin.org"
+	},
+	"n6253978434": {
+		"name": "Rose Gold Cocktail Lounge",
+		"site": "https://www.residentadvisor.net/profile/rosegoldbk",
+		"why": "unrelated: redirects from www.residentadvisor.net to ra.co"
 	},
 	"n6286587193": {
 		"name": "Ellie’s Cafe",
@@ -159,10 +359,20 @@
 		"site": "https://www.panartesanalbakery.com/",
 		"why": "unrelated: redirects from www.panartesanalbakery.com to randylemmon.com"
 	},
+	"n6389096486": {
+		"name": "Kimberly Klark",
+		"site": "https://kimberly-klark.com/",
+		"why": "gambling: the title or description says 'Toto Slot'"
+	},
 	"n6611927209": {
 		"name": "El Noël Wellness",
 		"site": "https://www.elnoelwellness.com",
 		"why": "unrelated: redirects from www.elnoelwellness.com to www.yvemdwellness.com"
+	},
+	"n6680633193": {
+		"name": "House of Wax",
+		"site": "https://thehouseofwax.com",
+		"why": "unrelated: redirects from thehouseofwax.com to drafthouse.com"
 	},
 	"n6761763979": {
 		"name": "Marcy and Myrtle",
@@ -179,15 +389,45 @@
 		"site": "https://bolteaho.com/",
 		"why": "unrelated: redirects from bolteaho.com to www.iboltla.com"
 	},
+	"n7667683409": {
+		"name": "Paddy Maguire's",
+		"site": "https://www.paddymaguiresnyc.com/",
+		"why": "gambling: the title or description says 'Online Slots'"
+	},
+	"n8707287240": {
+		"name": "Super Power",
+		"site": "https://www.superpowerbrooklyn.com/",
+		"why": "gambling: the title or description says 'Togel'"
+	},
 	"n9377415444": {
 		"name": "The Monkey & The Elephant",
 		"site": "https://www.themonkeyandtheelephant.org/",
 		"why": "gambling: the title or description says 'Togel'"
 	},
+	"n9408415651": {
+		"name": "Soft Times",
+		"site": "https://www.softtimesgallery.com/",
+		"why": "gambling: the title or description says 'Казино'"
+	},
 	"n9561463366": {
 		"name": "The Little Spot Cafe",
 		"site": "https://littlespotcafe.com/",
 		"why": "for sale or parked: the title or description says 'is for sale'"
+	},
+	"n9659806929": {
+		"name": "Resolute",
+		"site": "https://www.resolutesf.com/",
+		"why": "unrelated: redirects from www.resolutesf.com to fire138login.org"
+	},
+	"n9695903782": {
+		"name": "Basik",
+		"site": "https://www.basikbrooklyn.com",
+		"why": "gambling: the title or description says 'สล็อต'"
+	},
+	"n9719643952": {
+		"name": "Mr Musichead",
+		"site": "https://mrmusichead.com/",
+		"why": "unrelated: redirects from mrmusichead.com to musichead.com"
 	},
 	"n9858858654": {
 		"name": "Gulluoglu Baklava & Cafe",

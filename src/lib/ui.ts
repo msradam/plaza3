@@ -2,7 +2,7 @@ import type { Asked } from './ask.ts';
 import type { Area, Kind, Part, Place, Story } from './data.ts';
 import { ROOT } from './city.ts';
 import { MOMENTS, type Eight } from './moments.ts';
-import { dated, openFor, openNow } from './opening.ts';
+import { cityTime, dated, openFor, openNow } from './opening.ts';
 import { pickTry } from './tries.ts';
 
 /** A visitor's own story, kept on this device until it has been read and published. */
@@ -37,7 +37,10 @@ export const REASONS = {
 	place: { closed: 'It has closed', booking: 'You have to book or belong', no_seats: 'There is nowhere to sit', other: 'Something else' }
 } as const;
 
-export const KINDS: Record<Kind, string> = { book: 'Bookstore', cafe: 'Cafe', library: 'Library', game: 'Game cafe' };
+export const KINDS: Record<Kind, string> = { book: 'Bookstore', cafe: 'Cafe', library: 'Library', game: 'Game cafe', bar: 'Bar', museum: 'Museum', gallery: 'Gallery', music: 'Record store', chess: 'Outdoors' };
+/** What to know before going in, when there is something. */
+export const heads = ({ kind, fee }: Pick<Place, 'kind' | 'fee'>): string =>
+	kind === 'bar' ? 'May be 21 and over.' : fee === 'yes' ? 'Entry costs money.' : fee === 'no' ? 'Free to enter.' : kind === 'museum' ? 'Entry may cost money.' : '';
 
 /** The sentences of a note, exactly as written, so that one can go on the cover. */
 export const sentences = (body: string): string[] => (body.match(/[^.!?…\n]+[.!?…]*["'”’)]*/g) ?? []).map((s) => s.trim()).filter((s) => [...s].length >= 2);
@@ -65,12 +68,17 @@ export function headline(s: Pick<Story, 'body' | 'quote'>): string {
 }
 
 export const PAINT = ['#ff6a45', '#a9c8ff', '#ffcf45', '#9be3bd', '#ffb8d2', '#cdbbff'];
-export type Drawing = 'seats' | 'two seats' | 'many seats' | 'cup and dice' | 'board' | 'dice' | 'open book' | 'stack' | 'book and cup' | 'cup and cookie' | 'two cups' | 'cup and notebook' | 'lamp';
+export type Drawing = 'seats' | 'two seats' | 'many seats' | 'cup and dice' | 'board' | 'dice' | 'open book' | 'stack' | 'book and cup' | 'cup and cookie' | 'two cups' | 'cup and notebook' | 'lamp' | 'mugs' | 'tall drink' | 'vase' | 'picture' | 'pictures' | 'globe' | 'record player' | 'record' | 'crate';
 const TABLE: Record<Kind, Drawing[]> = {
 	game: ['cup and dice', 'board', 'dice'],
 	book: ['stack', 'open book', 'book and cup'],
 	cafe: ['cup and cookie', 'two cups', 'cup and notebook'],
-	library: ['open book', 'lamp', 'stack']
+	library: ['open book', 'lamp', 'stack'],
+	bar: ['mugs', 'tall drink', 'two seats'],
+	museum: ['vase', 'picture', 'globe'],
+	gallery: ['picture', 'pictures', 'vase'],
+	music: ['record player', 'record', 'crate'],
+	chess: ['board', 'board', 'two seats']
 };
 /** The cover a mood paints while somebody types a wish. */
 export const MOOD_LOOK: Record<Eight, { paint: string; drawing: Drawing }> = {
@@ -134,7 +142,7 @@ export function nearest(places: Iterable<Place>, from: [number, number], now: Da
 }
 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/['’.,]/g, '').replace(/-/g, ' ').toLowerCase();
-const ALSO: Record<Kind, string> = { game: 'game cafe board games chess', book: 'bookstore bookshop books', cafe: 'cafe coffee shop', library: 'library libraries' };
+const ALSO: Record<Kind, string> = { game: 'game cafe board games chess', book: 'bookstore bookshop books', cafe: 'cafe coffee shop', library: 'library libraries', bar: 'bar pub tavern beer', museum: 'museum', gallery: 'art gallery', music: 'record store shop vinyl music', chess: 'outdoor chess tables' };
 /** Whether two words differ by at most one letter added, dropped, changed or swapped with its neighbor. */
 export function oneOff(a: string, b: string): boolean {
 	let i = 0, x = a.length, y = b.length;
@@ -207,7 +215,9 @@ const LEFT = 45, RATHER = 90;
 const WALK = 25;
 /** Some corner shops are mapped as cafes. They stay on the map, but nobody is sent to one by surprise. */
 const SHOP = /\b(market|juice|deli)\b/i;
-const OFTEN: Record<Kind, number> = { cafe: 4, book: 3, library: 2, game: 1 };
+const OFTEN: Record<Kind, number> = { cafe: 4, book: 3, library: 2, game: 1, bar: 2, museum: 2, gallery: 1, music: 1, chess: 0 };
+/** Nobody is sent to a bar by surprise from five in the morning until five in the afternoon, unless they ask for one. */
+const early = (now: Date) => { const { minute } = cityTime(now); return minute >= 300 && minute < 1020; };
 
 export type Want = Partial<Pick<Asked, 'kinds' | 'refused' | 'areas' | 'avoid' | 'borough'>> & {
 	mood?: Eight | null;
@@ -232,8 +242,9 @@ export type Dealt = {
 /** One place that is surely open for a while, and something to try there. Null when no place is. What they refused is never dealt. */
 export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused = [], areas = [], avoid = [], borough, mood, order, from, not = [], random = Math.random }: Want = {}): Dealt | null {
 	const centers = areas.length ? areas.map(([name, lng, lat]) => ({ name, at: [lng, lat] as [number, number] })) : from ? [{ name: undefined, at: from }] : [];
+	const dry = early(now) && !kinds.includes('bar');
 	const all = [...places].flatMap((place) => {
-		if (SHOP.test(place.name) || refused.includes(place.kind) || avoid.includes(place.area ?? '') || (borough && !borough.areas.includes(place.area ?? ''))) return [];
+		if (place.kind === 'chess' || (dry && place.kind === 'bar') || SHOP.test(place.name) || refused.includes(place.kind) || avoid.includes(place.area ?? '') || (borough && !borough.areas.includes(place.area ?? ''))) return [];
 		const left = openFor(place.hours, now) ?? 0;
 		if (left < LEFT) return [];
 		const near = centers.map((c) => ({ ...c, far: miles(c.at, place.at) })).sort((a, b) => a.far - b.far)[0];
@@ -264,7 +275,7 @@ export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused =
 	let pool = got.from;
 	if (got.mood) pool = pool.sort((a, b) => rank.get(a.place.id)! - rank.get(b.place.id)!).slice(0, 8);
 	else {
-		// There are thirteen times as many cafes as bookstores, so the kind is drawn first.
+		// There are ten times as many cafes as bookstores, so the kind is drawn first.
 		const some = [...new Set(pool.map((x) => x.place.kind))];
 		let r = random() * some.reduce((s, k) => s + OFTEN[k], 0);
 		const kind = some.find((k) => (r -= OFTEN[k]) < 0) ?? some[0];
@@ -278,7 +289,7 @@ export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused =
 	return { place: one.place, name: pickTry(one.place.kind, random(), got.mood ? mood : null), kind: named(one), mood: got.mood, ...(centers.length && { area: one.area, far: one.far }), missing: named(one) ? [] : kinds, spent: !named(one) && !!choose(asked) };
 }
 
-const ONE: Record<Kind, string> = { book: 'a bookstore', cafe: 'a cafe', library: 'a library', game: 'a game cafe' }, MANY: Record<Kind, string> = { book: 'bookstores', cafe: 'cafes', library: 'libraries', game: 'game cafes' };
+const ONE: Record<Kind, string> = { book: 'a bookstore', cafe: 'a cafe', library: 'a library', game: 'a game cafe', bar: 'a bar', museum: 'a museum', gallery: 'a gallery', music: 'a record store', chess: 'a chess table' }, MANY: Record<Kind, string> = { book: 'bookstores', cafe: 'cafes', library: 'libraries', game: 'game cafes', bar: 'bars', museum: 'museums', gallery: 'galleries', music: 'record stores', chess: 'chess tables' };
 const either = (some: string[]) => some.join(' or ');
 /** Why this place, naming only what had a part in choosing it. Empty when nothing they said did. */
 export function reason({ place, kind, mood, area, far, missing, spent }: Dealt, { refused = [], borough, mood: felt, city, has }: Pick<Want, 'refused' | 'borough' | 'mood'> & { city: string; /** The kinds this city has at all. */ has: Set<Kind> }): string {
@@ -292,10 +303,11 @@ export function reason({ place, kind, mood, area, far, missing, spent }: Dealt, 
 	return [...sorry, main && `${main[0].toUpperCase()}${main.slice(1)}${missing.length ? ' instead' : ''}.`, guess].filter(Boolean).join(' ');
 }
 
-/** A few places that are open for a while, two of each kind, from all over the city. The same ones for the same moment. */
-export function few(places: Iterable<Place>, now: Date, each = 2): Place[] {
+/** A few places that are open for a while, one or two of each kind, from all over the city. The same ones for the same moment. */
+export function few(places: Iterable<Place>, now: Date): Place[] {
 	const open = [...places].filter((p) => !SHOP.test(p.name) && (openFor(p.hours, now) ?? 0) >= LEFT);
-	return (['book', 'cafe', 'library'] as const).flatMap((kind) => {
+	const kinds = (['book', 'cafe', 'library', 'museum', 'music', 'bar'] as const).filter((k) => open.some((p) => p.kind === k) && !(k === 'bar' && early(now))), each = kinds.length > 3 ? 1 : 2;
+	return kinds.flatMap((kind) => {
 		const some = open.filter((p) => p.kind === kind);
 		return some.length <= each ? some : Array.from({ length: each }, (_, i) => some[Math.floor(((i + 0.5) * some.length) / each)]);
 	});

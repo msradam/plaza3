@@ -35,7 +35,7 @@ test('the card says only what had a part in it', async ({ page }) => {
 });
 test('a kind the city does not have is said before something else is given', async ({ page }) => {
 	await open(page, '/la');
-	expect(await wish(page, 'chess')).toMatch(/^We have no game cafes in Los Angeles\. Here is a (cafe|library|bookstore) instead\./);
+	expect(await wish(page, 'chess')).toMatch(/^We have no game cafes in Los Angeles\. Here is a (cafe|library|bookstore|bar|museum|gallery|record store) instead\./);
 });
 test('somebody who keeps their location to themselves still gets a place', async ({ page }) => {
 	await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (_, no) => no?.({ code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError); });

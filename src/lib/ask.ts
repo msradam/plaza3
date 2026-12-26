@@ -13,19 +13,25 @@ export type Asked = {
 	rest: { word: string; no: boolean }[];
 };
 
-const KIND: Record<Kind, RegExp> = {
+const KIND: Record<Exclude<Kind, 'chess'>, RegExp> = {
 	game: /\b(?:board ?games?|games?|gaming|chess|checkers|dice|puzzles?)\b/,
 	library: /\blibrar(?:y|ies)\b/,
 	book: /\b(?:books|book ?(?:shops?|stores?))\b/,
-	cafe: /\b(?:coff?ee|cafes?|coffeehouses?|espresso|latte|cappuccino|tea)\b/
+	cafe: /\b(?:coff?ee|cafes?|coffeehouses?|espresso|latte|cappuccino|tea)\b/,
+	bar: /\b(?:bars?(?! exam)|pubs?|taverns?|beers?|wine|cocktails?|alcohol|booze|drink(?:s|ing)?(?! (?:some |a |my )?(?:coffee|tea|water)))\b/,
+	museum: /\b(?:museums?|exhibits?|exhibitions?|art)\b/,
+	gallery: /\b(?:galler(?:y|ies)|art)\b/,
+	music: /\b(?:records|vinyls?|(?:record|music) ?(?:shops?|stores?))\b/
 };
-const LONG_KINDS = ['library', 'libraries', 'bookstore', 'bookstores', 'bookshop', 'bookshops', 'coffee', 'espresso', 'cappuccino'];
+const LONG_KINDS = ['library', 'libraries', 'bookstore', 'bookstores', 'bookshop', 'bookshops', 'coffee', 'espresso', 'cappuccino', 'cocktail', 'cocktails', 'museum', 'museums', 'gallery', 'galleries', 'exhibition'];
 
 const NOT = /^(?:no|not|nothing|nobody|none|nor|neither|never|without|less|avoid|skip|except|besides|hate|cannot|(?:do|does|did|is|are|was|were|ca|wo|would|could|should|have|has|had|ai|need)nt)$/;
 /** Phrases with a "not" in them that refuse nothing. */
 const IDLE = /\b(?:not (?:sure|just|only|far|too far|picky|fussy)|(?:dont|do not) (?:know|mind|care|have)|(?:cant|cannot|can not) (?:find|wait|decide|think)|no (?:matter|idea|rush|hurry|plans?|preference)|never been|why not)\b/g;
 /** Phrases that refuse what follows without a "not" in them. */
 const RATHER = /\b(?:(?:anything|anywhere|everything|somewhere) but|(?:instead|sick|tired) of|(?:rather|other) than)\b/g;
+/** Somebody who says so wants no bar. The comma ends what is refused there. */
+const SOBER = /\b(?:sober|non ?alcoholic|alcohol free)\b/g;
 const NEAR = /\b(?:near ?by|near (?:me|here)|close ?by|close to (?:me|here)|around (?:me|here)|(?:within )?walking distance)\b/g;
 
 /** Neighborhoods whose names are ordinary words. "A mission" and "a lake view" are not places, but "in the Mission" is. */
@@ -57,7 +63,7 @@ export function meant(typed: string, known: Iterable<string>): string {
 }
 
 export function ask(text: string, areas: Area[] = []): Asked {
-	const all = split(plain(text).replace(IDLE, ' ').replace(RATHER, ' without ').replace(NEAR, (m) => ` ${m.replaceAll(' ', '')}zz `));
+	const all = split(plain(text).replace(IDLE, ' ').replace(SOBER, ' without alcohol , ').replace(RATHER, ' without ').replace(NEAR, (m) => ` ${m.replaceAll(' ', '')}zz `));
 	const names = areas.map((area) => ({ area, parts: split(area[0]).filter(isWord) })), boroughs = new Set(areas.flatMap((a) => a[3] ?? []));
 	const found: Asked = { kinds: [], refused: [], areas: [], avoid: [], borough: null, near: false, rest: [] };
 	const stop = () => { if (found.rest.at(-1)?.word) found.rest.push({ word: '', no: false }); };
@@ -97,7 +103,7 @@ export function ask(text: string, areas: Area[] = []): Asked {
 	if (found.areas.length) found.borough = null;
 	const said = (no: boolean) => found.rest.map((r) => (r.word && r.no === no ? r.word : '|')).join(' ');
 	const yes = said(false), nope = said(true);
-	for (const k of Object.keys(KIND) as Kind[]) {
+	for (const k of Object.keys(KIND) as (keyof typeof KIND)[]) {
 		if (KIND[k].test(nope)) found.refused.push(k);
 		else if (KIND[k].test(yes)) found.kinds.push(k);
 	}

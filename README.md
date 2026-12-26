@@ -2,7 +2,7 @@
 
 **A little thing to try, somewhere you can walk in.**
 
-Say it "plaza cubed". It is for anybody with a free hour and no plan, in New York, Los Angeles, Chicago, San Francisco, Seattle, Boston or Philadelphia. Press "Surprise me" and it picks a bookshop, café or library that is open right now, with one small thing to try there: *Find the tiniest book on one shelf.* Take the card with you. If you go, leave a note for the next person.
+Say it "plaza cubed". It is for anybody with a free hour and no plan, in New York, Los Angeles, Chicago, San Francisco, Seattle, Boston or Philadelphia. Press "Surprise me" and it picks a café, bookshop, library, bar, museum, gallery or record shop that is open right now, with one small thing to try there: *Find the tiniest book on one shelf.* Take the card with you. If you go, leave a note for the next person.
 
 No account, no ratings, no tracking.
 
@@ -12,6 +12,7 @@ No account, no ratings, no tracking.
 
 - **Surprise me** only picks places whose opening hours we can read and that stay open for at least 45 minutes more, or 90 when there is a choice. Holidays and unclear hours count as unknown, so those places are never picked.
 - **What are you in the mood for?** The cover repaints itself as you type, and open places that fit light up in a list and on the map. It knows this city's neighborhoods, so "coffee in Harlem" stays within a mile of Harlem when it can, and "not a cafe" never gives a cafe. The card then says only what had a part in the choice.
+- **Bars** say that they may be 21 and over, and before five in the afternoon nobody is sent to one without asking. **Museums** say that entry may cost money, unless the map knows. **Outdoor chess tables** are only on the map, since nobody lists their hours.
 - **Seven cities**, each at its own address, such as `/la`. Opening hours follow that city's clock. A link to a place opens in the right city, and Near me says when you are closer to another one.
 - **The little models** are drawn by `node scripts/sprites.ts` from shapes in that file, into small pixel sheets. The site plays them as pictures, so there is no 3D library to download. They move for about five seconds, or when pointed at, and stay still for people who ask their device for less motion.
 - **Little plans** stay on your device until you finish with them.
@@ -110,22 +111,22 @@ It measures agreement with two other models, not with people. How well short typ
 
 ## Limits
 
-- Seven cities and 5,519 places: 4,451 cafés, 644 libraries, 414 bookshops and 10 game cafés, 7 of them in New York.
+- Seven cities and 8,375 places: 4,451 cafés, 2,066 bars and pubs, 644 libraries, 414 bookshops, 263 galleries, 257 museums, 186 spots with outdoor chess tables, 84 record shops and 10 game cafés, 7 of them in New York.
 
   | City | Places | With hours | With moods |
   | --- | --- | --- | --- |
-  | New York | 2,212 | 1,232 | 833 |
-  | Chicago | 714 | 314 | 339 |
-  | Los Angeles | 650 | 275 | 311 |
-  | San Francisco | 646 | 335 | 383 |
-  | Seattle | 644 | 510 | 336 |
-  | Boston and Cambridge | 339 | 165 | 150 |
-  | Philadelphia | 314 | 218 | 158 |
+  | New York | 3,612 | 2,498 | 833 |
+  | Seattle | 1,085 | 937 | 336 |
+  | Chicago | 986 | 569 | 339 |
+  | San Francisco | 921 | 609 | 383 |
+  | Los Angeles | 823 | 445 | 311 |
+  | Boston and Cambridge | 475 | 291 | 150 |
+  | Philadelphia | 473 | 370 | 158 |
 
-- 3,049 places list opening hours. The rest are on the map but are never picked by Surprise me.
+- 5,719 places list opening hours. The rest are on the map but are never picked by Surprise me.
 - Late at night few places are open, so the same one can come up again.
-- Hours and places come from OpenStreetMap and can be out of date. For 29% of the places with hours, nobody has touched the map entry or checked the hours for two years. The card says so, and those places come up less often.
-- Places without moods still turn up in Surprise me. Moods come from reviews written up to 2021, so newer places have none.
+- Hours and places come from OpenStreetMap and can be out of date. For 35% of the places with hours, nobody has touched the map entry or checked the hours for two years. The card says so, and those places come up less often.
+- Places without moods still turn up in Surprise me. Moods come from reviews written up to 2021, so newer places have none. Bars, museums, galleries, record shops and chess tables have none yet either, because no reviews of them have been scored.
 - Amplify's free plan pauses a backend after seven days without use, and visitors do not wake it. `aws amplifygen3 backend resume` does.
 
 ## Costs

@@ -2,7 +2,7 @@
 	import { ROOT } from './city.ts';
 	import type { Place, Story } from './data.ts';
 	import { dated, opening } from './opening.ts';
-	import { about, around, directions, look, when, type Mine } from './ui.ts';
+	import { about, around, directions, heads, look, when, type Mine } from './ui.ts';
 	import Ask from './Ask.svelte';
 	import Cover from './Cover.svelte';
 	import Feed, { type Item } from './Feed.svelte';
@@ -49,7 +49,8 @@
 	<div class="about">
 		<h1 id="place-title" tabindex="-1" data-focus={story ? undefined : ''}>{place.name}</h1>
 		<p class="quiet">{about(place)}{place.street ? `, ${place.street}` : ''}</p>
-		<p class="quiet">{status ? [status, dated(place, now)].filter(Boolean).join('. ') : 'Hours not listed. Check before you go.'}</p>
+		<p class="quiet">{status ? [status, dated(place, now)].filter(Boolean).join('. ') : place.kind === 'chess' ? 'No hours listed. Bring your own pieces.' : 'Hours not listed. Check before you go.'}</p>
+		{#if heads(place)}<p class="quiet">{heads(place)}</p>{/if}
 		{#if site}<a class="link" href={site.href} rel="external noopener nofollow">{site.hostname.replace(/^www\./, '')}</a>{/if}
 
 		{#if words && story && words[1] && (words[0] || words[2].length > 1)}
@@ -73,7 +74,7 @@
 				<a class="pill soft" href="{ROOT}?story={story.id}&leave=joined" aria-describedby="opens-form">It happened to me somewhere else</a>
 				<span id="opens-form" hidden>Opens a form to leave your own note, joined to this one.</span>
 			{:else}
-				<button class="pill" onclick={ontry}>Find a little thing to try here</button>
+				{#if place.kind !== 'chess'}<button class="pill" onclick={ontry}>Find a little thing to try here</button>{/if}
 				<a class="pill soft" href={directions(place)} target="_blank" rel="noopener">Get directions</a>
 				<a class="pill soft" href="{ROOT}?place={place.id}&leave=new">{story ? 'Leave another note' : 'Leave the first note'}</a>
 			{/if}

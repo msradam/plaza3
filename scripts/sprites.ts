@@ -1,4 +1,4 @@
-/** Builds the little low-poly things and draws them, frame by frame, into static/art/*.png. Usage: node scripts/sprites.ts
+/** Builds the little low-poly things and draws them, frame by frame, into static/art/*.png. Usage: node scripts/sprites.ts [NAME ...]
  * Every sheet is one column of frames, and its first frame is the thing at rest. No library, so the same shapes always give the same pictures. */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { crc32, deflateSync } from 'node:zlib';
@@ -86,6 +86,18 @@ function open(t: number, c: string): Mesh {
 const pawn = (c: string): Mesh => [...turned([[0, 0], [20, 0], [20, 7], [8, 16], [7, 34], [12, 37], [0, 38]], c, 8), ...move(ball(13, c), 0, 34)];
 const cookie = (): Mesh => [...turned([[0, 0], [44, 0], [49, 7], [44, 15], [0, 17]], '#d99a55', 11), ...[[-20, -14], [14, -24], [22, 10], [-8, 20], [-30, 10], [2, -2]].flatMap(([x, z]) => move(box(12, 5, 12, '#5a2f1a'), x, 14, z))];
 const pencil = (): Mesh => [...turned([[0, 0, INK], [2.4, 5, INK], [7.5, 20, '#f3d3a2'], [7.5, 104, YELLOW], [7.5, 112, '#ded4ee'], [7.5, 124, ORANGE], [0, 124, ORANGE]], YELLOW, 6)];
+/** Something cold, with foam on it. */
+const mug = (c = YELLOW): Mesh => [...turned([[0, 0], [40, 0], [42, 8], [42, 78], [0, 78]], c, 10), ...turned([[0, 74], [46, 74], [49, 84], [44, 96], [26, 102], [0, 104]], WHITE, 10), ...pipe([[38, 66, 0], [66, 64, 0], [70, 38, 0], [62, 18, 0], [38, 18, 0]], 7, WHITE)];
+const glass = (): Mesh => [...turned([[0, 0], [28, 0], [31, 6], [35, 58, ORANGE], [38, 104, YELLOW], [40, 116], [34, 116], [33, 106], [0, 106, YELLOW]], WHITE, 12), ...pipe([[4, 80, 0], [-22, 156, 0], [-44, 164, 0]], 4.5, BLUE), ...move(roll(pitch(turned([[0, -3], [22, -3], [22, 3], [0, 3]], ORANGE, 12), 90), 0), 36, 118)];
+const vase = (): Mesh => turned([[0, 0], [20, 0], [22, 6], [44, 34, ORANGE], [50, 52], [44, 70, YELLOW], [20, 92], [16, 104], [26, 114], [18, 114], [10, 104], [0, 104, INK]], BLUE, 12);
+/** A picture in a frame, standing up and facing us: a sun over two hills. */
+function picture(w: number, h: number, frame: string, sky: string, hill: string): Mesh {
+	const x = w / 2 - 12, flat = (points: [number, number][], z: number, c: string): Mesh => points.slice(2).map((q, i) => ({ p: [points[0], points[i + 1], q].map(([a, b]) => [a, b, z]) as Tri['p'], c }));
+	return [...box(w, h, 10, frame, 2), ...flat([[-x, 12], [x, 12], [x, h - 12], [-x, h - 12]], 5.6, sky), ...flat(Array.from({ length: 10 }, (_, i) => [x * 0.35 + h * 0.13 * cos((i / 10) * TAU), h * 0.66 + h * 0.13 * sin((i / 10) * TAU)]), 6.2, sky === YELLOW ? ORANGE : YELLOW),
+		...flat([[-x, 12], [x * 0.5, 12], [-x * 0.3, h * 0.56], [-x, h * 0.4]], 6.4, hill), ...flat([[-x * 0.3, 12], [x, 12], [x, h * 0.42]], 6.8, hill === GREEN ? BLUE : GREEN)];
+}
+/** Lying flat. The two pale stripes show that it turns. */
+const record = (c: string, turn: number): Mesh => yaw([...turned([[0, 0], [78, 0], [78, 5], [30, 5.4], [30, 6, c], [5, 6.2, c], [5, 6.2, WHITE], [0, 6.2, WHITE]], INK, 20), ...[0, 180].flatMap((a) => yaw(quad([0, 6, 34], [12, 6, 33], [24, 6, 70], [0, 6, 74], '#6a5a9a'), a))], turn);
 
 /** Every drawing, at a moment between 0 and 1 of its loop. */
 const SCENES: Record<string, (t: number) => Mesh> = {
@@ -103,7 +115,18 @@ const SCENES: Record<string, (t: number) => Mesh> = {
 	'two cups': (t) => { const lean = 13 * (hop(t, 0.12, 0.42) + hop(t, 0.42, 0.62)); return [...move(roll(yaw(grow(hot(t, BLUE), 0.92), 205), -lean), -84 + lean, lean), ...move(roll(yaw(grow(hot((t + 0.5) % 1), 1.04), -25), lean), 74 - lean, lean)]; },
 	'cup and notebook': (t) => [...move(yaw(book(132, 22, 172, BLUE), 62), -76, 0, 6), ...move(roll(pitch(pencil(), -18), -24), -88 + 26 * sin(t * TAU * 2), 23 + 3 * Math.abs(wave(t * 3)), 26 + 12 * wave(t)), ...move(yaw(grow(hot(t), 0.84), -28 + 8 * wave(t)), 104, 0, -10)],
 	lamp: (t) => { const nod = 8 * wave(t), off = t > 0.3 && t < 0.38 || t > 0.44 && t < 0.48; const head: Mesh = [...turned([[12, 62], [22, 56], [54, 0], [48, 0], [18, 50]], ORANGE, 12), ...move(ball(20, off ? '#ded4ee' : YELLOW), 0, 0)];
-		return yaw([...turned([[0, 0], [52, 0], [50, 10], [12, 20], [0, 20]], INK), ...pipe([[0, 14, 0], [26, 92, 0], [-52, 168, 0]], 6, INK), ...move(ball(11, WHITE), 26, 81), ...move(roll(move(head, 0, -44), -22 + nod), -62, 168), ...move(book(104, 20, 78, BLUE), -124, 0, 18), ...(off ? [] : move(roll(move(turned([[46, 0, GLOW], [104, -128, GLOW]], GLOW, 16), 0, -44), -22 + nod), -62, 168).map((x) => ({ ...x, ghost: true })))], -14).map((x) => each([x], (v) => [v[0] + 66, v[1], v[2]])[0]); }
+		return yaw([...turned([[0, 0], [52, 0], [50, 10], [12, 20], [0, 20]], INK), ...pipe([[0, 14, 0], [26, 92, 0], [-52, 168, 0]], 6, INK), ...move(ball(11, WHITE), 26, 81), ...move(roll(move(head, 0, -44), -22 + nod), -62, 168), ...move(book(104, 20, 78, BLUE), -124, 0, 18), ...(off ? [] : move(roll(move(turned([[46, 0, GLOW], [104, -128, GLOW]], GLOW, 16), 0, -44), -22 + nod), -62, 168).map((x) => ({ ...x, ghost: true })))], -14).map((x) => each([x], (v) => [v[0] + 66, v[1], v[2]])[0]); },
+	mugs: (t) => { const lean = 13 * (hop(t, 0.12, 0.42) + hop(t, 0.42, 0.62)); return [...move(roll(yaw(mug(), 205), -lean), -78 + lean, lean), ...move(roll(yaw(grow(mug(ORANGE), 1.08), -25), lean), 72 - lean, lean)]; },
+	'tall drink': (t) => [...move(turned([[0, 0], [50, 0], [50, 5], [0, 5]], BLUE, 12), 34), ...move(yaw(grow(glass(), 1.12), 16 * wave(t)), 34, 5), ...move(yaw(roll(chair(YELLOW), 6 * hop(t, 0.3, 0.7)), 14), -96, 0, -16)],
+	vase: (t) => [...box(112, 38, 96, WHITE, 5), ...move(roll(yaw(grow(vase(), 1.1), 360 * t), 7 * wave(t * 2)), 0, 38)],
+	picture: (t) => yaw([...[-1, 1].flatMap((s) => pipe([[s * 62, 0, 12], [s * 14, 176, -8]], 5, INK)), ...pipe([[0, 0, -66], [0, 170, -10]], 5, INK), ...move(box(150, 8, 20, INK), 0, 38, 14), ...move(roll(pitch(picture(150, 112, WHITE, ORANGE, BLUE), -7), 5 * wave(t)), 0, 46, 14)], -14 + 9 * wave(t, 0.2)),
+	pictures: (t) => [[104, 132, YELLOW, BLUE, GREEN, -112, 0, 22], [124, 96, WHITE, YELLOW, BLUE, 8, 26, -2], [84, 112, ORANGE, WHITE, GREEN, 120, 0, -22]].flatMap(([w, h, f, sky, hill, x, z, turn], i) => move(yaw(roll(pitch(picture(w as number, h as number, f as string, sky as string, hill as string), -8), 6 * hop(t, 0.1 + i * 0.2, 0.5 + i * 0.2)), turn as number), x as number, 20 * hop(t, 0.1 + i * 0.2, 0.5 + i * 0.2), z as number)),
+	globe: (t) => yaw([...turned([[0, 0], [46, 0], [46, 10], [10, 18], [8, 34], [0, 34]], INK, 12), ...pipe(Array.from({ length: 9 }, (_, i) => { const a = -PI / 2 - 0.4 + (i / 8) * PI; return [74 * cos(a), 104 + 74 * sin(a), 0] as V; }), 5, INK),
+		...move(roll(yaw(move(turned(Array.from({ length: 9 }, (_, i) => [62 * sin((i / 8) * PI) + 0.01, -62 * cos((i / 8) * PI)] as [number, number]), BLUE, 14).map((x, i) => { const ring = floor(i / 28), n = floor((i % 28) / 2); return { ...x, c: ring === 0 || ring === 7 ? WHITE : [[], [3, 4], [2, 3, 4, 9], [2, 3, 8, 9, 10], [1, 2, 3, 8, 9, 10], [0, 1, 2, 3, 9, 11], [1, 2, 8, 9, 10]][ring]?.includes(n) ? '#2fae74' : BLUE }; }), 0), 360 * t), -23), 0, 104)], -20),
+	'record player': (t) => yaw([...box(210, 40, 176, BLUE, 5), ...move(turned([[0, 0], [82, 0], [82, 4], [0, 4]], WHITE, 20), -18, 40), ...move(record(YELLOW, -360 * t), -18, 44), ...move(turned([[0, 0], [13, 0], [13, 16], [0, 16]], WHITE, 8), 84, 40, -62), ...pipe([[84, 58, -62], [82, 60, 14], [34, 54, 34]], 4.5, WHITE), ...move(turned([[0, 0], [9, 0], [9, 7], [0, 7]], YELLOW, 8), 84, 40, 62)], -20 + 4 * wave(t)).map((x) => move(grow([x], 0.92), 0, 26)[0]),
+	record: (t) => move(yaw([...move(pitch(grow(record(ORANGE, -360 * t), 0.98), 90), 26 + 34 * (0.5 + 0.5 * wave(t)), 80, -4), ...move(picture(160, 160, BLUE, YELLOW, GREEN), -44, 0, 4)], -14), 0),
+	crate: (t) => yaw([...[-1, 1].flatMap((s) => [0, 34].flatMap((y) => move(box(196, 28, 8, '#d99a55', 2), 0, y, s * 62))), ...[-1, 1].flatMap((s) => [0, 34].flatMap((y) => move(box(8, 28, 124, '#d99a55', 2), s * 96, y))), ...move(box(188, 6, 120, INK), 0, 0),
+		...[BLUE, YELLOW, ORANGE, WHITE, GREEN, YELLOW, BLUE].flatMap((c, i) => move(pitch(box(150, 118, 8, c, 1), -10 + 12 * hop(t, 0.06 + i * 0.1, 0.34 + i * 0.1)), 0, 6 + 34 * hop(t, 0.06 + i * 0.1, 0.34 + i * 0.1), -48 + i * 15))], -24)
 };
 function ease(t: number, a: number, b: number) { const g = min(1, max(0, (t - a) / (b - a))); return g * g * (3 - 2 * g); }
 /** The small symbols on the map and in lists, and the die that is thrown when a card is dealt. It is still by the end of its throw. */
@@ -112,6 +135,12 @@ const SYMBOLS: Record<(typeof MARKS)[number], (t: number) => Mesh> = {
 	book: (t) => yaw(grow(open(t, BLUE), 0.82), -14 + 10 * wave(t)),
 	library: (t) => yaw([...move(box(40, 124, 84, BLUE, 3), -44), ...move(box(34, 100, 80, YELLOW, 3), -5), ...move(roll(box(34, 116, 80, ORANGE, 3), 16 - 16 * hop(t, 0.1, 0.9)), 50 - 6 * hop(t, 0.1, 0.9), 4)], -28 + 24 * wave(t)),
 	game: (t) => move(grow(pawn(WHITE), 2.1), 0, 26 * (hop(t, 0, 0.45) + 0.5 * hop(t, 0.5, 0.85))),
+	bar: (t) => move(yaw(roll(move(grow(mug(), 1.14), -10), 12 * wave(t)), -24), 0, 12 * hop(t, 0, 0.4)),
+	museum: (t) => yaw([...box(150, 12, 84, WHITE), ...[-54, -18, 18, 54].flatMap((x, i) => move(turned([[0, 0], [11, 0], [11, 58 + 8 * hop(t, i * 0.12, 0.4 + i * 0.12)], [0, 58]], i % 2 ? WHITE : '#ded4ee', 8), x, 12, 22)), ...move(box(120, 58, 30, BLUE), 0, 12, -14), ...move(box(150, 12, 84, WHITE), 0, 70 + 6 * hop(t, 0.1, 0.8)),
+		...move([-42, 42].flatMap((z): Mesh => [{ p: [[-78, 0, z], [78, 0, z], [0, 42, z]], c: ORANGE }]).concat(quad([-78, 0, -42], [0, 42, -42], [0, 42, 42], [-78, 0, 42], YELLOW), quad([78, 0, -42], [0, 42, -42], [0, 42, 42], [78, 0, 42], YELLOW)), 0, 82 + 6 * hop(t, 0.1, 0.8))], -20 + 14 * wave(t)),
+	gallery: (t) => yaw(roll(picture(140, 118, YELLOW, WHITE, BLUE), 7 * wave(t)), -16 + 16 * wave(t, 0.25)),
+	music: (t) => move(yaw(pitch(record(ORANGE, -360 * t), 70), -14), 0, 66),
+	chess: (t) => yaw([...box(140, 14, 140, INK), ...Array.from({ length: 9 }, (_, i) => [i % 3, floor(i / 3)]).flatMap(([x, z]) => move(quad([-21, 0, -21], [21, 0, -21], [21, 0, 21], [-21, 0, 21], (x + z) % 2 ? GREEN : WHITE), x * 42 - 42, 14.6, z * 42 - 42)), ...move(grow(pawn(ORANGE), 1.9), 0, 15 + 24 * hop(t, 0, 0.5))], 30 + 12 * wave(t)),
 	die: (t) => { const g = 1 - (1 - t) ** 2; return move(yaw(roll(pitch(die(3, WHITE, 14).map((x) => (x.c !== WHITE ? x : { ...x, c: x.p.every((v) => v[0] > 40) ? BLUE : x.p.every((v) => v[1] > 40) ? YELLOW : WHITE })), 360 * g), 360 * g), -20 * g), 0, 56); }
 };
 
@@ -179,6 +208,6 @@ function png(pixels: number[][], w: number): Buffer {
 const OUT = new URL('../static/art/', import.meta.url);
 mkdirSync(OUT, { recursive: true });
 const save = (name: string, pixels: number[][], w: number) => { const file = png(pixels, w); writeFileSync(new URL(`${name}.png`, OUT), file); console.log(name.padEnd(18), `${(file.length / 1024).toFixed(1)} KB`); };
-const [W, H] = SIZE;
-for (const [name, scene] of Object.entries(SCENES)) save(name.replaceAll(' ', '-'), Array.from({ length: FRAMES }, (_, f) => draw(scene(f / FRAMES), W, H, W / 400, W / 2, H * 0.8)).flat(), W);
-for (const kind of MARKS) save(`mark-${kind}`, Array.from({ length: TURNS }, (_, f) => draw(SYMBOLS[kind](kind === 'die' ? (f + 1) / TURNS : f / TURNS), MARK, MARK, MARK / 186, MARK / 2, MARK * 0.8, true)).flat(), MARK);
+const [W, H] = SIZE, some = process.argv.slice(2), wanted = (name: string) => !some.length || some.includes(name);
+for (const [name, scene] of Object.entries(SCENES)) if (wanted(name)) save(name.replaceAll(' ', '-'), Array.from({ length: FRAMES }, (_, f) => draw(scene(f / FRAMES), W, H, W / 400, W / 2, H * 0.8)).flat(), W);
+for (const kind of MARKS) if (wanted(kind)) save(`mark-${kind}`, Array.from({ length: TURNS }, (_, f) => draw(SYMBOLS[kind](kind === 'die' ? (f + 1) / TURNS : f / TURNS), MARK, MARK, MARK / 186, MARK / 2, MARK * 0.8, true)).flat(), MARK);

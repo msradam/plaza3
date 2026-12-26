@@ -4,7 +4,7 @@
 	import { dated, opening, openNow } from './opening.ts';
 	import Art from './Art.svelte';
 	import Die from './Die.svelte';
-	import { about, directions, look } from './ui.ts';
+	import { about, directions, heads, look } from './ui.ts';
 
 	type Props = {
 		place: Place;
@@ -63,6 +63,7 @@
 		<h2>{place.name}</h2>
 		<p>{pocket ? address || about(place) : about(place)}</p>
 		<p>{[hours, dated(place, now)].filter(Boolean).join('. ')}</p>
+		{#if heads(place)}<p>{heads(place)}</p>{/if}
 		{#if pocket}
 			<a class={['pill', { soft: open === false }]} href={directions(place)} target="_blank" rel="noopener" onclick={onplan}>Open directions</a>
 			<a class="pill soft" href={ROOT}>Back to plaza³</a>
