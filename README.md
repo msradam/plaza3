@@ -2,7 +2,7 @@
 
 **A little thing to try, somewhere you can walk in.**
 
-Say it "plaza cubed". It is for anybody in New York with a free hour and no plan. Press "Surprise me" and it picks a bookshop, café, library or game café that is open right now, with one small thing to try there: *Find the tiniest book on one shelf.* Take the card with you. If you go, leave a note for the next person.
+Say it "plaza cubed". It is for anybody with a free hour and no plan, in New York, Los Angeles, Chicago, San Francisco, Seattle, Boston or Philadelphia. Press "Surprise me" and it picks a bookshop, café or library that is open right now, with one small thing to try there: *Find the tiniest book on one shelf.* Take the card with you. If you go, leave a note for the next person.
 
 No account, no ratings, no tracking.
 
@@ -12,6 +12,7 @@ No account, no ratings, no tracking.
 
 - **Surprise me** only picks places whose opening hours we can read and that stay open for at least 45 minutes more. Holidays and unclear hours count as unknown, so those places are never picked.
 - **What are you in the mood for?** The cover repaints itself as you type, and open places that fit light up in a list and on the map.
+- **Seven cities**, each at its own address, such as `/la`. Opening hours follow that city's clock. A link to a place opens in the right city, and Near me says when you are closer to another one.
 - **Little plans** stay on your device until you finish with them.
 - **Notes** are one or two sentences. A person checks each one before it is public.
 - **Strings** on the map join two real notes about the same kind of moment in two places. Made-up examples say so and never get a string.
@@ -33,14 +34,14 @@ flowchart LR
 
 SvelteKit on AWS Amplify Gen 3, with its hosting, server rendering, managed Postgres and sign-in. The map is MapLibre with OpenFreeMap tiles. Pages arrive as finished HTML, so links preview properly and "Surprise me" works without JavaScript.
 
-Places and moods are static files. If the database is asleep or paused, Surprise me, mood matching, search and the map still work, and the site says that notes are unavailable.
+Places and moods are static files, one pair for each city, and a page loads only its own. If the database is asleep or paused, Surprise me, mood matching, search and the map still work, and the site says that notes are unavailable.
 
 | Folder | What is there |
 | --- | --- |
 | `src/routes` | Pages, the save route and the reviewer's page |
 | `src/lib` | Logic with its tests, and the components |
 | `migrations` | Tables, policies and functions |
-| `scripts` | Builds the list of places from OpenStreetMap |
+| `scripts` | Builds the lists of places from OpenStreetMap and checks their links |
 | `classifier` | Everything about the mood model |
 
 ## Run it
@@ -88,7 +89,7 @@ The unit tests cover opening hours, picking a place, mood reading, plans, notes 
 The eight moods come from a study of third places by Langlais and Vaux (2022). Two different things read them, and only the first one runs on the site.
 
 1. **What you type** is read in your browser with a list of 3,000 words. It is counting, not a neural network.
-2. **What suits a place** was worked out once, offline. We trained an open 0.8B model ([Intern-Decision-0.8B](https://huggingface.co/internlm/Intern-Decision-0.8B)) on public place reviews from 2021. Gemma 4 31B and Muse Glimmer 1.5 30B, two larger open models, scored 11,125 reviews, and the small model learned from their average. It then read at least ten reviews for each of 833 places. The site holds only the averages, 33 KB in all.
+2. **What suits a place** was worked out once, offline. We trained an open 0.8B model ([Intern-Decision-0.8B](https://huggingface.co/internlm/Intern-Decision-0.8B)) on public place reviews from 2021. Gemma 4 31B and Muse Glimmer 1.5 30B, two larger open models, scored 11,125 reviews, and the small model learned from their average. It then read at least ten reviews for each of 833 places in New York. The same is being done for the other six cities. The site holds only the averages, 33 KB for New York.
 
 This table compares each method with the average of the two larger models, on places none of them had seen in training. A 1.00 would be the same ranking.
 
@@ -104,11 +105,22 @@ It measures agreement with two other models, not with people. How well short typ
 
 ## Limits
 
-- New York only. The list has 2,213 places: 1,833 cafés, 231 libraries, 142 bookshops and 7 game cafés.
-- 1,232 places list opening hours. The rest are on the map but are never picked by Surprise me.
+- Seven cities and 5,520 places: 4,452 cafés, 644 libraries, 414 bookshops and 10 game cafés, 7 of them in New York.
+
+  | City | Places | With hours | With moods |
+  | --- | --- | --- | --- |
+  | New York | 2,213 | 1,232 | 833 |
+  | Chicago | 714 | 314 | not yet |
+  | Los Angeles | 650 | 275 | not yet |
+  | San Francisco | 646 | 335 | not yet |
+  | Seattle | 644 | 510 | not yet |
+  | Boston and Cambridge | 339 | 165 | not yet |
+  | Philadelphia | 314 | 218 | not yet |
+
+- 3,049 places list opening hours. The rest are on the map but are never picked by Surprise me.
 - Late at night few places are open, so the same one can come up again.
 - Hours and places come from OpenStreetMap and can be out of date.
-- 833 places have moods. The rest still turn up in Surprise me.
+- Places without moods still turn up in Surprise me. Moods come from reviews written up to 2021, so newer places have none.
 - Amplify's free plan pauses a backend after seven days without use, and visitors do not wake it. `aws amplifygen3 backend resume` does.
 
 ## Costs
