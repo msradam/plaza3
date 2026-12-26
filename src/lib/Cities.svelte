@@ -2,10 +2,15 @@
 	import { CITIES, CITY, rootOf } from './city.ts';
 	/** Keeps somebody on the map, or on what they saved, when they change city. */
 	let { view }: { view?: 'map' | 'saved' } = $props();
+	let open = $state(false);
+	let menu: HTMLDetailsElement;
 </script>
 
+<svelte:document onclick={(e) => { if (!menu.contains(e.target as Node)) open = false; }}
+	onkeydown={(e) => { if (e.key === 'Escape' && open) { e.preventDefault(); open = false; menu.querySelector('summary')?.focus(); } }} />
+
 <!-- Another city is a fresh page, so nothing of the last one is left on it. This works without scripts too. -->
-<details class="cities">
+<details class="cities" bind:open bind:this={menu}>
 	<summary class={['pill', 'soft', { map: view === 'map' }]}><span class="sr">City: </span>{CITY.name}</summary>
 	<ul>
 		{#each CITIES as c (c.slug)}
@@ -23,7 +28,7 @@
 	.map { min-height: 44px; margin-top: 10px; padding: 8px 16px; }
 	ul { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; width: max-content; padding: 8px; border-radius: 24px; background: #fff; box-shadow: 0 6px 28px #1c143033; }
 	a { display: flex; align-items: center; min-height: 44px; padding: 4px 16px; border-radius: 99px; font-weight: 650; text-decoration: none; }
-	/* The button is on the right there, so the list opens to the left of its right edge. */
-	@media (max-width: 599px) { .cities:not(:has(.map)) ul { left: auto; right: 0; } }
+	/* The button is on the right there, near the end of the screen, so the list opens up and to the left. */
+	@media (max-width: 599px) { .cities:not(:has(.map)) ul { inset: auto 0 calc(100% + 6px) auto; } }
 	a:hover, a[aria-current] { background: var(--soft); }
 </style>

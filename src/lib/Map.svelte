@@ -125,6 +125,8 @@
 		};
 	};
 
+	/** Leaves the search box and the panel at the bottom clear of anything that matters. */
+	const room = () => (focus ? 50 : box.clientWidth < 700 ? { top: 205, bottom: 150, left: 36, right: 36 } : { top: 60, bottom: 60, left: 370, right: 60 });
 	/** The part of the city the cups are in, or all of it before there are any. */
 	function bounds(): typeof CITY.frame {
 		const at = (focus ?? cups.map((c) => c.place)).map((p) => p.at);
@@ -144,7 +146,7 @@
 				gl.setWorkerUrl(workerUrl);
 				made = new gl.Map({
 					container: box, style: style(), bounds: bounds(),
-					fitBoundsOptions: { padding: { top: focus ? 50 : 110, bottom: 60, left: 50, right: 50 }, maxZoom: 14.6 },
+					fitBoundsOptions: { padding: room(), maxZoom: 14.6 },
 					minZoom: 8, maxBounds: [[CITY.frame[0][0] - 1.5, CITY.frame[0][1] - 0.7], [CITY.frame[1][0] + 1.5, CITY.frame[1][1] + 0.7]], attributionControl: false, interactive: !focus, dragRotate: false, pitchWithRotate: false
 				});
 				const m = made;
@@ -206,7 +208,7 @@
 		if (!map || !show?.length) return;
 		const xs = show.map((p) => p[0]), ys = show.map((p) => p[1]);
 		// The library jumps instead of flying for anybody who asked for less motion.
-		map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: { top: 120, bottom: 70, left: 50, right: 50 }, maxZoom: 15.4, duration: 700 });
+		map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: room(), maxZoom: 15.4, duration: 700 });
 	});
 	$effect(() => {
 		map?.setFilter('picked', ['==', ['get', 'id'], picked ?? '']);
@@ -233,7 +235,7 @@
 	<div class="canvas" bind:this={box}></div>
 	{#if map}
 		{#each cups as c (c.place.id)}
-			<a class="cup" href="{ROOT}?place={c.place.id}" aria-label={c.story ? `“${headline(c.story)}” ${c.place.name}` : c.place.name} title={c.place.name} inert={!!focus} {@attach pinned(c)}><Art disc={c.paint} /></a>
+			<a class="cup" href="{ROOT}?place={c.place.id}" aria-label={c.story ? `“${headline(c.story)}” ${c.place.name}` : c.place.name} title={c.place.name} inert={!!focus} {@attach pinned(c)}><Art disc={c.paint} kind={c.place.kind} /></a>
 		{/each}
 	{/if}
 	{#if hovering}<p class="name" aria-hidden="true">{hovering}</p>{/if}

@@ -8,9 +8,9 @@
 	import { only, suited, type Lean, type Moods } from '#lib/mood.ts';
 	import { MOMENT_KEYS, MOMENTS, type Eight } from '#lib/moments.ts';
 	import { opening, openNow } from '#lib/opening.ts';
-	import { pickTry, trying } from '#lib/tries.ts';
+	import { asking, pickTry, trying } from '#lib/tries.ts';
 	import {
-		about, arrive, beginning, blank, deal, due, few, followers, headline, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, nearest, openFirst, pairs, planHref, together,
+		about, arrive, beginning, blank, deal, due, few, followers, headline, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, named, nearest, openFirst, pairs, planHref, together,
 		type Draft, type Mine, type Plan
 	} from '#lib/ui.ts';
 	import Card from '#lib/Card.svelte';
@@ -44,6 +44,8 @@
 	let dealing = $state(false);
 	/** Places already dealt, so another try is another place. */
 	let dealt: string[] = [];
+	/** Why the last place was dealt, when what they asked for had a part in it. */
+	let because = $state.raw<{ place: string; says: string; paint?: string } | null>(null);
 	/** The question about a plan, once it has been answered. */
 	let reply = $state.raw<{ plan: Plan; went: boolean } | null>(null);
 	let picked = $state<string | null>(null);
@@ -71,8 +73,8 @@
 	const all = $derived(together(mine, approved));
 	const items = (some: (Story | Mine)[]): Item[] => some.flatMap((story) => { const place = places.get(story.place_id); return place ? [{ place, story }] : []; });
 	const feed = $derived(openFirst(items(all), asOf));
-	/** Where to start in a city nobody has left a note in. */
-	const starters = $derived(feed.length ? [] : few(places.values(), asOf));
+	/** Real places to start with, until there are real notes. */
+	const starters = $derived(placesDone && local.every((s) => s.example) ? few(places.values(), asOf) : []);
 	const shown = $derived(moment ? feed.filter((x) => x.story?.moment === moment) : feed);
 	/** For a mood with no stories: others that are open now, or any others when none are. */
 	const elsewhere = $derived.by(() => {
@@ -91,7 +93,7 @@
 		if (!p) return [];
 		const you = 'waiting' in s, here = p.id === place?.id;
 		return [{
-			id: s.id, href: `${ROOT}?story=${s.id}`, paint: look(p.kind, s.id).paint, title: `“${headline(s)}”`,
+			id: s.id, href: `${ROOT}?story=${s.id}`, paint: look(p.kind, s.id).paint, kind: p.kind, title: `“${headline(s)}”`,
 			lead: here ? `Then ${you ? 'you' : 'somebody'} did it here too` : `Then it happened to ${you ? 'you' : 'somebody'} at ${p.name}`,
 			more: [beginning(s), s.example ? 'Made-up example' : '', you ? 'Yours, waiting for a quick check' : ''].filter(Boolean)
 		}];
@@ -125,7 +127,13 @@
 	const mood = $derived(wish.trim() ? typed.mood : moment);
 	const want = $derived(wish.trim() ? typed.want : moment && only(moment));
 	$effect(() => { if (want && !moods) loadMoods().then((m) => (moods = m)); });
-	const order = $derived(want && moods ? suited([...places.keys()], want, moods) : undefined);
+	const kinds = $derived(named(wish));
+	/** Places by how well they suit the mood. The kinds they named come first. */
+	const order = $derived.by(() => {
+		if (!want || !moods) return undefined;
+		const all = suited([...places.keys()], want, moods), is = (id: string) => kinds.includes(places.get(id)!.kind);
+		return [...all.filter(is), ...all.filter((id) => !is(id))];
+	});
 	const fits = $derived((order ?? []).flatMap((id) => { const p = places.get(id); return p && openNow(p.hours, now) ? [p] : []; }).slice(0, 24));
 
 	const threads = $derived(pairs(local));
@@ -134,7 +142,7 @@
 	const nearRows = $derived((near?.found ?? []).slice(0, limit).map(({ place: p, far }): Row => {
 		const s = all.find((x) => x.place_id === p.id);
 		return {
-			id: p.id, href: s ? `${ROOT}?story=${s.id}` : `${ROOT}?place=${p.id}`, paint: look(p.kind, s?.id ?? p.id).paint, title: p.name,
+			id: p.id, href: s ? `${ROOT}?story=${s.id}` : `${ROOT}?place=${p.id}`, paint: look(p.kind, s?.id ?? p.id).paint, kind: p.kind, title: p.name,
 			more: [about(p), [far < 0.1 ? 'Under 0.1 miles' : `${far.toFixed(1)} miles`, opening(p.hours, now) ?? 'Hours not listed. Check before you go.'].join('. '), s ? `“${headline(s)}”${s.example ? ' Made-up example' : ''}` : ''].filter(Boolean)
 		};
 	}));
@@ -239,8 +247,10 @@
 			if (!placesDone) await load();
 			if (want && !moods) moods = await loadMoods();
 			if (!placesDone || areas.length === 0) return;
-			const found = deal(places.values(), new Date(), { order, from: away ? null : me, not: dealt });
+			const found = deal(places.values(), new Date(), { kinds, mood, order, from: away ? null : me, not: dealt });
 			if (found) dealt = [...dealt, found.place.id].slice(-40);
+			const suits = found && (kinds.includes(found.place.kind) || order?.includes(found.place.id));
+			because = suits ? { place: found.place.id, says: wish.trim() ? `For “${wish.trim()}”` : `Something ${MOMENTS[mood!].good}`, paint: mood ? MOOD_LOOK[mood].paint : undefined } : null;
 			reply = null;
 			replacing = view === 'card' && at.has('go');
 			await goto(found ? `${ROOT}?go=${found.place.id}&try=${found.name}` : `${ROOT}?go=none`, { replaceState: replacing });
@@ -356,16 +366,17 @@
 		{#if ask}
 			<section class="ask" aria-labelledby="ask">
 				{#if !reply}
-					<h2 id="ask" tabindex="-1">Did you make it to {ask.name}?</h2>
+					<h2 id="ask" tabindex="-1">{asking(ask.plan.id, ask.name)}</h2>
 					<div>
-						<button class="pill" onclick={() => answer(ask.plan, true)}>Yes, I went</button>
+						<button class="pill" onclick={() => answer(ask.plan, true)}>{ask.plan.story ? 'Yes, I went' : 'I did'}</button>
+						{#if !ask.plan.story}<button class="pill white" onclick={() => answer(ask.plan, true)}>I just looked around</button>{/if}
 						<button class="pill white" onclick={() => answer(ask.plan, false)}>Not this time</button>
 					</div>
 				{:else if reply.went}
-					<h2 id="ask" tabindex="-1">Nice. Want to leave one for the next person?</h2>
+					<h2 id="ask" tabindex="-1">Nice. That was the whole plan.</h2>
 					<div>
-						<a class="pill" href={noteHref(ask.plan)} onclick={() => (reply = null)}>Leave a note</a>
-						<button class="pill white" onclick={enough}>Maybe later</button>
+						<button class="pill" onclick={enough}>Good</button>
+						<a class="pill white" href={noteHref(ask.plan)} onclick={() => (reply = null)}>Leave a note about {ask.name}</a>
 					</div>
 				{:else}
 					<h2 id="ask" tabindex="-1">No problem. Keep this plan or find another?</h2>
@@ -382,13 +393,13 @@
 			<div class="hello">
 				<h1 tabindex="-1" data-focus>A little thing to try. A real place to try it.</h1>
 				<p class="line">{KINDS} around {CITY.name}. No big plan required.</p>
-				<div class="also">
-					<a class="pill soft" href="{ROOT}?view=map">Browse the map</a>
-					<Cities />
-					<p class="quiet">Your location stays on this device.</p>
-				</div>
 			</div>
 			<Wish bind:text={wish} {mood} busy={dealing} onread={(want, mood) => (typed = { want, mood })} onsurprise={surprise} />
+			<div class="also">
+				<a class="pill soft" href="{ROOT}?view=map">Browse the map</a>
+				<Cities />
+				<p class="quiet">Your location stays on this device.</p>
+			</div>
 		</div>
 		<nav aria-label="Moods" data-sveltekit-reset="false">
 			<a href={ROOT} aria-current={moment ? undefined : 'true'}>Anything</a>
@@ -397,10 +408,16 @@
 		</nav>
 		{#if mood && fits.length}
 			<section class="fits" aria-labelledby="fits">
-				<h2 id="fits">Open now, good for “{MOMENTS[mood].wants.toLowerCase()}”</h2>
+				<h2 id="fits">Open now, {MOMENTS[mood].good}</h2>
 				<p class="quiet">Our best guess. <a href="/about#guess">How we guess</a></p>
-				<Rows rows={fits.slice(0, 4).map((p) => ({ id: p.id, href: `${ROOT}?place=${p.id}`, paint: MOOD_LOOK[mood].paint, title: p.name, more: [[about(p), opening(p.hours, now)].filter(Boolean).join('. ')] }))} />
+				<Rows rows={fits.slice(0, 4).map((p) => ({ id: p.id, href: `${ROOT}?place=${p.id}`, paint: MOOD_LOOK[mood].paint, kind: p.kind, title: p.name, more: [[about(p), opening(p.hours, now)].filter(Boolean).join('. ')] }))} />
 				<a class="pill soft" href="{ROOT}?view=map">See them on the map</a>
+			</section>
+		{/if}
+		{#if !mood && starters.length}
+			<section class="fits" aria-labelledby="starters">
+				<h2 id="starters">Open now around {CITY.name}</h2>
+				<Rows rows={starters.map((p) => ({ id: p.id, href: `${ROOT}?place=${p.id}`, paint: look(p.kind, p.id).paint, kind: p.kind, title: p.name, more: [[about(p), opening(p.hours, asOf)].filter(Boolean).join('. ')] }))} />
 			</section>
 		{/if}
 		{#if local.length}
@@ -434,12 +451,6 @@
 			<Feed items={shown.slice(0, limit)} {now} href={hrefOf} />
 			{#if shown.length > limit}<button class="pill soft" onclick={() => (limit += 20)}>Show more</button>{/if}
 		{:else if !trouble.length}
-			{#if !mood && starters.length}
-				<section class="fits" aria-labelledby="starters">
-					<h2 id="starters">Open now around {CITY.name}</h2>
-					<Rows rows={starters.map((p) => ({ id: p.id, href: `${ROOT}?place=${p.id}`, paint: look(p.kind, p.id).paint, title: p.name, more: [[about(p), opening(p.hours, asOf)].filter(Boolean).join('. ')] }))} />
-				</section>
-			{/if}
 			<div class="empty"><p>{feed.length ? 'No note like this yet.' : `No notes around ${CITY.name} yet.`}</p><a class="pill" href="{ROOT}?leave=new">Leave the first one</a></div>
 			{#if elsewhere.items.length}
 				<h2>{elsewhere.says}</h2>
@@ -502,7 +513,7 @@
 		<div class="find">
 			<PlaceSearch {places} {areas} label="Find a place or neighborhood" onpick={(id) => id && goto(`${ROOT}?place=${id}`)} onarea={area} />
 			{#if !mood}<Cities view="map" />{/if}
-			{#if mood && fits.length}<p class="lit"><i style:background={MOOD_LOOK[mood].paint}></i>Open now, good for “{MOMENTS[mood].wants.toLowerCase()}”</p>{/if}
+			{#if mood && fits.length}<p class="lit"><i style:background={MOOD_LOOK[mood].paint}></i>Open now, {MOMENTS[mood].good}</p>{/if}
 		</div>
 		<MapView
 			{places} {areas} stories={all} {now} pairs={threads} {picked} lit={mood ? fits.map((p) => p.id) : []} glow={mood ? MOOD_LOOK[mood].paint : undefined}
@@ -511,15 +522,15 @@
 		{#if !trouble.includes(NO_NOTES)}<section class="strings" aria-label="Strings">
 			{#if pair}
 				<h2 id="pair" tabindex="-1">Two places. One kind of moment.</h2>
-				<Rows rows={[pair.from, pair.to].map((s) => ({ id: s.id, href: `${ROOT}?story=${s.id}`, paint: look(places.get(s.place_id)?.kind ?? 'cafe', s.id).paint, title: `“${headline(s)}”`, more: [places.get(s.place_id)?.name ?? '', 'A note from a visitor'] }))} />
+				<Rows rows={[pair.from, pair.to].map((s) => ({ id: s.id, href: `${ROOT}?story=${s.id}`, paint: look(places.get(s.place_id)?.kind ?? 'cafe', s.id).paint, kind: places.get(s.place_id)?.kind, title: `“${headline(s)}”`, more: [places.get(s.place_id)?.name ?? '', 'A note from a visitor'] }))} />
 				<button class="link" onclick={() => { picked = null; refocus('.strings button'); }}>Close</button>
 			{:else if threads.length}
 				<p>Each string joins two real notes.</p>
 				{#each threads.slice(0, 3) as t (t.id)}<button class="link" onclick={() => { picked = t.id; refocus('#pair'); }}>{places.get(t.from.place_id)?.name} to {places.get(t.to.place_id)?.name}</button>{/each}
 			{:else}
-				<p>Strings appear when two real notes connect.</p>
+				<p>When two real notes are about the same kind of moment, a string joins them.</p>
 			{/if}
-			{#if !pair && local.some((s) => s.example)}<p class="quiet">{local.every((s) => s.example) ? 'The cups are made-up examples.' : 'Some cups are made-up examples.'}</p>{/if}
+			{#if !pair && local.some((s) => s.example)}<p class="quiet">{local.every((s) => s.example) ? 'The round pictures are made-up examples.' : 'Some round pictures are made-up examples.'}</p>{/if}
 		</section>{/if}
 	{:else if view === 'tell' && (left || !lost)}
 		{#key `${first?.id} ${at.get('leave')}`}
@@ -527,7 +538,8 @@
 		{/key}
 	{:else if view === 'card' && place && card}
 		<Card
-			{place} text={card.text} label={card.label} by={card.by} seed={card.story ?? card.id} pocket={at.has('card')} {now} kept={planKept}
+			{place} text={card.text} label={!card.story && because?.place === place.id ? because.says : card.label} by={card.by} seed={card.story ?? card.id}
+			tint={!card.story && because?.place === place.id ? because.paint : undefined} rolled={!card.story} pocket={at.has('card')} {now} kept={planKept}
 			planned={plans.some((p) => p.id === card.id)} back={card.story ? `${ROOT}?story=${card.story}` : ROOT} card={`${card.href}&card=1`} href={card.href}
 			onback={back} onplan={take} onfinish={() => finish(card.id)} onanother={surprise} onshare={() => share(card.href, `${card.text} ${place.name}`, place)}
 		/>
@@ -552,8 +564,10 @@
 
 <style>
 	.home, .saved, .near:is(main) { padding: 18px var(--edge) 40px; }
-	.hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: 40px; }
-	.hello { display: grid; align-content: center; justify-items: start; gap: 22px; }
+	.hero { display: grid; grid-template: 1fr auto / 1.15fr 1fr; gap: 22px 40px; }
+	.hero > :global(.wish) { grid-area: 1 / 2 / 3; }
+	.hero > .also { align-self: start; padding-bottom: 40px; }
+	.hello { display: grid; align-content: end; justify-items: start; gap: 22px; }
 	.hello h1 { max-width: 8.2em; font-size: clamp(52px, 6.4vw, 104px); line-height: 0.94; letter-spacing: -0.045em; text-wrap: balance; }
 	.saved > h1, .near > h1 { font-size: clamp(49px, 5.6vw, 78px); line-height: 0.95; letter-spacing: -0.045em; margin-bottom: 30px; }
 	.line { max-width: 25em; font-size: 21px; line-height: 1.3; }
@@ -611,14 +625,13 @@
 	.map { position: relative; height: calc(100svh - 84px); min-height: 380px; }
 	.find { position: absolute; z-index: 2; top: 16px; left: 16px; width: min(320px, calc(100% - 32px)); padding: 12px 14px 14px; border-radius: 24px; background: #fff; }
 	footer { padding: 0 var(--edge) 28px; }
-	@media (max-width: 899px) { .hero { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
+	@media (max-width: 899px) { .hero { grid-template: none / minmax(0, 1fr); gap: 24px; } .hero > :global(.wish) { grid-area: auto; } .hero > .also { padding-bottom: 0; } }
 	@media (max-width: 1099px) { .blanks { grid-template-columns: 1fr 1fr; } .blanks div:first-child { grid-column: 1 / -1; } }
 	@media (max-width: 599px) {
 		.home, .saved, .near:is(main) { padding-top: 8px; }
 		.hello { display: contents; }
 		.hello h1 { font-size: clamp(36px, 11.4vw, 52px); }
 		.line { font-size: 18px; }
-		.also { order: 3; }
 		.hero { gap: 14px; }
 		.strings:not(:has(h2)) { padding: 10px 16px; font-size: 15px; }
 		.ask { padding: 20px; }

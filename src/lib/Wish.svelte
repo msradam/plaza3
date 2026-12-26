@@ -5,7 +5,7 @@
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { CALM, lean, loadWords, only, settle, type Lean } from './mood.ts';
 	import { MOMENTS, type Eight } from './moments.ts';
-	import { MOOD_LOOK } from './ui.ts';
+	import { MOOD_LOOK, named } from './ui.ts';
 	import Art from './Art.svelte';
 
 	type Props = {
@@ -23,9 +23,12 @@
 	/** The text as it was last read, so pressing the button does not undo a mood they chose. */
 	let done = '';
 	let other = $state<Eight | null>(null);
+	/** The words that said nothing to us, once they stopped typing. */
+	let puzzled = $state('');
+	let wait: ReturnType<typeof setTimeout> | undefined;
 	let pause: ReturnType<typeof setTimeout> | undefined;
-	onDestroy(() => clearTimeout(pause));
-	const { paint, drawing } = $derived(mood ? MOOD_LOOK[mood] : { paint: '#ff6a45', drawing: 'cup and dice' as const });
+	onDestroy(() => { clearTimeout(pause); clearTimeout(wait); });
+	const { paint, drawing } = $derived(mood ? MOOD_LOOK[mood] : { paint: '#ff6a45', drawing: 'seats' as const });
 
 	/** Reads what was typed, here in the page. Without the word list the button still deals a place. */
 	async function read() {
@@ -40,6 +43,9 @@
 		const near = now && calm.mood ? (Object.entries(now) as [Eight, number][]).filter(([m]) => m !== calm.mood).sort((a, b) => b[1] - a[1])[0] : null;
 		other = near && near[1] > 0.35 && near[1] > 0.75 * now![calm.mood!] ? near[0] : null;
 		onread(calm.mood ? now : null, calm.mood);
+		clearTimeout(wait);
+		puzzled = '';
+		if (words && asked.trim().length > 2 && !calm.mood && !named(asked).length) wait = setTimeout(() => (puzzled = asked), 700);
 	}
 	function swap(to: Eight) {
 		other = calm.mood;
@@ -63,7 +69,7 @@
 	</div>
 	<div class="foot">
 		<div class="mood">
-			<p role="status">{#if text.trim() && mood}<span class="sr">Sounds like: </span>{MOMENTS[mood].wants}{/if}</p>
+			<p role="status" class={{ puzzled: !mood }}>{#if text.trim() && mood}<span class="sr">Sounds like: </span>{MOMENTS[mood].wants}{:else if puzzled && puzzled === text}Not sure what that means, but we’ll find you somewhere.{/if}</p>
 			{#if text.trim() && other}<button type="button" class="link" onclick={() => swap(other!)}>or {MOMENTS[other].wants.toLowerCase()}?</button>{/if}
 		</div>
 		<button class="pill" disabled={busy}>{busy ? 'Finding a place' : text.trim() ? 'Find me a place' : 'Surprise me'}</button>
@@ -80,7 +86,8 @@
 	.art > div { position: absolute; inset: 0; }
 	.foot { position: relative; display: grid; gap: 8px; margin-top: 12px; }
 	.mood { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; min-height: 44px; }
-	.mood p:not(:empty) { padding: 8px 16px; border-radius: 99px; background: #fff; font-weight: 700; }
+	.puzzled { font-weight: 600; }
+	.mood p:not(:empty, .puzzled) { padding: 8px 16px; border-radius: 99px; background: #fff; font-weight: 700; }
 	.pill { width: 100%; min-height: 58px; font-size: 20px; }
 	#wish-note { font-size: 15px; font-weight: 550; text-align: center; }
 	@media (max-width: 599px) {

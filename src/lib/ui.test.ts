@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Area, Place, Story } from './data.ts';
-import { pickTry, TRIES, trying } from './tries.ts';
+import { asking, pickTry, TRIES, trying } from './tries.ts';
 import { cityAt, visit } from './city.ts';
 import { openNow } from './opening.ts';
-import { beginning, deal, due, few, findAreas, followers, miles, nearest, oneOff, pairs, planHref, sentences, together, when, type Plan } from './ui.ts';
+import { beginning, deal, due, few, findAreas, followers, miles, named, nearest, oneOff, pairs, planHref, sentences, together, when, type Plan } from './ui.ts';
 import { around, arrive, blank, findPlaces, hasContact, headline, look, openFirst, recent, string, type Mine } from './ui.ts';
 
 test('around finds the phrase, or leaves the words whole', () => {
@@ -184,4 +184,20 @@ test('hours follow the clock of the city, and links stay in it', () => {
 	assert.equal(visit('nowhere').slug, 'nyc');
 	assert.equal(cityAt([-87.65, 41.9])?.slug, 'chicago');
 	assert.equal(cityAt([-0.1, 51.5]), undefined);
+});
+
+test('what somebody names or feels like shapes what is dealt', () => {
+	assert.deepEqual(named('board games and laughing'), ['game']);
+	assert.deepEqual(named('coffee near a bookshop').sort(), ['book', 'cafe']);
+	assert.deepEqual(named('a quiet corner to read my book, no games'), []);
+	assert.deepEqual(named('un café'), ['cafe']);
+	assert.deepEqual(named('steak'), []);
+	for (let r = 0; r < 1; r += 0.01) assert.ok(!['library-5', 'library-7'].includes(pickTry('library', r, 'playful_mood')));
+	assert.equal(asking('book-3@n1', 'Unnameable Books'), 'Did you find the tiniest book at Unnameable Books?');
+	assert.equal(asking('0000-1', 'X'), 'Did you make it to X?');
+	const now = new Date('2026-12-21T14:00:00-05:00'), make = (id: string, kind: string) => ({ id, name: id, kind, at: [-74, 40.7], hours: 'Mo-Su 00:00-24:00' }) as never;
+	const all = [make('c', 'cafe'), make('l', 'library'), make('g', 'game')];
+	for (let i = 0; i < 40; i++) assert.equal(deal(all, now, { kinds: ['game'], order: ['l', 'c', 'g'] })!.place.id, 'g');
+	assert.notEqual(deal(all, now, { kinds: ['game'], not: ['g'] })!.place.id, 'g', 'other kinds once those are used up');
+	for (const kind of ['book', 'cafe', 'library', 'game', 'any'] as const) TRIES[kind].forEach((_, i) => assert.match(asking(`${kind}-${i + 1}@n1`, 'X'), /^Did you (?!make it).+ at X\?$/));
 });

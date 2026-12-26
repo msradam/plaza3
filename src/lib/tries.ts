@@ -1,4 +1,5 @@
 import type { Kind } from './data.ts';
+import type { Eight } from './moments.ts';
 
 /** Little things to try, written by plaza³. They are ours: never a visitor's note, and never proof that anybody did them. Under 60 characters each. */
 export const TRIES: Record<Kind | 'any', string[]> = {
@@ -29,8 +30,26 @@ export function trying(name: string | null, kind: Kind): string | null {
 	const [of, n] = (name ?? '').split('-');
 	return of === kind || of === 'any' ? (TRIES[of as Kind | 'any'][Number(n) - 1] ?? null) : null;
 }
+/** How to ask about each of them afterwards, in the same order. The place's name comes next. */
+const ASKS: typeof TRIES = {
+	book: ['find a cover to match the sky', 'read a first line at random', 'find the tiniest book', 'choose a book by its spine', 'find a title that sounds like a secret', 'read one poem', 'get a staff pick', 'find a book about something new to you'],
+	cafe: ['name your cup', 'spot three cup shapes', 'take three slow sips', 'find the quietest color', 'draw your cup', 'read the menu like a poem', 'ask for the house favorite', 'spot something chosen with care'],
+	library: ['pick a shelf by its color', 'read a page you didn’t expect', 'find a title that made you smile', 'look up your word', 'read a poem', 'find an old date', 'get your two quiet minutes', 'find a book about a new place'],
+	game: ['pick a game by its box', 'find the smallest game', 'read a rule', 'find the funniest name', 'spot a clever move', 'count the dice', 'ask about a demo', 'find a solo game'],
+	any: ['find a tiny moon', 'count three blues', 'catch a sound that isn’t a voice', 'picture the room as a map', 'find a hidden detail', 'find a good view', 'name a chair', 'leave with a new word']
+};
+/** "Did you find the tiniest book at Books Are Magic?" A plan that came from a note asks only whether they made it. */
+export function asking(plan: string, where: string): string {
+	const [of, n] = plan.split('@')[0].split('-'), did = Object.hasOwn(ASKS, of) ? ASKS[of as Kind | 'any'][Number(n) - 1] : undefined;
+	return did ? `Did you ${did} at ${where}?` : `Did you make it to ${where}?`;
+}
+
+/** Things to do alone and in silence, which would be an odd answer to somebody who wants company. */
+const HUSH = new Set(['cafe-3', 'library-5', 'library-7']);
+const COMPANY = new Set<Eight | null>(['playful_mood', 'communication_activity', 'relationship_initiation', 'equalizer', 'people_over_place']);
 /** A name for something to try at this kind of place. Three times in four it is one made for the kind. `r` is from 0 up to 1. */
-export function pickTry(kind: Kind, r: number): string {
+export function pickTry(kind: Kind, r: number, mood: Eight | null = null): string {
 	const of = r < 0.75 ? kind : 'any', part = r < 0.75 ? r / 0.75 : (r - 0.75) / 0.25;
-	return `${of}-${Math.floor(part * TRIES[of].length) + 1}`;
+	const names = TRIES[of].map((_, i) => `${of}-${i + 1}`).filter((n) => !(COMPANY.has(mood) && HUSH.has(n)));
+	return names[Math.floor(part * names.length)];
 }

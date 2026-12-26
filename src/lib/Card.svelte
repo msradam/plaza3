@@ -3,6 +3,7 @@
 	import type { Place } from './data.ts';
 	import { opening, openNow } from './opening.ts';
 	import Art from './Art.svelte';
+	import Die from './Die.svelte';
 	import { about, directions, look } from './ui.ts';
 
 	type Props = {
@@ -15,6 +16,10 @@
 		by: string;
 		/** Gives the card the same paint and drawing as the cover it came from. */
 		seed: string;
+		/** The paint of the mood they asked for, instead. */
+		tint?: string;
+		/** True when chance picked it, so the cube is thrown. */
+		rolled: boolean;
 		/** True once it has been taken along: the words fill the screen, to be glanced at outside the door. */
 		pocket: boolean;
 		planned: boolean;
@@ -31,7 +36,7 @@
 		onanother: () => void;
 		onshare: () => Promise<boolean>;
 	};
-	let { place, text, label, by, seed, pocket, planned, kept, now, back, card, href, onback, onplan, onfinish, onanother, onshare }: Props = $props();
+	let { place, text, label, by, seed, tint, rolled, pocket, planned, kept, now, back, card, href, onback, onplan, onfinish, onanother, onshare }: Props = $props();
 	const { paint, drawing } = $derived(look(place.kind, seed));
 	const status = $derived(opening(place.hours, now));
 	const open = $derived(openNow(place.hours, now));
@@ -40,13 +45,16 @@
 	let copied = $state(false);
 </script>
 
-<div class={['card', { pocket }]} style:background={paint}>
+<div class={['card', { pocket }]} style:background={tint ?? paint}>
 	<div class="top">
 		<a class="pill white" href={pocket ? href : back} onclick={onback}>Back</a>
 		<button class="pill white" onclick={async () => (copied = await onshare())}>{copied ? 'Link copied' : 'Share'}</button>
 	</div>
 	<div class="say">
-		<p class="plan">{pocket ? 'Your little plan' : label}</p>
+		<div class="why">
+			{#if rolled && !pocket}{#key `${seed} ${place.id}`}<Die />{/key}{/if}
+			<p class="plan" dir="auto">{pocket ? 'Your little plan' : label}</p>
+		</div>
 		<h1 tabindex="-1" data-focus dir="auto" class={{ long: text.length > 70 }}>{text}</h1>
 		<p class="by">{by}</p>
 		<div class="art"><Art {drawing} /></div>
@@ -76,7 +84,8 @@
 	.card { display: grid; grid-template-columns: 1.25fr 1fr; grid-template-rows: auto 1fr; gap: 20px 24px; min-height: min(720px, calc(100svh - 130px)); margin: 18px var(--edge) 48px; padding: 24px; border-radius: 34px; }
 	.say { display: grid; grid-template-rows: auto auto auto minmax(220px, 1fr); min-width: 0; }
 	.top { grid-column: 1 / -1; display: flex; justify-content: space-between; }
-	.plan { margin: 6px 4px 0; font-weight: 700; }
+	.why { display: flex; align-items: center; gap: 10px; min-width: 0; }
+	.plan { margin: 6px 4px; font-size: 19px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 	h1 { margin: 8px 4px 0; font-size: clamp(44px, 5.4vw, 80px); line-height: 0.98; letter-spacing: -0.04em; text-wrap: balance; }
 	h1.long { font-size: clamp(32px, 3.6vw, 52px); line-height: 1.04; }
 	.by { margin: 14px 4px 0; font-weight: 600; }
@@ -93,7 +102,7 @@
 	@media (max-width: 899px) {
 		.card { grid-template: auto 1fr auto / minmax(0, 1fr); gap: 0; }
 		.say { grid-template-rows: auto auto auto minmax(150px, 1fr); }
-		.plan { margin-top: 24px; }
+		.why { margin-top: 18px; }
 	}
 	@media (max-width: 599px) {
 		.card { min-height: 100svh; margin: 0; padding: 16px 12px 12px; border-radius: 0; grid-template-rows: auto 1fr auto; }
@@ -102,6 +111,9 @@
 	}
 	@media (prefers-reduced-motion: no-preference) {
 		.card { animation: up 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+		.pocket { animation: tuck 420ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+		/* Folded along the top, then opened flat, like something from a pocket. */
+		@keyframes tuck { from { transform: perspective(1400px) rotateX(-46deg) scale(0.84); transform-origin: top; } to { transform: perspective(1400px); transform-origin: top; } }
 		@keyframes up { from { opacity: 0; transform: translateY(14px); } }
 	}
 </style>

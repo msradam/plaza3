@@ -11,11 +11,13 @@
 </script>
 
 <svelte:head>
-	<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Ccircle r='48' fill='%23ff6a45'/%3E%3Ccircle r='34' fill='%23fff'/%3E%3Ccircle r='19' fill='%236b3a22'/%3E%3C/svg%3E" />
+	<link rel="icon" href="/icon.svg" type="image/svg+xml" />
+	<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+	<link rel="manifest" href="/site.webmanifest" />
 </svelte:head>
 
 <header class={{ bare }}>
-	<a class="mark" href={ROOT} aria-label="plaza cubed, home">plaza<sup aria-hidden="true">3</sup></a>
+	<a class="mark" href={ROOT} aria-label="plaza cubed, home"><img src="/icon.svg" alt="" width="36" height="36" />plaza<sup aria-hidden="true">3</sup></a>
 	<nav aria-label="Site">
 		<a class="link" href="{ROOT}?view=map" aria-current={at.get('view') === 'map' ? 'page' : undefined}>Map</a>
 		<a class="link" href="{ROOT}?view=saved" aria-current={at.get('view') === 'saved' ? 'page' : undefined}>Saved</a>
@@ -26,8 +28,9 @@
 
 <style>
 	header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 18px var(--edge); }
-	.mark { line-height: 44px; font-size: 27px; font-weight: 800; letter-spacing: -0.03em; text-decoration: none; white-space: nowrap; }
-	.mark sup { margin-left: 0.06em; font-size: 0.62em; line-height: 0; vertical-align: 0.62em; }
+	.mark { display: inline-flex; align-items: center; line-height: 44px; font-size: 27px; font-weight: 800; letter-spacing: -0.03em; text-decoration: none; white-space: nowrap; }
+	.mark img { margin-right: 9px; }
+	.mark sup { margin-left: 0.06em; font-size: 0.62em; line-height: 0; translate: 0 -0.5em; }
 	nav { display: flex; flex-wrap: wrap; align-items: center; gap: 28px; }
 	.link { justify-content: center; text-decoration: none; }
 	.link:hover, .link[aria-current] { text-decoration: underline; text-decoration-thickness: 2.5px; text-underline-offset: 6px; }
@@ -35,8 +38,10 @@
 		header { padding: 14px var(--edge) 10px; }
 		.bare { display: none; }
 		.mark { font-size: 24px; }
+		.mark img { width: 30px; height: 30px; margin-right: 6px; }
 		nav { gap: 8px; }
 		nav .pill { min-height: 44px; margin-left: 4px; padding: 10px 16px; }
 	}
+	@media (max-width: 389px) { .mark img { display: none; } }
 	@media (max-width: 374px) { .mark { font-size: 21px; } nav { gap: 2px; } }
 </style>

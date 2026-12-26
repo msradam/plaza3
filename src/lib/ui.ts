@@ -64,7 +64,7 @@ export function headline(s: Pick<Story, 'body' | 'quote'>): string {
 }
 
 export const PAINT = ['#ff6a45', '#a9c8ff', '#ffcf45', '#9be3bd', '#ffb8d2', '#cdbbff'];
-export type Drawing = 'cup and dice' | 'board' | 'dice' | 'open book' | 'stack' | 'book and cup' | 'cup and cookie' | 'two cups' | 'cup and notebook' | 'lamp';
+export type Drawing = 'seats' | 'two seats' | 'many seats' | 'cup and dice' | 'board' | 'dice' | 'open book' | 'stack' | 'book and cup' | 'cup and cookie' | 'two cups' | 'cup and notebook' | 'lamp';
 const TABLE: Record<Kind, Drawing[]> = {
 	game: ['cup and dice', 'board', 'dice'],
 	book: ['stack', 'open book', 'book and cup'],
@@ -73,14 +73,14 @@ const TABLE: Record<Kind, Drawing[]> = {
 };
 /** The cover a mood paints while somebody types a wish. */
 export const MOOD_LOOK: Record<Eight, { paint: string; drawing: Drawing }> = {
-	communication_activity: { paint: '#ffcf45', drawing: 'two cups' },
+	communication_activity: { paint: '#ffcf45', drawing: 'two seats' },
 	equalizer: { paint: '#9be3bd', drawing: 'board' },
 	reciprocity: { paint: '#ffb8d2', drawing: 'cup and cookie' },
 	playful_mood: { paint: '#ffcf45', drawing: 'dice' },
 	active_passive: { paint: '#9be3bd', drawing: 'cup and notebook' },
 	cognitive_separation: { paint: '#a9c8ff', drawing: 'open book' },
 	relationship_initiation: { paint: '#ffb8d2', drawing: 'two cups' },
-	people_over_place: { paint: '#cdbbff', drawing: 'book and cup' }
+	people_over_place: { paint: '#cdbbff', drawing: 'many seats' }
 };
 // Any seed works. This one spreads the paints well over the first stories.
 const SEED = 1253118;
@@ -205,18 +205,30 @@ const LEFT = 45;
 /** Some corner shops are mapped as cafes. They stay on the map, but nobody is sent to one by surprise. */
 const SHOP = /\b(market|juice|deli)\b/i;
 const OFTEN: Record<Kind, number> = { cafe: 4, book: 3, library: 2, game: 1 };
+const NAMED: Record<Kind, RegExp> = {
+	game: /(?<!\b(?:no|not|without) )\b(?:board ?games?|games?|gaming|chess|checkers|dice|puzzles?)\b/i,
+	library: /(?<!\b(?:no|not|without) )\blibrar(?:y|ies)\b/i,
+	book: /(?<!\b(?:no|not|without) )\b(?:books|book ?(?:shops?|stores?))\b/i,
+	cafe: /(?<!\b(?:no|not|without) )\b(?:coffee|cafes?|cafés?|espresso|latte|cappuccino|tea)(?![\p{L}])/iu
+};
+/** The kinds of place somebody named outright. "My book" is something to bring, so only "books" and shops count. */
+export const named = (wish: string): Kind[] => (Object.keys(NAMED) as Kind[]).filter((k) => NAMED[k].test(wish));
+
 /**
  * One place that is surely open for a while, and something to try there. Null when no place is.
- * `order` is places by how well they suit a wish, best first. `from` is where the person is, if they pressed for it. `not` is places already dealt.
+ * `kinds` is what they named, and wins when one of those is open. `order` is places by how well they suit a wish, best first. `from` is where the person is, if they pressed for it. `not` is places already dealt.
  */
-export function deal(places: Iterable<Place>, now: Date, { order, from, not = [], random = Math.random }: { order?: string[]; from?: [number, number] | null; not?: string[]; random?: () => number } = {}): { place: Place; name: string } | null {
+export function deal(places: Iterable<Place>, now: Date, { kinds = [], mood, order, from, not = [], random = Math.random }: { kinds?: Kind[]; mood?: Eight | null; order?: string[]; from?: [number, number] | null; not?: string[]; random?: () => number } = {}): { place: Place; name: string } | null {
 	let open = [...places].filter((p) => !SHOP.test(p.name) && (openFor(p.hours, now) ?? 0) >= LEFT);
 	if (from) { const near = open.filter((p) => miles(from, p.at) < 2); if (near.length) open = near; }
 	const fresh = open.filter((p) => !not.includes(p.id));
 	if (fresh.length) open = fresh;
+	const asked = open.filter((p) => kinds.includes(p.kind));
+	if (asked.length) open = asked;
+	let best = false;
 	if (order?.length) {
 		const rank = new Map(order.map((id, i) => [id, i])), known = open.filter((p) => rank.has(p.id)).sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
-		if (known.length) open = known.slice(0, 8);
+		if (known.length) { open = known.slice(0, 8); best = true; }
 	} else {
 		// There are thirteen times as many cafes as bookstores, so the kind is drawn first.
 		const kinds = [...new Set(open.map((p) => p.kind))];
@@ -224,8 +236,9 @@ export function deal(places: Iterable<Place>, now: Date, { order, from, not = []
 		const kind = kinds.find((k) => (r -= OFTEN[k]) < 0) ?? kinds[0];
 		open = open.filter((p) => p.kind === kind);
 	}
-	const place = open[Math.floor(random() * open.length)];
-	return place ? { place, name: pickTry(place.kind, random()) } : null;
+	// Among the eight that suit best, the better ones come up more often.
+	const place = open[Math.floor(random() ** (best ? 2 : 1) * open.length)];
+	return place ? { place, name: pickTry(place.kind, random(), mood) } : null;
 }
 
 /** A few places that are open for a while, two of each kind, from all over the city. The same ones for the same moment. */

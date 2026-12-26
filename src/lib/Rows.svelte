@@ -1,5 +1,6 @@
 <script lang="ts" module>
-	export type Row = { id: string; href: string; paint: string; lead?: string; title: string; more: string[] };
+	import type { Kind } from './data.ts';
+	export type Row = { id: string; href: string; paint: string; kind?: Kind; lead?: string; title: string; more: string[] };
 </script>
 
 <script lang="ts">
@@ -11,7 +12,7 @@
 	{#each rows as r (r.id)}
 		<li>
 			<a href={r.href}>
-				<Art disc={r.paint} />
+				<Art disc={r.paint} kind={r.kind} />
 				<span>
 					{#if r.lead}<span>{r.lead}</span>{/if}
 					<b>{r.title}</b>
@@ -29,5 +30,5 @@
 	a :global(svg) { width: 50px; height: 50px; }
 	span > span { display: block; }
 	b { display: block; font-size: 21px; font-weight: 750; line-height: 1.2; letter-spacing: -0.02em; }
-	.quiet { color: var(--quiet); }
+	.quiet { color: var(--quiet); text-wrap: pretty; }
 </style>
