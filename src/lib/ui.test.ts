@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { FRAMES, MARK, MARKS, SIZE, TURNS } from './sprites.ts';
 import type { Area, Place, Story } from './data.ts';
 import { asking, pickTry, TRIES, trying } from './tries.ts';
 import { cityAt, visit } from './city.ts';
 import { openNow } from './opening.ts';
 import { beginning, deal, due, few, findAreas, followers, miles, reason, nearest, oneOff, pairs, planHref, sentences, together, when, type Plan } from './ui.ts';
-import { around, arrive, blank, findPlaces, hasContact, headline, look, openFirst, recent, string, type Mine } from './ui.ts';
+import { around, arrive, blank, findPlaces, hasContact, headline, look, MOOD_LOOK, openFirst, recent, string, type Mine } from './ui.ts';
 
 test('around finds the phrase, or leaves the words whole', () => {
 	assert.deepEqual(around('We sat. We laughed.', 'We laughed'), ['We sat. ', 'We laughed', '.']);
@@ -225,4 +227,11 @@ test('a deal stays close, leaves time, and never gives what was refused', () => 
 	assert.equal(says(one, { from: [-73.95, 40.81] }), 'A cafe 0.2 miles from you.');
 	assert.equal(says([all[4], ...one], { areas: [HARLEM], refused: ['cafe'] }), 'Not a cafe, 1.4 miles from Harlem.');
 	assert.equal(says([all[4], ...one], { kinds: ['cafe'], not: ['in'] }), 'You have seen the cafes open right now. Here is a bookstore instead.');
+});
+test('every drawing and symbol has its sheet of frames', () => {
+	const size = (name: string) => { const file = readFileSync(`static/art/${name}.png`); return [file.readUInt32BE(16), file.readUInt32BE(20)]; };
+	const drawings = new Set([...Object.values(MOOD_LOOK).map((l) => l.drawing), 'seats', ...(['cafe', 'book', 'library', 'game'] as const).flatMap((kind) => Array.from({ length: 60 }, (_, i) => look(kind, `p${i}`).drawing))]);
+	assert.equal(drawings.size, 13);
+	for (const d of drawings) assert.deepEqual(size(d.replaceAll(' ', '-')), [SIZE[0], SIZE[1] * FRAMES], d);
+	for (const m of MARKS) assert.deepEqual(size(`mark-${m}`), [MARK, MARK * TURNS], m);
 });

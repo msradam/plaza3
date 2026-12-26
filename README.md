@@ -13,6 +13,7 @@ No account, no ratings, no tracking.
 - **Surprise me** only picks places whose opening hours we can read and that stay open for at least 45 minutes more, or 90 when there is a choice. Holidays and unclear hours count as unknown, so those places are never picked.
 - **What are you in the mood for?** The cover repaints itself as you type, and open places that fit light up in a list and on the map. It knows this city's neighborhoods, so "coffee in Harlem" stays within a mile of Harlem when it can, and "not a cafe" never gives a cafe. The card then says only what had a part in the choice.
 - **Seven cities**, each at its own address, such as `/la`. Opening hours follow that city's clock. A link to a place opens in the right city, and Near me says when you are closer to another one.
+- **The little models** are drawn by `node scripts/sprites.ts` from shapes in that file, into small pixel sheets. The site plays them as pictures, so there is no 3D library to download. They move for about five seconds, or when pointed at, and stay still for people who ask their device for less motion.
 - **Little plans** stay on your device until you finish with them.
 - **Notes** are one or two sentences. A person checks each one before it is public.
 - **Strings** on the map join two real notes about the same kind of moment in two places. Made-up examples say so and never get a string.

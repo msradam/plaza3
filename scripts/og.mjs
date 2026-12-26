@@ -1,6 +1,6 @@
 // Draws static/og.png, the picture a shared link shows. Needs Playwright and the dev server: node scripts/og.mjs http://localhost:5173
 import { chromium } from 'playwright';
-const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1200, height: 630 } });
+const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1200, height: 630 }, reducedMotion: 'reduce' });
 await p.goto(process.argv[2]); await p.waitForLoadState('networkidle');
 await p.addStyleTag({ content: `body > div > :not(main), main > :not(.hero), .also, .wish > :not(.art) { display: none !important }
 main.home { padding: 0 !important } .hero { height: 630px; gap: 0 !important; grid-template-columns: 1fr 460px !important } .hello { padding: 0 0 0 64px } .hello h1 { font-size: 84px !important }
