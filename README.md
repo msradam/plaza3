@@ -109,11 +109,11 @@ It measures agreement with two other models, not with people. How well short typ
 
 ## Limits
 
-- Seven cities and 5,520 places: 4,452 cafés, 644 libraries, 414 bookshops and 10 game cafés, 7 of them in New York.
+- Seven cities and 5,519 places: 4,451 cafés, 644 libraries, 414 bookshops and 10 game cafés, 7 of them in New York.
 
   | City | Places | With hours | With moods |
   | --- | --- | --- | --- |
-  | New York | 2,213 | 1,232 | 833 |
+  | New York | 2,212 | 1,232 | 833 |
   | Chicago | 714 | 314 | 339 |
   | Los Angeles | 650 | 275 | 311 |
   | San Francisco | 646 | 335 | 383 |
@@ -123,7 +123,7 @@ It measures agreement with two other models, not with people. How well short typ
 
 - 3,049 places list opening hours. The rest are on the map but are never picked by Surprise me.
 - Late at night few places are open, so the same one can come up again.
-- Hours and places come from OpenStreetMap and can be out of date.
+- Hours and places come from OpenStreetMap and can be out of date. For 29% of the places with hours, nobody has touched the map entry or checked the hours for two years. The card says so, and those places come up less often.
 - Places without moods still turn up in Surprise me. Moods come from reviews written up to 2021, so newer places have none.
 - Amplify's free plan pauses a backend after seven days without use, and visitors do not wake it. `aws amplifygen3 backend resume` does.
 

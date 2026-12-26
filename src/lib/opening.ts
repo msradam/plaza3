@@ -135,3 +135,11 @@ export function opening(raw: string | undefined, now: Date): string | null {
 }
 
 export const openNow = (raw: string | undefined, now: Date): boolean | null => { const left = openFor(raw, now); return left === null ? null : left > 0; };
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** What we know about the age of hours that nobody has looked at for two years. Empty for newer ones. An edit to the map entry is not a check of its hours. */
+export function dated({ hours, checked, edited }: { hours?: string; checked?: string; edited?: string }, now: Date): string {
+	const [year, month] = (checked ?? edited ?? '').split('-').map(Number);
+	if (!hours || !year || (now.getUTCFullYear() - year) * 12 + now.getUTCMonth() + 1 - month <= 24) return '';
+	return checked ? `Hours checked ${MONTHS[month - 1]} ${year}.` : `Map entry last updated ${year}.`;
+}

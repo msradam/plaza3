@@ -35,7 +35,7 @@
 	const { paint, drawing } = $derived(mood ? MOOD_LOOK[mood] : { paint: '#ff6a45', drawing: 'seats' as const });
 
 	/** Whether they said something plain enough to go by without a mood. */
-	const clear = (words: string) => { const { kinds, refused, areas: near, avoid, near: close } = ask(words, areas); return close || [kinds, refused, near, avoid].some((x) => x.length); };
+	const clear = (words: string) => { const { kinds, refused, areas: near, avoid, borough, near: close } = ask(words, areas); return close || !!borough || [kinds, refused, near, avoid].some((x) => x.length); };
 
 	/** Reads what was typed, here in the page. Without the word list the button still deals a place. */
 	async function read() {

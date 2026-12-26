@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { holiday, openFor, opening, parseWeek } from './opening.ts';
+import { dated, holiday, openFor, opening, parseWeek } from './opening.ts';
 
 // December 2026 in New York is five hours behind UTC. The 21st is a Monday.
 const at = (day: number, time: string) => new Date(`2026-12-${day}T${time}:00-05:00`);
@@ -75,4 +75,11 @@ test('reads most of the real hours', () => {
 	const read = all.filter((h: string) => parseWeek(h)).length;
 	console.log(`read ${read} of ${all.length} real opening hours`);
 	assert.ok(read / all.length > 0.9);
+});
+test('hours say how old they are once nobody has looked for two years', () => {
+	const now = new Date('2026-12-26T12:00:00Z'), hours = '24/7';
+	assert.equal(dated({ hours, checked: '2023-03' }, now), 'Hours checked March 2023.');
+	assert.equal(dated({ hours, edited: '2022-06' }, now), 'Map entry last updated 2022.');
+	for (const p of [{ hours, edited: '2024-12' }, { hours, checked: '2026-01' }, { hours }, { edited: '2010-01' }]) assert.equal(dated(p, now), '');
+	assert.equal(dated({ hours, edited: '2024-11' }, now), 'Map entry last updated 2024.');
 });

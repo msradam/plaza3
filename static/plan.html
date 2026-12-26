@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffcf45">
+<title>Your little plan, plaza³</title>
+<style>
+	@font-face { font-family: Letters; src: url(/plan-letters.woff2) format('woff2'); font-weight: 400 900; font-display: swap; }
+	* { box-sizing: border-box; }
+	body { margin: 0; min-height: 100svh; padding: 24px 16px; background: #ffcf45; color: #1c1430; font: 500 18px/1.4 Letters, system-ui, sans-serif; }
+	main { max-width: 560px; margin: 0 auto; }
+	h1 { margin: 0 0 8px; font-size: 44px; line-height: 1; letter-spacing: -0.03em; }
+	ul { margin: 24px 0; padding: 0; list-style: none; }
+	li { margin-top: 12px; padding: 20px; border-radius: 30px; background: #fff; overflow-wrap: anywhere; }
+	li b { display: block; margin-bottom: 10px; font-size: 26px; line-height: 1.1; }
+	li p { margin: 4px 0 0; }
+	button { min-height: 58px; width: 100%; border: 0; border-radius: 99px; background: #1c1430; color: #fff; font: 700 20px Letters, system-ui, sans-serif; cursor: pointer; }
+	button:focus-visible { outline: 3px solid #1c1430; outline-offset: 3px; }
+</style>
+<main>
+	<h1>Your little plan</h1>
+	<p id="says">There is no connection right now. This is what your device kept.</p>
+	<ul id="plans"></ul>
+	<button onclick="location.reload()">Try again</button>
+</main>
+<script>
+	let plans = [];
+	try { plans = JSON.parse(localStorage.getItem('third-plaza:plans') ?? '[]'); } catch {}
+	const open = (Array.isArray(plans) ? plans : []).filter((p) => p && typeof p.text === 'string' && !p.went && !p.told).sort((a, b) => b.at - a.at);
+	if (!open.length) document.getElementById('says').textContent = 'There is no connection right now, and no plan is kept on this device.';
+	for (const { text, story, where = {} } of open) {
+		const li = document.createElement('li'), add = (tag, words) => { if (words) { const el = document.createElement(tag); el.dir = 'auto'; el.textContent = words; li.append(el); } };
+		// Somebody's note may have been taken down since, so its words are not shown from here.
+		add('b', story ? 'Something from a note' : text);
+		add('p', where.name);
+		add('p', [where.street, where.area].filter(Boolean).join(', '));
+		add('p', where.hours && `Hours on the map: ${where.hours}`);
+		document.getElementById('plans').append(li);
+	}
+</script>
+</html>

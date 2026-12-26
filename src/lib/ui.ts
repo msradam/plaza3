@@ -2,7 +2,7 @@ import type { Asked } from './ask.ts';
 import type { Area, Kind, Part, Place, Story } from './data.ts';
 import { ROOT } from './city.ts';
 import { MOMENTS, type Eight } from './moments.ts';
-import { openFor, openNow } from './opening.ts';
+import { dated, openFor, openNow } from './opening.ts';
 import { pickTry } from './tries.ts';
 
 /** A visitor's own story, kept on this device until it has been read and published. */
@@ -191,8 +191,8 @@ export const keepMine = (mine: Mine[]) => keep('third-plaza:mine', mine);
 export const loadSaved = () => load<string>('third-plaza:saved');
 export const keepSaved = (ids: string[]) => keep('third-plaza:saved', ids);
 
-/** Something somebody means to try at a place, kept on this device until they finish with it. `id` is a story's, or "book-3@n123". `asked` is when we last asked how it went, `went` that they did, `told` that they left a note. */
-export type Plan = { id: string; place: string; text: string; story?: string; at: number; asked?: number; went?: true; told?: true };
+/** Something somebody means to try at a place, kept on this device until they finish with it. `id` is a story's, or "book-3@n123". `asked` is when we last asked how it went, `went` that they did, `told` that they left a note. `where` lets static/plan.html show the way without a connection. */
+export type Plan = { id: string; place: string; text: string; story?: string; at: number; where?: Pick<Place, 'name' | 'street' | 'area' | 'hours' | 'at'>; asked?: number; went?: true; told?: true };
 const HOUR = 3_600_000;
 export const loadPlans = () => load<Plan>('third-plaza:plans').filter((p) => typeof p?.id === 'string' && typeof p.text === 'string' && typeof p.place === 'string');
 export const keepPlans = (plans: Plan[]) => keep('third-plaza:plans', plans);
@@ -209,7 +209,7 @@ const WALK = 25;
 const SHOP = /\b(market|juice|deli)\b/i;
 const OFTEN: Record<Kind, number> = { cafe: 4, book: 3, library: 2, game: 1 };
 
-export type Want = Partial<Pick<Asked, 'kinds' | 'refused' | 'areas' | 'avoid'>> & {
+export type Want = Partial<Pick<Asked, 'kinds' | 'refused' | 'areas' | 'avoid' | 'borough'>> & {
 	mood?: Eight | null;
 	/** Places by how well they suit the mood, best first. */
 	order?: string[];
@@ -230,10 +230,10 @@ export type Dealt = {
 };
 
 /** One place that is surely open for a while, and something to try there. Null when no place is. What they refused is never dealt. */
-export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused = [], areas = [], avoid = [], mood, order, from, not = [], random = Math.random }: Want = {}): Dealt | null {
-	const centers = areas.length ? areas.map(([name, ...at]) => ({ name, at })) : from ? [{ name: undefined, at: from }] : [];
+export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused = [], areas = [], avoid = [], borough, mood, order, from, not = [], random = Math.random }: Want = {}): Dealt | null {
+	const centers = areas.length ? areas.map(([name, lng, lat]) => ({ name, at: [lng, lat] as [number, number] })) : from ? [{ name: undefined, at: from }] : [];
 	const all = [...places].flatMap((place) => {
-		if (SHOP.test(place.name) || refused.includes(place.kind) || avoid.includes(place.area ?? '')) return [];
+		if (SHOP.test(place.name) || refused.includes(place.kind) || avoid.includes(place.area ?? '') || (borough && !borough.areas.includes(place.area ?? ''))) return [];
 		const left = openFor(place.hours, now) ?? 0;
 		if (left < LEFT) return [];
 		const near = centers.map((c) => ({ ...c, far: miles(c.at, place.at) })).sort((a, b) => a.far - b.far)[0];
@@ -271,16 +271,19 @@ export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused =
 		pool = pool.filter((x) => x.place.kind === kind);
 	}
 	// Among the eight that suit best, the better ones come up more often.
-	const one = pool[Math.floor(random() ** (got.mood ? 2 : 1) * pool.length)];
+	const draw = () => pool[Math.floor(random() ** (got.mood ? 2 : 1) * pool.length)];
+	let one = draw();
+	// Hours nobody has looked at for years get a second draw, so they come up less often.
+	if (dated(one.place, now)) one = draw();
 	return { place: one.place, name: pickTry(one.place.kind, random(), got.mood ? mood : null), kind: named(one), mood: got.mood, ...(centers.length && { area: one.area, far: one.far }), missing: named(one) ? [] : kinds, spent: !named(one) && !!choose(asked) };
 }
 
 const ONE: Record<Kind, string> = { book: 'a bookstore', cafe: 'a cafe', library: 'a library', game: 'a game cafe' }, MANY: Record<Kind, string> = { book: 'bookstores', cafe: 'cafes', library: 'libraries', game: 'game cafes' };
 const either = (some: string[]) => some.join(' or ');
 /** Why this place, naming only what had a part in choosing it. Empty when nothing they said did. */
-export function reason({ place, kind, mood, area, far, missing, spent }: Dealt, { refused = [], mood: felt, city, has }: Pick<Want, 'refused' | 'mood'> & { city: string; /** The kinds this city has at all. */ has: Set<Kind> }): string {
-	const by = area ? `near ${area}` : far !== undefined ? 'near you' : 'right now';
-	const where = far === undefined ? '' : far > 1 ? `${far.toFixed(1)} miles from ${area ?? 'you'}` : area ? `${place.area === area ? 'in' : 'near'} ${area}` : far < 0.1 ? 'right by you' : `${far.toFixed(1)} miles from you`;
+export function reason({ place, kind, mood, area, far, missing, spent }: Dealt, { refused = [], borough, mood: felt, city, has }: Pick<Want, 'refused' | 'borough' | 'mood'> & { city: string; /** The kinds this city has at all. */ has: Set<Kind> }): string {
+	const by = area ? `near ${area}` : far !== undefined ? 'near you' : borough ? `in ${borough.name}` : 'right now';
+	const where = far === undefined ? (borough ? `in ${borough.name}` : '') : far > 1 ? `${far.toFixed(1)} miles from ${area ?? 'you'}` : area ? `${place.area === area ? 'in' : 'near'} ${area}` : far < 0.1 ? 'right by you' : `${far.toFixed(1)} miles from you`;
 	const none = missing.filter((k) => !has.has(k)), shut = missing.filter((k) => has.has(k)), names = (some: Kind[]) => either(some.map((k) => MANY[k]));
 	const sorry = [none.length && `We have no ${names(none)} in ${city}.`, shut.length && (spent ? `You have seen the ${names(shut)} open ${by}.` : `We found no ${names(shut)} open ${by}.`)];
 	const what = kind ? ONE[place.kind] : missing.length ? `Here is ${ONE[place.kind]}` : refused.length ? `Not ${either(refused.map((k) => ONE[k]))}` : where ? ONE[place.kind] : '';

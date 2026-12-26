@@ -31,6 +31,16 @@ test('neighborhoods are found inside ordinary sentences', () => {
 	for (const text of ['not a cafe in Harlem', 'nothing loud in Harlem']) assert.deepEqual(near(text), ['Harlem'], text);
 	assert.deepEqual(near('coffee in Harlem', 'la'), [], 'only this city’s');
 });
+test('a borough is all of its neighborhoods', () => {
+	const got = (text: string) => ask(text, areas.nyc).borough;
+	assert.equal(got('coffee in Brooklyn')!.name, 'Brooklyn');
+	assert.ok(got('coffee in Brooklyn')!.areas.includes('Park Slope') && !got('coffee in Brooklyn')!.areas.includes('Harlem'));
+	assert.deepEqual(['the bronx', 'bronx books', 'staten island, quiet'].map((t) => got(t)?.name), ['The Bronx', 'The Bronx', 'Staten Island']);
+	assert.deepEqual([got('Harlem, Manhattan'), near('Harlem, Manhattan')], [null, ['Harlem']]);
+	assert.deepEqual(near('Brooklyn Heights'), ['Brooklyn Heights']);
+	assert.ok(ask('not in Queens', areas.nyc).avoid.includes('Astoria') && !got('not in Queens'));
+	assert.equal(ask('quiet in Staten Island', areas.nyc).rest.map((r) => r.word).join(' ').trim(), 'quiet in');
+});
 test('names that are ordinary words need to be used as places', () => {
 	for (const [city, text, name] of [['sf', 'on a mission to read', ''], ['sf', 'coffee in the Mission', 'Mission'], ['sf', 'Mission', 'Mission'], ['sf', 'a cafe with an ocean view', ''], ['chicago', 'lake view and a book', ''], ['chicago', 'books in Lake View', 'Lake View'], ['chicago', 'keep me in the loop', 'The Loop'], ['nyc', 'digital nomad table', ''], ['nyc', 'tea near nomad', 'NoMad'], ['la', 'my palms are sweating', '']])
 		assert.deepEqual(near(text, city), name ? [name] : [], text);

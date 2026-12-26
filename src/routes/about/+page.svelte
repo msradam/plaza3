@@ -29,7 +29,7 @@
 	<p>Every note has “Ask us to remove this” under it, for whoever wrote it, the place, or anybody described in it. A person reads each request. The note stays up until they do.</p>
 
 	<h2>Opening times</h2>
-	<p>Opening times come from OpenStreetMap and may be out of date. When we cannot read them, and on public holidays, we say that the hours are not listed, and we never send you there by surprise.</p>
+	<p>Opening times come from OpenStreetMap and may be out of date. When nobody has checked them or changed the map entry for two years, the card says how old they are. When we cannot read them, and on public holidays, we say that the hours are not listed, and we never send you there by surprise.</p>
 
 	<h2>The eight moods</h2>
 	<table>

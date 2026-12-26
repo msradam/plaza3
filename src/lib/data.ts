@@ -5,9 +5,9 @@ import type { Moods } from './mood.ts';
 import type { Moment } from './moments.ts';
 
 export type Kind = 'book' | 'cafe' | 'library' | 'game';
-export type Place = { id: string; name: string; kind: Kind; at: [number, number]; site?: string; hours?: string; street?: string; area?: string };
-/** A neighborhood's name and about where it is. */
-export type Area = [name: string, lng: number, lat: number];
+export type Place = { id: string; name: string; kind: Kind; at: [number, number]; site?: string; hours?: string; /** When somebody last checked the hours, or only when the map entry last changed: "2023-03". */ checked?: string; edited?: string; street?: string; area?: string };
+/** A neighborhood's name and about where it is, and its borough in New York. */
+export type Area = [name: string, lng: number, lat: number, borough?: string];
 export type Part = 'morning' | 'afternoon' | 'evening' | 'late';
 export type Story = { id: string; place_id: string; moment: Moment; body: string; quote: string; joins: string | null; example: boolean; created_at: string; started: string | null; day: number | null; part: Part | null };
 /** Nobody should wait on a server that has stopped answering. */

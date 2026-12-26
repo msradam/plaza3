@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { ROOT } from './city.ts';
 	import type { Place, Story } from './data.ts';
-	import { opening } from './opening.ts';
+	import { dated, opening } from './opening.ts';
 	import { about, around, directions, look, when, type Mine } from './ui.ts';
 	import Ask from './Ask.svelte';
 	import Cover from './Cover.svelte';
@@ -49,7 +49,7 @@
 	<div class="about">
 		<h1 id="place-title" tabindex="-1" data-focus={story ? undefined : ''}>{place.name}</h1>
 		<p class="quiet">{about(place)}{place.street ? `, ${place.street}` : ''}</p>
-		<p class="quiet">{status ?? 'Hours not listed. Check before you go.'}</p>
+		<p class="quiet">{status ? [status, dated(place, now)].filter(Boolean).join('. ') : 'Hours not listed. Check before you go.'}</p>
 		{#if site}<a class="link" href={site.href} rel="external noopener nofollow">{site.hostname.replace(/^www\./, '')}</a>{/if}
 
 		{#if words && story && words[1] && (words[0] || words[2].length > 1)}

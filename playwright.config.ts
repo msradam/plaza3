@@ -12,15 +12,15 @@ export default defineConfig({
 	timeout: 40_000,
 	use: { baseURL: 'http://localhost:4317', trace: 'retain-on-failure' },
 	projects: [
-		{ name: 'chromium', testMatch: ['app.spec.ts', 'axe.spec.ts'], use: { ...devices['Desktop Chrome'], ...gl } },
+		{ name: 'chromium', testMatch: ['app.spec.ts', 'axe.spec.ts', 'offline.spec.ts'], use: { ...devices['Desktop Chrome'], ...gl } },
 		{ name: 'chromium phone', testMatch: ['app.spec.ts', 'axe.spec.ts'], use: { ...devices['Desktop Chrome'], ...gl, ...phone } },
-		{ name: 'webkit phone', testMatch: 'app.spec.ts', use: { ...devices['Desktop Safari'], ...phone } },
+		{ name: 'webkit phone', testMatch: ['app.spec.ts', 'offline.spec.ts'], use: { ...devices['Desktop Safari'], ...phone } },
 		{ name: 'firefox', testMatch: 'app.spec.ts', use: devices['Desktop Firefox'] },
 		// These change how the stand-in behaves for everybody, so they wait until nobody else is using it.
 		{ name: 'outage', testMatch: 'outage.spec.ts', dependencies: ['chromium', 'chromium phone', 'webkit phone', 'firefox'], use: { ...devices['Desktop Chrome'], ...gl, ...phone } }
 	],
 	webServer: [
-		{ command: 'node tests/backend.mjs', url: 'http://127.0.0.1:9099/mode/up' },
+		{ command: 'node tests/backend.ts', url: 'http://127.0.0.1:9099/mode/up' },
 		{ command: 'pnpm build && pnpm preview --port 4317 --strictPort', url: 'http://localhost:4317/robots.txt', timeout: 120_000, env }
 	]
 });

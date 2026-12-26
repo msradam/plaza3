@@ -28,7 +28,7 @@ test('a simulated week in seven cities', () => {
 		const far: number[] = [], stay: number[] = [];
 		// A plain week with no holiday in it, from Monday, on the hour in this city.
 		for (let hour = 0; hour < 7 * 24; hour++) {
-			const now = new Date(Date.UTC(2027, 0, 11, 12) + hour * 3_600_000), { minute } = cityTime(now);
+			const now = new Date(Date.UTC(2027, 0, 4, 12) + hour * 3_600_000), { minute } = cityTime(now);
 			if (![600, 840, 1080, 1260].includes(minute)) continue;
 			const open = places.flatMap((p) => { const left = openFor(p.hours, now) ?? 0; return left >= 45 && !/\b(market|juice|deli)\b/i.test(p.name) ? [{ p, left }] : []; });
 			for (const [i, area] of [undefined, ...areas].entries()) for (const text of i ? [ASKED[(i + hour) % ASKED.length]] : ASKED) {
@@ -37,8 +37,8 @@ test('a simulated week in seven cities', () => {
 				const got = deal(open.map((x) => x.p), now, { ...wants, mood, order: mood ? order : undefined, random });
 				if (!got) continue;
 				count.deals++;
-				const { place } = got, left = openFor(place.hours, now)!, away = area ? miles(area.slice(1) as [number, number], place.at) : 0;
-				const could = open.filter((x) => !wants.refused.includes(x.p.kind) && (!area || miles(area.slice(1) as [number, number], x.p.at) <= 1)), same = could.filter((x) => !got.kind || wants.kinds.includes(x.p.kind));
+				const { place } = got, left = openFor(place.hours, now)!, away = area ? miles([area[1], area[2]], place.at) : 0;
+				const could = open.filter((x) => !wants.refused.includes(x.p.kind) && (!area || miles([area[1], area[2]], x.p.at) <= 1)), same = could.filter((x) => !got.kind || wants.kinds.includes(x.p.kind));
 				if (wants.refused.includes(place.kind)) count['refused kinds dealt']++;
 				if (left < 45) count['too short to go']++;
 				if (away > 1 && same.length) count['too far when one was near']++;

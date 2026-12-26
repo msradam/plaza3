@@ -135,10 +135,10 @@
 	const order = $derived(want && moods ? suited([...places.keys()], want, moods) : undefined);
 	/** Open ones for the list and the map: the kinds they named first, and nothing they said no to. */
 	const fits = $derived.by(() => {
-		const { kinds, refused, areas: near, avoid } = asks;
+		const { kinds, refused, areas: near, avoid, borough } = asks;
 		const some = (order ?? []).flatMap((id) => {
 			const p = places.get(id);
-			return p && !refused.includes(p.kind) && !avoid.includes(p.area ?? '') && (!near.length || near.some(([, ...at]) => miles(at, p.at) <= 1)) && openNow(p.hours, now) ? [p] : [];
+			return p && !refused.includes(p.kind) && !avoid.includes(p.area ?? '') && (!borough || borough.areas.includes(p.area ?? '')) && (!near.length || near.some(([, lng, lat]) => miles([lng, lat], p.at) <= 1)) && openNow(p.hours, now) ? [p] : [];
 		});
 		return [...some.filter((p) => kinds.includes(p.kind)), ...some.filter((p) => !kinds.includes(p.kind))].slice(0, 24);
 	});
@@ -220,7 +220,8 @@
 	}
 	function take() {
 		if (!card || !place || plans.some((p) => p.id === card.id)) return;
-		plans = [...plans, { id: card.id, place: place.id, text: card.text, story: card.story, at: Date.now() }];
+		const { name, street, area, hours, at } = place;
+		plans = [...plans, { where: { name, street, area, hours, at }, id: card.id, place: place.id, text: card.text, story: card.story, at: Date.now() }];
 		planKept = keepPlans(plans);
 	}
 	function change(plan: Plan, to: Partial<Plan>) {
@@ -255,9 +256,9 @@
 			if (want && !moods) moods = await loadMoods();
 			if (!placesDone || areas.length === 0) return;
 			// The device is asked where it is only when they wrote that they want somewhere near.
-			const near = asks.near && !asks.areas.length;
+			const near = asks.near && !asks.areas.length && !asks.borough;
 			if (near && !me) await locate();
-			const from = away ? null : me, wants = { ...asks, mood, order, from };
+			const from = away || asks.borough ? null : me, wants = { ...asks, mood, order, from };
 			const found = deal(places.values(), new Date(), { ...wants, not: dealt });
 			if (found) dealt = [...dealt, found.place.id].slice(-40);
 			const lost = near && !from ? (me ? `You are not in ${CITY.name}, so this is from anywhere in it.` : `We do not know where you are, so this is from all of ${CITY.name}.`) : '';
@@ -272,10 +273,10 @@
 		}
 	}
 	/** Moves the map to a neighborhood, by its places when it has any. */
-	async function area([name, ...at]: Area) {
+	async function area([name, lng, lat]: Area) {
 		const there = [...places.values()].filter((p) => p.area === name).map((p) => p.at);
 		if (view !== 'map') await goto(`${ROOT}?view=map`);
-		show = there.length ? there : [at];
+		show = there.length ? there : [[lng, lat]];
 		picked = null;
 		said = `${name}, ${there.length} ${there.length === 1 ? 'place' : 'places'}`;
 	}

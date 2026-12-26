@@ -6,7 +6,7 @@ const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 const PLACE = 'n3233791134', NOTE = '00000000-0000-4000-8000-000000000000';
 for (const [name, path] of Object.entries({
 	home: '/', 'a mood': '/?moment=playful_mood', card: `/?go=${PLACE}&try=game-1`, 'a plan': `/?go=${PLACE}&try=game-1&card=1`, 'a note as a card': `/?story=${NOTE}&do=1`, 'the note form': `/?leave=new&place=${PLACE}`,
-	'nothing open': '/?go=none', note: `/?story=${NOTE}`, map: '/?view=map', 'near me': '/?view=near', saved: '/?view=saved', about: '/about', 'another city': '/la'
+	'nothing open': '/?go=none', note: `/?story=${NOTE}`, map: '/?view=map', 'near me': '/?view=near', saved: '/?view=saved', about: '/about', 'a plan with no connection': '/plan.html', 'another city': '/la'
 })) test(`axe finds nothing wrong: ${name}`, async ({ page }) => {
 	await page.goto(path);
 	await page.waitForLoadState('load');

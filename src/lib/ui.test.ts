@@ -211,9 +211,14 @@ test('a deal stays close, leaves time, and never gives what was refused', () => 
 	assert.deepEqual([...each(all, { avoid: ['Harlem', 'Other'], from: [-73.95, 40.81], refused: ['book'] })], ['two']);
 	assert.deepEqual([...each([p('late', 0.45, { hours: 'Mo-Su 09:00-14:50' })], { from: [-73.95, 40.81] })], [undefined], 'the walk has to fit too');
 	assert.deepEqual([...each([p('b', 5), p('a', 4)], { areas: [HARLEM] })], ['a'], 'only the nearest beyond two miles');
+	const old = [p('old', 0.1, { edited: '2021-03' }), p('new', 0.1, { edited: '2026-03' })];
+	const many = Array.from({ length: 2000 }, () => deal(old, now)!.place.id).filter((x) => x === 'old').length;
+	assert.ok(many > 300 && many < 700, `old hours come up less often, ${many} of 2000`);
 	const says = (some: Place[], want: Parameters<typeof deal>[2] = {}) => reason(deal(some, now, want)!, { ...want, city: 'New York', has: new Set(['cafe', 'book', 'library']) });
 	const one = [p('in', 0.2, { area: 'Harlem' })];
 	assert.equal(says(one), '');
+	assert.equal(says(one, { borough: { name: 'Manhattan', areas: ['Harlem'] } }), 'A cafe in Manhattan.');
+	assert.equal(deal(one, now, { borough: { name: 'Queens', areas: ['Astoria'] } }), null);
 	assert.equal(says(one, { kinds: ['cafe'], areas: [HARLEM], mood: 'playful_mood', order: ['in'] }), 'A cafe in Harlem. Maybe good for a laugh.');
 	assert.equal(says(one, { mood: 'playful_mood', order: ['x', 'y', 'z', 'in'] }), '', 'a place that suits a mood less than most is not said to suit it');
 	assert.equal(says(one, { kinds: ['game', 'library'] }), 'We have no game cafes in New York. We found no libraries open right now. Here is a cafe instead.');

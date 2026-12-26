@@ -84,7 +84,7 @@
 		for (const p of places.values()) if (p.area) busy.set(p.area, (busy.get(p.area) ?? 0) + 1);
 		return {
 			type: 'FeatureCollection' as const,
-			features: areas.filter(([name]) => busy.has(name)).map(([name, ...at]) => ({ type: 'Feature' as const, properties: { name, last: -busy.get(name)! }, geometry: { type: 'Point' as const, coordinates: at } }))
+			features: areas.filter(([name]) => busy.has(name)).map(([name, lng, lat]) => ({ type: 'Feature' as const, properties: { name, last: -busy.get(name)! }, geometry: { type: 'Point' as const, coordinates: [lng, lat] } }))
 		};
 	};
 

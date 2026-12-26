@@ -5,6 +5,8 @@ export type Asked = {
 	kinds: Kind[]; refused: Kind[];
 	/** Neighborhoods they named, and ones they said no to. */
 	areas: Area[]; avoid: string[];
+	/** A whole borough, as its neighborhoods. One of those named by itself comes before it. */
+	borough: { name: string; areas: string[] } | null;
 	/** True for "near me" and the like. */
 	near: boolean;
 	/** The other words, for the mood. `no` is true after a "not". An empty word is where a phrase ends. */
@@ -56,8 +58,8 @@ export function meant(typed: string, known: Iterable<string>): string {
 
 export function ask(text: string, areas: Area[] = []): Asked {
 	const all = split(plain(text).replace(IDLE, ' ').replace(RATHER, ' without ').replace(NEAR, (m) => ` ${m.replaceAll(' ', '')}zz `));
-	const names = areas.map((area) => ({ area, parts: split(area[0]).filter(isWord) }));
-	const found: Asked = { kinds: [], refused: [], areas: [], avoid: [], near: false, rest: [] };
+	const names = areas.map((area) => ({ area, parts: split(area[0]).filter(isWord) })), boroughs = new Set(areas.flatMap((a) => a[3] ?? []));
+	const found: Asked = { kinds: [], refused: [], areas: [], avoid: [], borough: null, near: false, rest: [] };
 	const stop = () => { if (found.rest.at(-1)?.word) found.rest.push({ word: '', no: false }); };
 	/** `no` is true after a "not", and `whole` while nothing but going somewhere has been refused yet. */
 	let no = false, whole = false;
@@ -80,9 +82,19 @@ export function ask(text: string, areas: Area[] = []): Asked {
 			stop();
 			continue;
 		}
+		const borough = [...boroughs].find((b) => split(b).filter((p) => p !== 'the').every((p, k) => all[i + k] === p));
+		if (borough) {
+			const its = areas.filter((a) => a[3] === borough).map((a) => a[0]);
+			if (no && whole) found.avoid.push(...its);
+			else found.borough = { name: borough, areas: its };
+			if (borough.includes(' ') && !borough.startsWith('The ')) i++;
+			stop();
+			continue;
+		}
 		if (!GO.has(word)) whole = false;
 		found.rest.push({ word: meant(word, LONG_KINDS), no });
 	}
+	if (found.areas.length) found.borough = null;
 	const said = (no: boolean) => found.rest.map((r) => (r.word && r.no === no ? r.word : '|')).join(' ');
 	const yes = said(false), nope = said(true);
 	for (const k of Object.keys(KIND) as Kind[]) {
