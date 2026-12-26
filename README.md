@@ -89,7 +89,7 @@ The unit tests cover opening hours, picking a place, mood reading, plans, notes 
 The eight moods come from a study of third places by Langlais and Vaux (2022). Two different things read them, and only the first one runs on the site.
 
 1. **What you type** is read in your browser with a list of 3,000 words. It is counting, not a neural network.
-2. **What suits a place** was worked out once, offline. We trained an open 0.8B model ([Intern-Decision-0.8B](https://huggingface.co/internlm/Intern-Decision-0.8B)) on public place reviews from 2021. Gemma 4 31B and Muse Glimmer 1.5 30B, two larger open models, scored 11,125 reviews, and the small model learned from their average. It then read at least ten reviews for each of 833 places in New York. The same is being done for the other six cities. The site holds only the averages, 33 KB for New York.
+2. **What suits a place** was worked out once, offline. We trained an open 0.8B model ([Intern-Decision-0.8B](https://huggingface.co/internlm/Intern-Decision-0.8B)) on public place reviews from 2021. Gemma 4 31B and Muse Glimmer 1.5 30B, two larger open models, scored 11,125 reviews, and the small model learned from their average. It then read at least ten reviews for each of 2,510 places in the seven cities. The site holds only the averages, 100 KB in all.
 
 This table compares each method with the average of the two larger models, on places none of them had seen in training. A 1.00 would be the same ranking.
 
@@ -110,12 +110,12 @@ It measures agreement with two other models, not with people. How well short typ
   | City | Places | With hours | With moods |
   | --- | --- | --- | --- |
   | New York | 2,213 | 1,232 | 833 |
-  | Chicago | 714 | 314 | not yet |
-  | Los Angeles | 650 | 275 | not yet |
-  | San Francisco | 646 | 335 | not yet |
-  | Seattle | 644 | 510 | not yet |
-  | Boston and Cambridge | 339 | 165 | not yet |
-  | Philadelphia | 314 | 218 | not yet |
+  | Chicago | 714 | 314 | 339 |
+  | Los Angeles | 650 | 275 | 311 |
+  | San Francisco | 646 | 335 | 383 |
+  | Seattle | 644 | 510 | 336 |
+  | Boston and Cambridge | 339 | 165 | 150 |
+  | Philadelphia | 314 | 218 | 158 |
 
 - 3,049 places list opening hours. The rest are on the map but are never picked by Surprise me.
 - Late at night few places are open, so the same one can come up again.
