@@ -31,12 +31,14 @@ export async function loadPlaces(): Promise<{ areas: Area[]; places: Map<string,
 let moods: Promise<Moods | null> | undefined;
 /** Which moods each place suits. Without them every place still works, in no special order. */
 export const loadMoods = (): Promise<Moods | null> => (moods ??= fetch(`/places/${CITY.slug}-moods.json`, { signal: soon() }).then((r) => (r.ok ? r.json() : null)).catch(() => (moods = undefined, null)));
+/** Said when the database does not answer. Places come from a file, so they still work. */
+export const NO_NOTES = 'Notes are temporarily unavailable.';
 export const STORY = 'id,place_id,moment,body,quote,joins,example,created_at,started,day,part';
 export async function loadStories(signal = soon()): Promise<Story[]> {
 	const { data, error } = await open().from('stories')
 		.select(STORY)
 		.eq('status', 'approved').order('created_at', { ascending: false }).limit(500).abortSignal(signal);
-	if (error) throw new Error('The notes did not load.');
+	if (error) throw new Error(NO_NOTES);
 	return data as Story[];
 }
 /** One approved story by its id, for a link to one older than the newest 500. */
@@ -46,10 +48,12 @@ export async function loadStory(id: string, signal = soon()): Promise<Story[]> {
 	return (data ?? []) as Story[];
 }
 export type Ask = { id: string; reason: string; note: string | null } & ({ story_id: string } | { place_id: string });
+/** Said when nobody can tell whether it arrived. The id stays the same, so pressing again is safe. */
+export const UNSURE = 'We could not confirm that was sent. Please press again. It will not be saved twice.';
 /** Sends a story, or a request about one, to be read by a person. The same id can be sent again and is saved once. */
 export async function leave(kind: 'story' | 'request', entry: Omit<Story, 'example' | 'created_at'> | Ask): Promise<void> {
 	const r = await fetch('/leave', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, ...entry }), signal: soon() }).catch(() => null);
 	if (r?.ok) return;
 	const said = await r?.json().catch(() => null);
-	throw new Error(said?.error ?? 'No answer yet. Please press again. It will not be saved twice.');
+	throw new Error(said?.error ?? UNSURE);
 }

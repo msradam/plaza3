@@ -2,7 +2,7 @@
 
 **A little thing to try, somewhere you can walk in.**
 
-Say it "plaza cubed". Press "Surprise me" and it picks a bookshop, café, library or game café in New York that is open right now, with one small thing to try there: *Find the tiniest book on one shelf.* Take the card with you. If you go, leave a note for the next person.
+Say it "plaza cubed". It is for anybody in New York with a free hour and no plan. Press "Surprise me" and it picks a bookshop, café, library or game café that is open right now, with one small thing to try there: *Find the tiniest book on one shelf.* Take the card with you. If you go, leave a note for the next person.
 
 No account, no ratings, no tracking.
 
@@ -10,35 +10,30 @@ No account, no ratings, no tracking.
 
 ## What it does
 
-- **Surprise me** only picks places whose opening hours we can read and that stay open for at least 45 minutes more. Holidays and unclear hours count as unknown, so those places are never dealt.
-- **What are you in the mood for?** The cover repaints itself as you type. The reading happens in the page with a list of 3,000 words. Nothing you type is sent.
+- **Surprise me** only picks places whose opening hours we can read and that stay open for at least 45 minutes more. Holidays and unclear hours count as unknown, so those places are never picked.
+- **What are you in the mood for?** The cover repaints itself as you type, and open places that fit light up in a list and on the map.
 - **Little plans** stay on your device until you finish with them.
 - **Notes** are one or two sentences. A person checks each one before it is public.
 - **Strings** on the map join two real notes about the same kind of moment in two places. Made-up examples say so and never get a string.
 
-Pages arrive as finished HTML, so links preview properly and "Surprise me" works without JavaScript.
-
-## Run it
-
-You need Node 24, pnpm, Docker and the AWS CLI with Amplify Gen 3.
-
-```sh
-pnpm install
-aws amplifygen3 local run
-aws amplifygen3 local migration apply
-```
-
-Saving a note needs `STORY_SECRET` (32 characters or more) in `.env.local`. `scripts/gate.ts` prints the database key that goes with it. `dev/examples.sql` holds the made-up examples.
-
-```sh
-pnpm check   # types
-pnpm test    # logic
-pnpm build
-```
-
 ## How it is built
 
-SvelteKit on AWS Amplify Gen 3, with its managed Postgres. Browsers can read approved notes and nothing else, enforced by row level security. Notes come in through one server route, which checks them, limits how many one connection can send, and calls one database function. The map is MapLibre with OpenFreeMap tiles.
+```mermaid
+flowchart LR
+  OSM[OpenStreetMap] -->|scripts/places.py| Files[Static place list]
+  Reviews[Public reviews, 2021] -->|0.8B model, once, offline| Moods[Static mood averages]
+  Files --> Browser
+  Moods --> Browser
+  Words[3,000-word list] -->|reads what you type, in the page| Browser
+  Browser -->|new note| Route[SvelteKit route on Amplify]
+  Route -->|one function| DB[(Amplify Postgres)]
+  DB -->|approved notes only| Browser
+  Person[A person] -->|approves or declines| DB
+```
+
+SvelteKit on AWS Amplify Gen 3, with its hosting, server rendering, managed Postgres and sign-in. The map is MapLibre with OpenFreeMap tiles. Pages arrive as finished HTML, so links preview properly and "Surprise me" works without JavaScript.
+
+Places and moods are static files. If the database is asleep or paused, Surprise me, mood matching, search and the map still work, and the site says that notes are unavailable.
 
 | Folder | What is there |
 | --- | --- |
@@ -48,11 +43,54 @@ SvelteKit on AWS Amplify Gen 3, with its managed Postgres. Browsers can read app
 | `scripts` | Builds the list of places from OpenStreetMap |
 | `classifier` | Everything about the mood model |
 
+## Run it
+
+You need Node 24, pnpm, Docker and the AWS CLI with Amplify Gen 3.
+
+```sh
+pnpm install
+aws amplifygen3 local run
+```
+
+That starts a local database, applies the migrations and opens the site. It has places and no notes. To add the made-up examples, use a second terminal:
+
+```sh
+aws amplifygen3 local db query --file dev/examples.sql
+```
+
+To save notes, put a `STORY_SECRET` of 32 characters or more in `.env.local`, start the site again, and give the database the matching key once:
+
+```sh
+aws amplifygen3 local db query "$(node --env-file=.env.local scripts/gate.ts)"
+```
+
+Checks:
+
+```sh
+pnpm check   # types
+pnpm test    # logic
+pnpm build
+```
+
+The unit tests cover opening hours, picking a place, mood reading, plans, notes and the server's checks. Browser tests and axe accessibility checks were run by hand against Chromium at phone and desktop sizes and are not in this repository. Safari, Firefox and screen readers have not been tested yet.
+
+## Privacy and safety
+
+- What you type in the mood box and where you are never leave the page.
+- Plans, saved places and unfinished notes are kept in your browser only.
+- Visitors can read approved notes and nothing else. Row level security enforces that in the database.
+- A note comes in through one server route. It refuses links, emails and phone numbers, and limits how much one connection can send, using a code that changes daily in place of the internet address.
+- Every note has "Ask us to remove this" under it. A person reads each request.
+- The person who checks notes signs in at `/review`. Nobody can sign up; that account is made by hand.
+
 ## The mood model
 
-The eight moods come from a study of third places by Langlais and Vaux (2022). We wanted to know which moods suit which places, so we trained a small open model (0.8 billion parameters) to read a public set of place reviews from 2021. Two larger open models scored 11,125 reviews, and the small one learned from the average of the two.
+The eight moods come from a study of third places by Langlais and Vaux (2022). Two different things read them, and only the first one runs on the site.
 
-This table compares each method with that average, on places none of them had seen. A 1.00 would be the same ranking.
+1. **What you type** is read in your browser with a list of 3,000 words. It is counting, not a neural network.
+2. **What suits a place** was worked out once, offline. We trained an open 0.8B model ([Intern-Decision-0.8B](https://huggingface.co/internlm/Intern-Decision-0.8B)) on public place reviews from 2021. Gemma 4 31B and Muse Glimmer 1.5 30B, two larger open models, scored 11,125 reviews, and the small model learned from their average. It then read at least ten reviews for each of 833 places. The site holds only the averages, 33 KB in all.
+
+This table compares each method with the average of the two larger models, on places none of them had seen in training. A 1.00 would be the same ranking.
 
 | | 1,000 random reviews | 1,062 harder reviews |
 | --- | --- | --- |
@@ -62,9 +100,22 @@ This table compares each method with that average, on places none of them had se
 | Larger 4B model, untrained | 0.70 | 0.79 |
 | **Small model, trained** | **0.88** | **0.91** |
 
-It measures agreement with two other models, not with people, and it says nothing about how well short wishes are read. The final training run cost about $5.18.
+It measures agreement with two other models, not with people. How well short typed wishes are read has not been measured. Review text and model weights are not in this repository.
 
-The trained model does not run on the site. It ran once, offline, and the site only holds the averages for each place. The review text and the weights are not in this repository.
+## Limits
+
+- New York only. The list has 2,213 places: 1,833 cafés, 231 libraries, 142 bookshops and 7 game cafés.
+- 1,232 places list opening hours. The rest are on the map but are never picked by Surprise me.
+- Late at night few places are open, so the same one can come up again.
+- Hours and places come from OpenStreetMap and can be out of date.
+- 833 places have moods. The rest still turn up in Surprise me.
+- Amplify's free plan pauses a backend after seven days without use, and visitors do not wake it. `aws amplifygen3 backend resume` does.
+
+## Costs
+
+Training was a one-time cost of about $7.60 in rented GPU time: $5.18 for the final run and $2.42 for earlier tests. No model runs on the site, so there is nothing to pay each time somebody uses it. The app is built to fit Amplify's free Basic plan.
+
+<!-- Add the AWS running cost here once it is confirmed on the bill. -->
 
 ## Credits
 
@@ -72,5 +123,6 @@ The trained model does not run on the site. It ran once, offline, and the site o
 - Moods: Langlais and Vaux (2022), [doi 10.4018/ijthi.293201](https://doi.org/10.4018/ijthi.293201), CC BY, adapted.
 - Reviews: Google Local Data 2021, UC San Diego. Li, Shang and McAuley (2022); Yan et al. (2023).
 - The cover that changes while you type was inspired by [ShapeShift](https://github.com/anishfn/shapeshift) by Anish Gupta.
+- Typeface: Gabarito, SIL Open Font License.
 
-MIT license.
+The code is under the MIT license. The place data in `static/places` comes from OpenStreetMap and stays under the ODbL.

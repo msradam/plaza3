@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { dev } from '$app/env';
 import { STORY_SECRET } from '$app/env/private';
-import { open } from '#lib/data.ts';
+import { NO_NOTES, open, UNSURE } from '#lib/data.ts';
 import { check } from '#lib/server/check.ts';
 import { addressOf, gate, visitors } from '#lib/server/visitor.ts';
 import type { RequestHandler } from './$types';
@@ -30,19 +30,22 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress }) =
 	const checked = check(sent);
 	if ('wrong' in checked) return no(400, checked.wrong);
 
+	const unsent = checked.kind === 'story' ? `${NO_NOTES} Your note has not been sent.` : 'This is temporarily unavailable. Your request has not been sent.';
 	if (!STORY_SECRET) {
 		console.error('STORY_SECRET is missing or shorter than 32 characters, so nothing can be saved.');
-		return no(503, 'Nothing can be saved right now. Please try again later.');
+		return no(503, unsent);
 	}
 	// The address is hashed here and goes no further. Never log it. On a developer's machine no proxy writes the header, so it is not read.
 	const address = addressOf(dev ? null : request.headers.get('cloudfront-viewer-address'), getClientAddress());
 	// The publishable key can do nothing here by itself. The gate key lets it call this one function.
-	const { data, error } = await open()
+	const { data, error, status } = await open()
 		.rpc('leave_entry', { gate: gate(STORY_SECRET), visitors: visitors(STORY_SECRET, address, new Date()), ...checked })
 		.abortSignal(AbortSignal.timeout(6000));
 	if (error) {
 		console.error('leave_entry failed', error.code);
-		return error.code === '23514' ? no(400, 'That was not saved. Please leave out emails, phone numbers and web addresses.') : no(502, 'That was not saved. Please try again.');
+		if (error.code === '23514') return no(400, 'That was not saved. Please leave out emails, phone numbers and web addresses.');
+		// A refusal means nothing was kept. Silence, or a proxy that gave up waiting, can hide a note that was.
+		return status >= 400 && ![408, 502, 504].includes(status) ? no(503, unsent) : no(502, UNSURE);
 	}
 	switch (data) {
 		case 'saved': return json({ saved: true }, { headers: { 'cache-control': 'no-store' } });

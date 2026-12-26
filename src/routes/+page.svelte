@@ -2,7 +2,7 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { loadMoods, loadPlaces, loadStories, type Area, type Place, type Story } from '#lib/data.ts';
+	import { NO_NOTES, loadMoods, loadPlaces, loadStories, type Area, type Place, type Story } from '#lib/data.ts';
 	import { CITY } from '#lib/city.ts';
 	import { only, suited, type Lean, type Moods } from '#lib/mood.ts';
 	import { MOMENT_KEYS, MOMENTS, type Eight } from '#lib/moments.ts';
@@ -414,7 +414,7 @@
 	<!-- Where the blanks were, so nothing above it moves. -->
 	{#if trouble.length}
 		<div class="trouble" role="alert">
-			{#each trouble as t (t)}<p>{t}</p>{/each}
+			{#each trouble as t (t)}<p>{t === NO_NOTES && view === 'map' && areas.length ? `Places are available. ${t}` : t}</p>{/each}
 			<button class="pill soft" onclick={load}>Try again</button>
 		</div>
 	{/if}
@@ -488,7 +488,7 @@
 			{places} {areas} stories={all} {now} pairs={threads} {picked} lit={mood ? fits.map((p) => p.id) : []} glow={mood ? MOOD_LOOK[mood].paint : undefined}
 			show={show ?? (mood && fits.length ? fits.map((p) => p.at) : null)} onpick={(id) => goto(`/?place=${id}`)} onpair={(id) => { picked = id; refocus('#pair'); }}
 		/>
-		<section class="strings" aria-label="Strings">
+		{#if !trouble.includes(NO_NOTES)}<section class="strings" aria-label="Strings">
 			{#if pair}
 				<h2 id="pair" tabindex="-1">Two places. One kind of moment.</h2>
 				<Rows rows={[pair.from, pair.to].map((s) => ({ id: s.id, href: `/?story=${s.id}`, paint: look(places.get(s.place_id)?.kind ?? 'cafe', s.id).paint, title: `“${headline(s)}”`, more: [places.get(s.place_id)?.name ?? '', 'A note from a visitor'] }))} />
@@ -500,7 +500,7 @@
 				<p>Strings appear when two real notes connect.</p>
 			{/if}
 			{#if !pair && approved.some((s) => s.example)}<p class="quiet">{approved.every((s) => s.example) ? 'The cups are made-up examples.' : 'Some cups are made-up examples.'}</p>{/if}
-		</section>
+		</section>{/if}
 	{:else if view === 'tell' && (left || !lost)}
 		{#key `${first?.id} ${at.get('leave')}`}
 			<Tell {first} {areas} {places} bind:draft {left} {kept} {now} storyHref={hrefOf} onback={back} {onleft} />
@@ -586,7 +586,7 @@
 	.home > h2 + :global(ul), .home > .empty { margin-top: 18px; }
 	.trouble { display: grid; justify-items: start; gap: 12px; margin: 0 0 24px; font-weight: 600; }
 	.place > .trouble, .tell > .trouble { margin: 18px var(--edge); }
-	.map > .trouble { position: absolute; z-index: 3; left: 16px; bottom: 40px; margin: 0; padding: 14px 16px; border-radius: 24px; background: #fff; }
+	.map > .trouble { position: absolute; z-index: 3; left: 16px; bottom: 40px; width: min(320px, calc(100% - 32px)); margin: 0; padding: 14px 16px; border-radius: 24px; background: #fff; }
 	.map { position: relative; height: calc(100svh - 84px); min-height: 380px; }
 	.find { position: absolute; z-index: 2; top: 16px; left: 16px; width: min(320px, calc(100% - 32px)); padding: 12px 14px 14px; border-radius: 24px; background: #fff; }
 	footer { padding: 0 var(--edge) 28px; }
