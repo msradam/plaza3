@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { holiday, opening, parseWeek } from './opening.ts';
+
+// December 2026 in New York is five hours behind UTC. The 21st is a Monday.
+const at = (day: number, time: string) => new Date(`2026-12-${day}T${time}:00-05:00`);
+const uncommons = 'Mo-Th 10:00-23:00, Fr-Sa 10:00-24:00, Su 10:00-23:00';
+const lists = 'Tu-We,Th-Fr 11:00-19:00; Sa 11:00-18:00; Mo,Su closed';
+
+test('day ranges, lists and closed days', () => {
+	assert.equal(opening(uncommons, at(21, '12:00')), 'Open until 11 pm');
+	assert.equal(opening(uncommons, at(26, '20:00')), 'Open until midnight');
+	assert.equal(opening(uncommons, at(21, '23:30')), 'Opens at 10 am tomorrow');
+	assert.equal(opening(uncommons, at(22, '08:00')), 'Opens at 10 am');
+	assert.equal(opening(lists, at(23, '18:59')), 'Open until 7 pm');
+	assert.equal(opening(lists, at(26, '18:00')), 'Opens at 11 am Tuesday');
+	assert.equal(opening(lists, at(21, '12:00')), 'Opens at 11 am tomorrow');
+	assert.equal(opening('Fr-Mo 09:00-17:00', at(20, '10:00')), 'Open until 5 pm');
+});
+test('past midnight, split days and all day', () => {
+	assert.equal(opening('Fr-Sa 17:00-02:00', at(20, '01:15')), 'Open until 2 am');
+	assert.equal(opening('Fr-Sa 17:00-02:00', at(19, '20:00')), 'Open until 2 am');
+	assert.equal(opening('Mo-Su 17:00-24:00, Mo-Su 00:00-01:30', at(22, '22:00')), 'Open until 1:30 am');
+	assert.equal(opening('Mo-Fr 08:00-12:00,13:00-17:30', at(21, '12:30')), 'Opens at 1 pm');
+	assert.equal(opening('Mo-Fr 08:00-12:00,13:00-17:30', at(21, '11:00')), 'Open until noon');
+	assert.equal(opening('24/7', at(21, '03:00')), 'Open 24 hours');
+	assert.equal(opening('07:00-19:00', at(20, '08:00')), 'Open until 7 pm');
+});
+test('later rules replace earlier ones, and summer time follows New York', () => {
+	assert.equal(opening('Mo-Su 09:00-17:00; We off', at(16, '10:00')), 'Opens at 9 am tomorrow');
+	assert.equal(opening('Mo-Su 09:00-17:00', new Date('2026-07-01T20:30:00Z')), 'Open until 5 pm');
+});
+test('holidays say nothing', () => {
+	const all = 'Mo-Su 09:00-17:00';
+	assert.equal(opening(all, at(25, '14:00')), null);
+	assert.equal(opening('24/7', at(25, '14:00')), null);
+	assert.equal(opening(all, new Date('2027-01-18T14:00:00-05:00')), null);
+	assert.equal(opening(all, new Date('2027-01-19T14:00:00-05:00')), 'Open until 5 pm');
+	const day = (s: string) => holiday(Date.parse(s));
+	for (const s of ['2026-01-01', '2026-01-19', '2026-02-16', '2026-05-25', '2026-06-19', '2026-07-03', '2026-07-04', '2026-09-07', '2026-10-12', '2026-11-11', '2026-11-26', '2026-12-24', '2026-12-25', '2026-12-31', '2027-01-18', '2027-07-05', '2027-12-31'])
+		assert.ok(day(s), s);
+	for (const s of ['2026-01-12', '2026-05-18', '2026-07-06', '2026-11-19', '2026-12-26', '2027-01-25', '2027-05-24']) assert.ok(!day(s), s);
+});
+test('around a holiday', () => {
+	const late = 'Mo-Su 17:00-02:00';
+	// The night that began on the 23rd still ends at 2 am on Christmas Eve. After that nothing is known.
+	assert.equal(opening(late, at(23, '20:00')), 'Open until 2 am');
+	assert.equal(opening(late, at(24, '01:15')), 'Open until 2 am');
+	assert.equal(opening(late, at(24, '02:15')), null);
+	assert.equal(opening(late, at(25, '20:00')), null);
+	// Christmas night may still be going at 1:15 am on the 26th.
+	assert.equal(opening(late, at(26, '01:15')), null);
+	assert.equal(opening(late, at(26, '03:00')), 'Opens at 5 pm');
+	// It may open on the holiday, so the next certain day is not the answer either.
+	assert.equal(opening('Mo-Su 09:00-17:00', at(23, '18:00')), null);
+	assert.equal(opening('24/7', at(23, '18:00')), 'Open 24 hours');
+});
+test('anything else says nothing', () => {
+	for (const raw of [undefined, '', 'Mo-Fr 09:00-17:00; PH off', 'Mo-Su 10:00-20:00+', 'Mo-Fr sunrise-sunset', 'Mo[1] 10:00-12:00', 'Jan 01 off',
+		'Mo-Fr 07:00-(sunset-03:00)', 'Mo-Su 08:00-16:00 "coffee shop"||We-Su 17:30-24:00 "wine bar"', 'Mo-Fr 9-5', 'Mo-Fr 09:00-25:99', 'Mo Tu 10:00-12:00', 'Mo-Su off', 'Mo-Fr 10:00-10:00', 'Mo-Fr'])
+		assert.equal(opening(raw, at(21, '12:00')), null, raw);
+});
+test('reads most of the real hours', () => {
+	const all = JSON.parse(readFileSync(new URL('../../static/places/nyc.json', import.meta.url), 'utf8')).places.flatMap((p: { hours?: string }) => p.hours ?? []);
+	const read = all.filter((h: string) => parseWeek(h)).length;
+	console.log(`read ${read} of ${all.length} real opening hours`);
+	assert.ok(read / all.length > 0.9);
+});

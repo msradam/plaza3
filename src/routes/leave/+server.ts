@@ -1,0 +1,54 @@
+import { json } from '@sveltejs/kit';
+import { dev } from '$app/env';
+import { STORY_SECRET } from '$app/env/private';
+import { open } from '#lib/data.ts';
+import { check } from '#lib/server/check.ts';
+import { addressOf, gate, visitors } from '#lib/server/visitor.ts';
+import type { RequestHandler } from './$types';
+
+/** The longest honest story is well under this, even in a script that takes four bytes a letter. */
+const MOST = 8192;
+const no = (status: number, error: string) => json({ error }, { status, headers: { 'cache-control': 'no-store' } });
+
+/** Another website's page cannot forge either header. A program can, and gets nothing by it that it could not have here. */
+function fromHere(request: Request, url: URL): boolean {
+	const site = request.headers.get('sec-fetch-site');
+	if (site) return site === 'same-origin';
+	const origin = request.headers.get('origin');
+	return !!origin && URL.canParse(origin) && new URL(origin).host === url.host;
+}
+
+/** The only way in for a story, a request to remove one, or a report about a place. */
+export const POST: RequestHandler = async ({ request, url, getClientAddress }) => {
+	if (!fromHere(request, url)) return no(403, 'This can only be sent from the site itself.');
+	if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') return no(415, 'That was not sent the right way.');
+	if (Number(request.headers.get('content-length')) > MOST) return no(413, 'That is too long.');
+	const raw = await request.arrayBuffer();
+	if (raw.byteLength > MOST) return no(413, 'That is too long.');
+	let sent: unknown;
+	try { sent = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw)); } catch { return no(400, 'That could not be read.'); }
+	const checked = check(sent);
+	if ('wrong' in checked) return no(400, checked.wrong);
+
+	if (!STORY_SECRET) {
+		console.error('STORY_SECRET is missing or shorter than 32 characters, so nothing can be saved.');
+		return no(503, 'Nothing can be saved right now. Please try again later.');
+	}
+	// The address is hashed here and goes no further. Never log it. On a developer's machine no proxy writes the header, so it is not read.
+	const address = addressOf(dev ? null : request.headers.get('cloudfront-viewer-address'), getClientAddress());
+	// The publishable key can do nothing here by itself. The gate key lets it call this one function.
+	const { data, error } = await open()
+		.rpc('leave_entry', { gate: gate(STORY_SECRET), visitors: visitors(STORY_SECRET, address, new Date()), ...checked })
+		.abortSignal(AbortSignal.timeout(6000));
+	if (error) {
+		console.error('leave_entry failed', error.code);
+		return error.code === '23514' ? no(400, 'That was not saved. Please leave out emails, phone numbers and web addresses.') : no(502, 'That was not saved. Please try again.');
+	}
+	switch (data) {
+		case 'saved': return json({ saved: true }, { headers: { 'cache-control': 'no-store' } });
+		case 'slow': return no(429, 'That is a lot from one connection. Please try again in a couple of hours, or tomorrow.');
+		case 'full': return no(503, 'We have more to read than we can manage. Please try again in an hour.');
+		case 'gone': return no(409, 'That story is no longer here.');
+		default: return no(409, 'That was not saved. Please reload the page and try again.');
+	}
+};

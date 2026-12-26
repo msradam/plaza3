@@ -1,0 +1,8 @@
+# The site is built from src, static and migrations. The rest never needs to leave this machine.
+/data/
+/docs/
+/prototypes/
+/classifier/
+/dev/
+/.vscode/
+*.pdf

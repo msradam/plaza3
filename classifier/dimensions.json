@@ -1,0 +1,45 @@
+{
+  "source": "Langlais, M. R., & Vaux, D. E. (2022). Establishing and Testing a Quantitative Measure for Evolving Third-Place Characteristics. IJTHI 18(1). doi:10.4018/ijthi.293201. CC BY. Names and definitions follow Table 1. The questions are our adaptation to physical places and were not tested by the authors.",
+  "dimensions": {
+    "relationship_initiation": {
+      "name": "Relationship Initiation and Maintenance",
+      "definition": "The environment promotes social relationships by providing opportunities to maintain existing relationships and/or establish new ones",
+      "question": "Does this review suggest, directly or between the lines, that people meet someone here, or spend time here with friends, family, a date or people they know?"
+    },
+    "equalizer": {
+      "name": "Equalizer",
+      "definition": "Individuals have equivocal opportunities to socialize with others in an environment",
+      "question": "Does this review suggest, directly or between the lines, that all kinds of people, including newcomers and people on their own, feel welcome and can take part here?"
+    },
+    "communication_activity": {
+      "name": "Communication Main Activity",
+      "definition": "Conversation is the primary activity and the means to form social relationships in an environment",
+      "question": "Does this review suggest, directly or between the lines, that people talk with each other here, and conversation is part of what happens or what they enjoy?"
+    },
+    "active_passive": {
+      "name": "Active and Passive Engagement",
+      "definition": "Individuals can be active participants in an environment or be passively engaged through observations",
+      "question": "Does this review suggest, directly or between the lines, that people take part in things here, or stay a while to read, work, sit or watch what is going on?"
+    },
+    "reciprocity": {
+      "name": "Reciprocity",
+      "definition": "An expected responsiveness between individuals exists in a third place environment",
+      "question": "Does this review suggest, directly or between the lines, that people here know, remember, look out for or respond warmly to one another, including staff and regulars?"
+    },
+    "people_over_place": {
+      "name": "People Over Place",
+      "definition": "Individuals focus more on social connection than the specific attributes of the environment",
+      "question": "Does this review suggest, directly or between the lines, that the people, the company or the feeling of community matter here as much as what is sold or offered?"
+    },
+    "playful_mood": {
+      "name": "Playful Mood",
+      "definition": "Individuals seek wit and humor when socializing with others",
+      "question": "Does this review suggest, directly or between the lines, that the mood here is playful, with fun, humor, games or laughter among people?"
+    },
+    "cognitive_separation": {
+      "name": "Cognitive Separation and Reprieve",
+      "definition": "Individuals can disconnect from a stressful environment and connect to another environment in a way that provides respite from routine, monotony, or isolation",
+      "question": "Does this review suggest, directly or between the lines, that being here is a break from everyday life, a place to relax, escape, recharge or feel less alone?"
+    }
+  }
+}

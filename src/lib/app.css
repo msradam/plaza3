@@ -1,0 +1,53 @@
+@import '@fontsource-variable/gabarito/index.css';
+
+:root {
+	--ink: #1c1430;
+	--quiet: #5d5672;
+	--soft: #f0ecf6;
+	--pink: #ffb8d2;
+	--edge: 48px;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: #fff; color: var(--ink); font: 450 17px/1.35 'Gabarito Variable', system-ui, sans-serif; }
+h1, h2, p, ul, figure, fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+h1, h2 { font-weight: 800; letter-spacing: -0.03em; line-height: 1; overflow-wrap: anywhere; }
+h2 { font-size: 30px; }
+ul { list-style: none; }
+a { color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
+mark { color: inherit; border-radius: 4px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+[tabindex='-1']:focus { outline: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.pill {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 48px;
+	padding: 12px 22px;
+	border: 0;
+	border-radius: 99px;
+	background: var(--ink);
+	color: #fff;
+	font-weight: 700;
+	line-height: 1.2;
+	text-align: center;
+	text-decoration: none;
+	cursor: pointer;
+}
+.pill:hover { background: #3a2c5c; }
+.pill:disabled { opacity: 0.7; cursor: progress; }
+.pill.soft { background: var(--soft); color: var(--ink); }
+.pill.soft:hover { background: #e2daee; }
+.pill.white { background: #fff; color: var(--ink); min-height: 44px; padding: 10px 18px; }
+.pill.white:hover { background: var(--soft); }
+.link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: 0; border: 0; background: none; font-weight: 600; text-underline-offset: 3px; cursor: pointer; }
+button.link { text-decoration: underline; }
+.label { display: block; margin-bottom: 6px; font-weight: 700; }
+.field { display: block; width: 100%; min-height: 50px; padding: 12px 14px; border: 1.5px solid #857b9c; border-radius: 16px; background: #f7f5fa; }
+.wrong { margin-top: 6px; font-weight: 700; }
+
+@media (max-width: 899px) { :root { --edge: 28px; } }
+@media (max-width: 599px) { :root { --edge: 20px; } }

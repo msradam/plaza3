@@ -1,0 +1,23 @@
+{
+  "name": "third-plaza",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "deploy": {
+    "install": "pnpm install --frozen-lockfile",
+    "build": "pnpm build",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "appName": "third-plaza",
+      "emailAndPassword": {
+        "enabled": true,
+        // Only reviewers sign in, and their accounts are made by hand.
+        "disableSignUp": true,
+        "minPasswordLength": 12
+      }
+    }
+  }
+}

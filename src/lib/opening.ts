@@ -1,0 +1,115 @@
+import { CITY } from './city.ts';
+
+const DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+const LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const DAY = 24 * 60, DAY_MS = DAY * 60_000;
+type Span = [start: number, end: number];
+
+const TOKEN = /\s*(?:(Mo|Tu|We|Th|Fr|Sa|Su)(?:\s?-\s?(Mo|Tu|We|Th|Fr|Sa|Su))?(?=[\s,])|(\d\d?):(\d\d)\s?-\s?(\d\d?):(\d\d)(?![\d+])|(off|closed)\b|(,))/y;
+
+/** Minutes open on each day, Monday first. Null for any rule outside the common forms. */
+export function parseWeek(raw: string): Span[][] | null {
+	const week: Span[][] = DAYS.map(() => []);
+	if (raw.trim() === '24/7') return DAYS.map(() => [[0, DAY]]);
+	for (const rule of raw.split(';').map((r) => r.trim())) {
+		if (!rule) continue;
+		let days: number[] = [], spans: Span[] = [], off = false, before = ',', first = true;
+		// A new rule after ";" replaces the days it names. A further group after "," adds to them.
+		const apply = () => {
+			if (!off && !spans.length) return false;
+			for (const d of days.length ? days : DAYS.keys()) week[d] = off ? [] : first ? spans : [...week[d], ...spans];
+			[days, spans, off, first] = [[], [], false, false];
+			return true;
+		};
+		TOKEN.lastIndex = 0;
+		while (TOKEN.lastIndex < rule.length) {
+			const t = TOKEN.exec(rule);
+			if (!t) return null;
+			const kind = t[1] ? 'day' : t[3] ? 'time' : t[7] ? 'off' : ',';
+			if (kind === ',') {
+				if (before === ',' || before === 'off') return null;
+			} else if (kind === 'day') {
+				if (before !== ',') return null;
+				if ((spans.length || off) && !apply()) return null;
+				const a = DAYS.indexOf(t[1]), b = t[2] ? DAYS.indexOf(t[2]) : a;
+				for (let d = a; ; d = (d + 1) % 7) { days.push(d); if (d === b) break; }
+			} else if (kind === 'time') {
+				// A comma between days and their hours, as in "Mo, 10:00-12:00", is not a common form.
+				if (off || before === 'time' || (before === ',' && days.length && !spans.length)) return null;
+				const [h1, m1, h2, m2] = t.slice(3, 7).map(Number);
+				const start = h1 * 60 + m1;
+				let end = h2 * 60 + m2;
+				if (h1 > 23 || m1 > 59 || m2 > 59 || end > 2 * DAY || end === start) return null;
+				if (end < start) end += DAY;
+				spans.push([start, end]);
+			} else {
+				if (before !== 'day') return null;
+				off = true;
+			}
+			before = kind;
+		}
+		if (before === ',' || !apply()) return null;
+	}
+	return week.some((d) => d.length) ? week : null;
+}
+
+function clock(minute: number): string {
+	const m = minute % DAY;
+	if (m === 0) return 'midnight';
+	if (m === 720) return 'noon';
+	const h = Math.floor(m / 60), mm = m % 60;
+	return `${h % 12 || 12}${mm ? `:${String(mm).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`;
+}
+
+const inCity = new Intl.DateTimeFormat('en-US', { timeZone: CITY.zone, weekday: 'long', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
+/** The weekday with Monday as 0, the minute of the day, and the date as midnight UTC so it can be counted from. */
+export function cityTime(now: Date): { day: number; minute: number; date: number } {
+	const part = Object.fromEntries(inCity.formatToParts(now).map((p) => [p.type, p.value]));
+	return { day: LONG.indexOf(part.weekday), minute: Number(part.hour) * 60 + Number(part.minute), date: Date.UTC(+part.year, +part.month - 1, +part.day) };
+}
+
+/** US federal holidays, the weekday they are observed on, Christmas Eve and New Year's Eve. Takes a date as midnight UTC. */
+export function holiday(date: number): boolean {
+	const fixed = (ms: number) => { const d = new Date(ms); return ['1-1', '6-19', '7-4', '11-11', '12-25'].includes(`${d.getUTCMonth() + 1}-${d.getUTCDate()}`); };
+	const d = new Date(date), month = d.getUTCMonth() + 1, n = d.getUTCDate(), weekday = d.getUTCDay(), nth = Math.ceil(n / 7);
+	if (fixed(date) || (month === 12 && (n === 24 || n === 31))) return true;
+	if (weekday === 1) return ['1-3', '2-3', '9-1', '10-2'].includes(`${month}-${nth}`) || (month === 5 && n > 24) || fixed(date - DAY_MS);
+	if (weekday === 4) return month === 11 && nth === 4;
+	return weekday === 5 && fixed(date + DAY_MS);
+}
+
+/**
+ * "Open until 11 pm" or "Opens at 10 am tomorrow", from OpenStreetMap opening hours. Null when we cannot be sure.
+ * Hours that start on a holiday are unknown, but a night that began the day before still runs to its end.
+ */
+export function opening(raw: string | undefined, now: Date): string | null {
+	const week = raw ? parseWeek(raw) : null;
+	if (!week) return null;
+	const { day, minute, date } = cityTime(now);
+	// Minutes counted from last midnight, from two days back to nine days on, with touching spans joined.
+	const spans: Span[] = [], unknown: Span[] = [];
+	for (let d = -2; d < 10; d++) {
+		const known = !holiday(date + d * DAY_MS);
+		for (const [a, b] of week[(day + d + 14) % 7]) (known ? spans : unknown).push([a + d * DAY, b + d * DAY]);
+	}
+	const merged: Span[] = [];
+	for (const [a, b] of spans.sort((x, y) => x[0] - y[0])) {
+		const last = merged.at(-1);
+		if (last && a <= last[1]) last[1] = Math.max(last[1], b);
+		else merged.push([a, b]);
+	}
+	const when = (at: number) => {
+		const ahead = Math.floor(at / DAY);
+		return ahead < 1 ? '' : ahead === 1 ? ' tomorrow' : ` ${LONG[(day + ahead) % 7]}`;
+	};
+	const next = merged.find(([, end]) => end > minute);
+	if (!next) return null;
+	const [start, end] = next;
+	const isOpen = start <= minute;
+	if (!isOpen && (holiday(date) || unknown.some(([a, b]) => b > minute && a < start))) return null;
+	if (!isOpen) return `Opens at ${clock(start)}${when(start)}`;
+	if (week.every((d) => d.some(([a, b]) => a === 0 && b >= DAY))) return 'Open 24 hours';
+	return `Open until ${clock(end)}${end - minute > DAY ? when(end) : ''}`;
+}
+
+export const openNow = (raw: string | undefined, now: Date): boolean | null => opening(raw, now)?.startsWith('Open ') ?? null;

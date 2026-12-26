@@ -1,0 +1,46 @@
+<script lang="ts">
+	import type { Place, Story } from './data.ts';
+	import { headline, look, type Mine } from './ui.ts';
+	import Art from './Art.svelte';
+
+	/** The words sit in one row and the drawing in the next, so they cannot meet however long the words are. */
+	let { place, story, back = false }: { place: Place; story?: Story | Mine; back?: boolean } = $props();
+	const { paint, drawing } = $derived(look(place.kind, story?.id ?? place.id));
+	const words = $derived(story ? headline(story) : 'What happened to you here?');
+	const size = $derived(words.length <= 75 ? 'short' : words.length <= 170 ? 'medium' : 'long');
+</script>
+
+<div class="cover" style:background={paint}>
+	<div class={['in', size, { back }]}>
+		<!-- On its own page a story starts here, so the words are heard before the place. -->
+		<p dir="auto" {...back && story ? { tabindex: -1, 'data-focus': '' } : {}}>{words}</p>
+		<div class="art"><Art {drawing} /></div>
+	</div>
+</div>
+
+<style>
+	.cover { display: grid; container-type: inline-size; border-radius: 28px; overflow: hidden; }
+	.in { display: grid; grid-template-rows: auto minmax(190px, 1fr); gap: 16px; min-height: 440px; padding: 26px 0 0; }
+	p { padding: 0 26px; max-width: 13.5em; font-weight: 750; font-size: 30px; line-height: 1.06; letter-spacing: -0.025em; overflow-wrap: anywhere; }
+	.medium p { font-size: 25px; max-width: none; }
+	.long p { font-size: 20px; line-height: 1.2; letter-spacing: -0.01em; max-width: none; }
+	.art { position: relative; min-height: 0; }
+	.art :global(svg) { position: absolute; inset: 0; }
+	.back { padding-top: 80px; }
+	@container (min-width: 480px) {
+		.short p { font-size: 38px; }
+		.medium p { font-size: 29px; }
+		.long p { font-size: 22px; }
+	}
+	@container (min-width: 800px) {
+		.in:not(.back) { grid-template: 1fr / 1fr 1fr; }
+		.in:not(.back).short p { font-size: 54px; line-height: 1; }
+	}
+	@media (max-width: 599px) { .in { min-height: 350px; } .short p { font-size: 32px; } }
+	@container (max-width: 239px) {
+		.in { grid-template-rows: auto minmax(110px, 1fr); min-height: 260px; padding-top: 18px; }
+		p, .short p { padding: 0 16px; font-size: 22px; }
+		.medium p { font-size: 18px; }
+		.long p { font-size: 16px; }
+	}
+</style>

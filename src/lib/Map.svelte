@@ -1,0 +1,218 @@
+<script lang="ts">
+	import 'maplibre-gl/dist/maplibre-gl.css';
+	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+	import { onMount } from 'svelte';
+	import type { GeoJSONSource, Map as MapLibre, StyleSpecification } from 'maplibre-gl';
+	import { CITY } from './city.ts';
+	import type { Area, Place, Story } from './data.ts';
+	import { opening } from './opening.ts';
+	import { headline, look, string, type Mine } from './ui.ts';
+	import Art from './Art.svelte';
+
+	type Props = {
+		places: Map<string, Place>;
+		stories: (Story | Mine)[];
+		areas?: Area[];
+		/** Set for a small still map of just these places. Leave out for the whole city. */
+		focus?: Place[];
+		/** Set to dim the places that are closed at this time. */
+		now?: Date;
+		onpick?: (id: string) => void;
+	};
+	let { places, stories, areas = [], focus, now, onpick }: Props = $props();
+
+	let box: HTMLDivElement;
+	let gl: typeof import('maplibre-gl') | undefined;
+	let map = $state.raw<MapLibre>();
+	let failed = $state(false);
+	let hovering = $state('');
+
+	/** One cup per place, in the paint of its newest story. Cups that would hide each other stand side by side. */
+	const cups = $derived.by(() => {
+		const found: { place: Place; story?: Story | Mine; paint: string; aside: number }[] = [];
+		for (const s of stories) {
+			const place = places.get(s.place_id);
+			if (!place || found.some((c) => c.place.id === place.id)) continue;
+			const near = found.filter((c) => Math.hypot(c.place.at[0] - place.at[0], c.place.at[1] - place.at[1]) < 0.002);
+			found.push({ place, story: s, paint: look(place.kind, s.id).paint, aside: near.length * 48 });
+		}
+		for (const place of focus ?? []) if (!found.some((c) => c.place.id === place.id)) found.push({ place, paint: look(place.kind, place.id).paint, aside: 0 });
+		return found;
+	});
+	const threads = $derived.by(() => {
+		const byId = new Map(stories.map((s) => [s.id, s]));
+		return stories.flatMap((s) => {
+			const from = places.get(byId.get(s.joins ?? '')?.place_id ?? ''), to = places.get(s.place_id);
+			return from && to && from !== to ? [string(from.at, to.at)] : [];
+		});
+	});
+	/** The lines as they stand `t` milliseconds after they start being drawn. */
+	const EACH = 1200, APART = 350;
+	const lines = (t: number) => ({
+		type: 'FeatureCollection' as const,
+		features: threads.flatMap((path, i) => {
+			const part = Math.min(1, Math.max(0, (t - i * APART) / EACH));
+			const points = path.slice(0, Math.ceil(path.length * (1 - (1 - part) ** 3)));
+			return points.length < 2 ? [] : [{ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: points } }];
+		})
+	});
+	const dots = $derived({
+		type: 'FeatureCollection' as const,
+		features: [...places.values()].map((p) => {
+			const status = (now && opening(p.hours, now)) ?? '';
+			return { type: 'Feature' as const, properties: { id: p.id, name: p.name, status, closed: status.startsWith('Opens') }, geometry: { type: 'Point' as const, coordinates: p.at } };
+		})
+	});
+
+	/** Neighborhood names, the ones with the most places first, so those win when there is no room for all. */
+	const names = () => {
+		const busy = new Map<string, number>();
+		for (const p of places.values()) if (p.area) busy.set(p.area, (busy.get(p.area) ?? 0) + 1);
+		return {
+			type: 'FeatureCollection' as const,
+			features: areas.filter(([name]) => busy.has(name)).map(([name, ...at]) => ({ type: 'Feature' as const, properties: { name, last: -busy.get(name)! }, geometry: { type: 'Point' as const, coordinates: at } }))
+		};
+	};
+
+	const style = (): StyleSpecification => {
+		const font = ['Noto Sans Regular'];
+		const name = { 'text-color': '#4d4663', 'text-halo-color': '#f0ecf6', 'text-halo-width': 1.6 };
+		const street = (classes: string[], minzoom: number, from: number, to: number) => ({
+			id: `street-${classes[0]}`, type: 'line' as const, source: 'city', 'source-layer': 'transportation', minzoom,
+			filter: ['in', ['get', 'class'], ['literal', classes]] as never,
+			layout: { 'line-cap': 'round' as const, 'line-join': 'round' as const },
+			paint: { 'line-color': '#fff', 'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], minzoom, from, 18, to] as never }
+		});
+		return {
+			version: 8,
+			glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+			sources: {
+				city: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
+				labels: { type: 'geojson', data: names() },
+				threads: { type: 'geojson', data: lines(0) },
+				places: { type: 'geojson', data: dots }
+			},
+			layers: [
+				{ id: 'land', type: 'background', paint: { 'background-color': '#f0ecf6' } },
+				{ id: 'park', type: 'fill', source: 'city', 'source-layer': 'park', paint: { 'fill-color': '#c9efd9' } },
+				{ id: 'water', type: 'fill', source: 'city', 'source-layer': 'water', paint: { 'fill-color': '#a9c8ff' } },
+				street(['minor', 'service'], 12.5, 0.4, 14),
+				street(['tertiary', 'secondary'], 11, 0.5, 20),
+				street(['primary', 'trunk'], 9.5, 0.6, 24),
+				street(['motorway'], 8, 0.8, 24),
+				{ id: 'dots', type: 'circle', source: 'places', layout: { visibility: focus ? 'none' : 'visible' }, paint: { 'circle-color': ['case', ['get', 'closed'], '#c3bad6', '#6a5b8f'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 1.2, 13, 3, 16, 6], 'circle-stroke-color': '#fff', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 11, 0, 14, 1.2] } },
+				{ id: 'area', type: 'symbol', source: 'labels', minzoom: 9, layout: { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 13, 'text-max-width': 7, 'text-padding': 26, 'symbol-sort-key': ['get', 'last'] }, paint: name },
+				{ id: 'names', type: 'symbol', source: 'places', minzoom: 15.2, layout: { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, 0.8], 'text-max-width': 9, visibility: focus ? 'none' : 'visible' }, paint: { ...name, 'text-color': '#1c1430' } },
+				{ id: 'threads', type: 'line', source: 'threads', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#1c1430', 'line-width': 4 } }
+			]
+		};
+	};
+
+	/** The part of the city the cups are in, or all of it before there are any. */
+	function bounds(): typeof CITY.frame {
+		const at = (focus ?? cups.map((c) => c.place)).map((p) => p.at);
+		if (!at.length) return CITY.frame;
+		const xs = at.map((p) => p[0]), ys = at.map((p) => p[1]);
+		return [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]];
+	}
+
+	onMount(() => {
+		let gone = false;
+		let made: MapLibre | undefined;
+		const start = async () => {
+			try {
+				gl = await import('maplibre-gl');
+				if (gone) return;
+				gl.setWorkerUrl(workerUrl);
+				made = new gl.Map({
+					container: box, style: style(), bounds: bounds(),
+					fitBoundsOptions: { padding: { top: focus ? 50 : 110, bottom: 60, left: 50, right: 50 }, maxZoom: 14.6 },
+					minZoom: 8, maxBounds: [[CITY.frame[0][0] - 1.5, CITY.frame[0][1] - 0.7], [CITY.frame[1][0] + 1.5, CITY.frame[1][1] + 0.7]], attributionControl: false, interactive: !focus, dragRotate: false, pitchWithRotate: false
+				});
+				const m = made;
+				m.addControl(new gl.AttributionControl({ compact: false, customAttribution: focus ? undefined : 'Places from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }));
+				m.on('style.load', () => (map = m));
+				// Streets may fail to arrive. The places are ours and still draw, so only the console hears about it.
+				m.on('error', (e) => console.warn('Map:', e.error?.message));
+				if (focus) {
+					m.getCanvas().removeAttribute('tabindex');
+					return;
+				}
+				m.touchZoomRotate.disableRotation();
+				m.getCanvas().setAttribute('aria-label', `Map of places in ${CITY.name}. Arrow keys move it, plus and minus zoom. Every place is also in the search box.`);
+				const near = (p: { x: number; y: number }, r: number) =>
+					m.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: ['dots'] })
+						.map((f) => {
+							const q = m.project((f.geometry as unknown as { coordinates: [number, number] }).coordinates);
+							return { is: f.properties, d: Math.hypot(q.x - p.x, q.y - p.y) };
+						})
+						.sort((a, b) => a.d - b.d)[0]?.is;
+				m.on('click', (e) => {
+					const hit = map && near(e.point, 22);
+					if (hit) onpick?.(hit.id);
+				});
+				m.on('mousemove', (e) => {
+					const hit = map && near(e.point, 10);
+					m.getCanvas().style.cursor = hit ? 'pointer' : '';
+					hovering = hit ? [hit.name, hit.status].filter(Boolean).join(', ') : '';
+				});
+				m.on('mouseout', () => (hovering = ''));
+			} catch (e) {
+				console.warn('Map:', e);
+				failed = true;
+			}
+		};
+		// The small map on a story is far down the page, so its library waits until somebody gets near it.
+		const seen = focus && new IntersectionObserver(([e]) => { if (e.isIntersecting) { (seen as IntersectionObserver).disconnect(); start(); } }, { rootMargin: '100px' });
+		if (seen) seen.observe(box); else start();
+		return () => { gone = true; if (seen) seen.disconnect(); made?.remove(); };
+	});
+
+	const pinned = (c: (typeof cups)[number]) => (element: HTMLElement) => {
+		const marker = new gl!.Marker({ element, offset: [c.aside, 0] }).setLngLat(c.place.at).addTo(map!);
+		return () => marker.remove();
+	};
+
+	$effect(() => {
+		(map?.getSource('places') as GeoJSONSource | undefined)?.setData(dots);
+	});
+	$effect(() => {
+		const source = map?.getSource('threads') as GeoJSONSource | undefined;
+		if (!source || !threads.length) return;
+		const total = EACH + APART * (threads.length - 1);
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches) { source.setData(lines(total)); return; }
+		// Wait for the streets, though not for long, so the lines are drawn on a finished map.
+		const opened = performance.now();
+		let start = Infinity;
+		let frame = requestAnimationFrame(function step(at) {
+			if (start === Infinity && (map!.areTilesLoaded() || at - opened > 2500)) start = at + 400;
+			source.setData(lines(at - start));
+			if (at - start < total) frame = requestAnimationFrame(step);
+		});
+		return () => cancelAnimationFrame(frame);
+	});
+</script>
+
+<section class={['map', { still: focus }]} aria-label={focus ? undefined : 'Map'}>
+	<div class="canvas" bind:this={box}></div>
+	{#if map}
+		{#each cups as c (c.place.id)}
+			<a class="cup" href="/?place={c.place.id}" aria-label={c.story ? `“${headline(c.story)}” ${c.place.name}` : c.place.name} title={c.place.name} inert={!!focus} {@attach pinned(c)}><Art disc={c.paint} /></a>
+		{/each}
+	{/if}
+	{#if hovering}<p class="name" aria-hidden="true">{hovering}</p>{/if}
+	{#if failed}<p class="failed">The map did not load.</p>{/if}
+</section>
+
+<style>
+	.map { position: relative; width: 100%; height: 100%; background: var(--soft); overflow: hidden; }
+	.canvas { width: 100%; height: 100%; }
+	.cup { display: block; width: 50px; height: 50px; border-radius: 50%; }
+	.cup:hover, .cup:focus-visible { z-index: 1; }
+	.name { position: absolute; bottom: 36px; left: 50%; translate: -50%; padding: 6px 14px; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 600; pointer-events: none; }
+	.failed { position: absolute; inset: 0; display: grid; place-content: center; }
+	.map :global(.maplibregl-map) { font: 450 12px/1.4 'Gabarito Variable', system-ui, sans-serif; }
+	.map :global(.maplibregl-ctrl-attrib) { color: var(--ink); }
+	.still :global(.maplibregl-ctrl-attrib) { padding: 2px 16px 3px 8px; }
+	.map :global(.maplibregl-canvas:focus-visible) { outline-offset: -4px; }
+</style>

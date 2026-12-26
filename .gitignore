@@ -1,0 +1,20 @@
+node_modules
+.env*
+!.env.example
+.secrets/
+.DS_Store
+__pycache__
+.venv
+
+# Review text, labels and model weights stay out of the public repo
+/data/
+*.jsonl
+*.safetensors
+*.onnx
+.output
+.svelte-kit
+/build
+.amplify
+amplify.local.json
+
+/amplify.local.json

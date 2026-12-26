@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { Place, Story } from './data.ts';
+import { beginning, due, followers, miles, nearest, oneOff, when } from './ui.ts';
+import { around, arrive, blank, findPlaces, hasContact, headline, look, openFirst, recent, string, type Mine } from './ui.ts';
+
+test('around finds the phrase, or leaves the words whole', () => {
+	assert.deepEqual(around('We sat. We laughed.', 'We laughed'), ['We sat. ', 'We laughed', '.']);
+	assert.deepEqual(around('We sat.', 'nope'), ['We sat.', '', '']);
+});
+test('search ignores accents and case, and puts name matches first', () => {
+	const p = (id: string, name: string, street?: string) => ({ id, name, street, kind: 'cafe' as const, at: [0, 0] as [number, number] });
+	const all = [p('1', 'Big Café'), p('2', 'Cafe Uno'), p('3', 'Joe’s', 'Cafe Street')];
+	assert.deepEqual(findPlaces(all, 'cafe').map((x) => x.id), ['2', '1', '3']);
+	assert.deepEqual(findPlaces(all, 'joes').map((x) => x.id), ['3']);
+	assert.deepEqual(findPlaces(all, ' '), []);
+});
+test('string', () => {
+	const s = string([0, 0], [2, 0], 4);
+	assert.deepEqual([s[0], s[4]], [[0, 0], [2, 0]]);
+	assert.ok(s[2][1] < 0);
+});
+test('headline keeps the words and adds only a capital and their own stop', () => {
+	assert.equal(headline({ body: 'Lost, then we talked. Fine', quote: 'we talked' }), 'We talked.');
+	assert.equal(headline({ body: 'Nobody minded, really', quote: 'Nobody minded' }), 'Nobody minded');
+	assert.equal(headline({ body: 'We sat.', quote: 'We sat.' }), 'We sat.');
+});
+test('a cover looks the same every time, and suits its kind', () => {
+	assert.deepEqual(look('game', 'x1'), look('game', 'x1'));
+	for (let i = 0; i < 50; i++) assert.match(look('library', `s${i}`).drawing, /book|lamp|stack/);
+});
+test('open first, then unknown, then closed, newest first inside each', () => {
+	const item = (id: string, hours?: string) => ({ place: { id, name: id, kind: 'cafe' as const, at: [0, 0] as [number, number], hours } });
+	const feed = [item('shut1', '09:00-12:00'), item('open1', '09:00-23:00'), item('unsure1'), item('shut2', '10:00-11:00'), item('open2', '24/7'), item('unsure2', 'by chance')];
+	assert.deepEqual(openFirst(feed, new Date('2026-12-21T20:00:00-05:00')).map((x) => x.place.id), ['open1', 'open2', 'unsure1', 'unsure2', 'shut1', 'shut2']);
+});
+test('contact details are caught, ordinary numbers are not', () => {
+	for (const s of ['write to me@home.net', 'call (212) 555-0142 ok', 'call 212.555.0142', '+1 212 555 0142', 'see my-shop.nyc now', 'www.x', 'http://x', 'FOO.COM', 'bit.ly/abc', 't.me/someone', 'find me @someone'])
+		assert.ok(hasContact(s), s);
+	for (const s of ['We met @ 7.', 'From 1998 to 2004, then 2011', 'I sat down.Nobody minded.', '9 to 5, table 12', 'He commented. Community!', 'It was 50.5/50 and/or luck']) assert.ok(!hasContact(s), s);
+});
+test('a followed link sets the place, and a pick by hand survives reload and Back', () => {
+	let d = arrive(blank(), null, 'A', true);
+	assert.equal(d.placeId, 'A');
+	d = arrive(d, null, 'B', true);
+	assert.equal(d.placeId, 'B');
+	d.placeId = 'Q';
+	assert.equal(arrive(d, null, 'B', false).placeId, 'Q');
+	d = arrive(d, null, 'A', false);
+	assert.equal(d.placeId, 'A');
+	assert.equal(arrive(d, null, 'B', false).placeId, 'Q');
+	assert.equal(arrive(d, null, 'B', true).placeId, 'B');
+	assert.equal(arrive({ ...d, joining: 's1', choice: 'equalizer' }, 's2', null, true).choice, null);
+});
+test('copies of waiting stories last 14 days', () => {
+	const at = (created_at: string) => ({ created_at }) as Mine;
+	assert.equal(recent([at('2026-12-01T00:00:00Z'), at('2026-12-12T00:00:00Z')], Date.parse('2026-12-20T00:00:00Z')).length, 1);
+});
+test('search reads neighborhood and kind, and forgives one typo', () => {
+	const p = (id: string, name: string, kind: Place['kind'], area?: string): Place => ({ id, name, kind, area, at: [0, 0] });
+	const all = [p('1', 'Hex & Co.', 'game', 'Union Square'), p('2', 'Kinship', 'cafe', 'Astoria'), p('3', 'Astoria Library', 'library', 'Astoria'), p('4', 'Saraghina', 'cafe', 'Bedford-Stuyvesant')];
+	const ids = (q: string) => findPlaces(all, q).map((x) => x.id).join('');
+	assert.equal(ids('Astoria'), '32');
+	assert.equal(ids('board games'), '1');
+	assert.equal(ids('library'), '3');
+	assert.equal(ids('cafe astoria'), '2');
+	assert.equal(ids('Astroia'), '32');
+	assert.equal(ids('bedford stuyvesent'), '4');
+	assert.equal(ids('Atsroia'), '');
+	assert.equal(ids('hxe'), '');
+	assert.ok(oneOff('kinship', 'kinshp') && oneOff('book', 'books') && oneOff('ab', 'ba') && !oneOff('cat', 'dog') && !oneOff('abcd', 'abxy'));
+});
+test('a plan is asked about from two hours on, oldest first', () => {
+	const hour = 3_600_000, plan = (story: string, at: number) => ({ story, place: 'p', at });
+	assert.equal(due([plan('a', 0)], 2 * hour - 1), undefined);
+	assert.equal(due([plan('a', 0)], 2 * hour)?.story, 'a');
+	assert.equal(due([plan('b', hour), plan('a', 0), plan('c', 9 * hour)], 10 * hour)?.story, 'a');
+	assert.equal(due([plan('a', 0)], 31 * 24 * hour), undefined);
+});
+test('followers come oldest first, through every step, even in a loop', () => {
+	const s = (id: string, joins: string | null, created_at: string) => ({ id, joins, created_at });
+	const all = [s('d', 'b', '4'), s('c', 'a', '3'), s('b', 'a', '2'), s('x', null, '1'), s('a', null, '1')];
+	assert.deepEqual(followers('a', all).map((x) => x.id), ['b', 'c', 'd']);
+	assert.deepEqual(followers('x', all), []);
+	assert.deepEqual(followers('a', [s('a', 'b', '1'), s('b', 'a', '1')]).map((x) => x.id), ['b']);
+});
+test('near me: open places by distance, and what to do when no hours are known', () => {
+	const p = (id: string, lng: number, hours?: string): Place => ({ id, name: id, kind: 'cafe', at: [lng, 40.7], hours });
+	const all = [p('far', -73.9, '24/7'), p('shut', -74, '09:00-10:00'), p('close', -73.99, '24/7'), p('unsure', -74.0)];
+	const monday = new Date('2026-12-21T14:00:00-05:00'), christmas = new Date('2026-12-25T14:00:00-05:00');
+	assert.deepEqual(nearest(all, [-74, 40.7], monday).found.map((x) => x.place.id), ['close', 'far']);
+	const sure = nearest(all, [-74, 40.7], christmas);
+	assert.equal(sure.sure, false);
+	assert.equal(sure.found.length, 4);
+	assert.ok(Math.abs(miles([-73.9857, 40.7484], [-73.9969, 40.7061]) - 2.98) < 0.05);
+});
+test('how it started, in words', () => {
+	const s = (started: string | null, day: number | null, part: Story['part']) => beginning({ started, day, part });
+	assert.equal(s('I asked what everyone was playing.', 5, 'evening'), 'Friday evening. I asked what everyone was playing.');
+	assert.equal(s('I asked', null, null), 'I asked.');
+	assert.equal(s(null, 0, 'late'), 'Sunday, late at night.');
+	assert.equal(s(null, null, 'morning'), 'In the morning.');
+	assert.equal(s(null, null, null), '');
+	assert.equal(when({ day: 0 }), 'Sunday');
+});
