@@ -27,7 +27,7 @@
 	.long p { font-size: 20px; line-height: 1.2; letter-spacing: -0.01em; max-width: none; }
 	.art { grid-row: 3; position: relative; min-height: 0; }
 	/* How it started, on a slip of paper left on the table. */
-	.in .slip { justify-self: start; margin: 0 22px; padding: 9px 14px; max-width: calc(100% - 44px); border-radius: 3px; background: #fff; font-size: 19px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; rotate: -1.6deg; }
+	.in .slip { place-self: start; margin: 0 22px; padding: 9px 14px; max-width: calc(100% - 44px); border-radius: 3px; background: #fff; font-size: 19px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; rotate: -1.6deg; }
 	.art :global(svg) { position: absolute; inset: 0; }
 	.back { padding-top: 80px; }
 	@container (min-width: 480px) {
@@ -37,7 +37,7 @@
 	}
 	@container (min-width: 800px) {
 		.in:not(.back) { grid-template: auto 1fr / 1fr 1fr; } .in:not(.back) .art { grid-area: 1 / 2 / 3; }
-		.in:not(.back).short p { font-size: 54px; line-height: 1; }
+		.in:not(.back).short p:not(.slip) { font-size: 54px; line-height: 1; }
 	}
 	@media (max-width: 599px) { .in { min-height: 350px; } .short p { font-size: 32px; } }
 	@container (max-width: 239px) {

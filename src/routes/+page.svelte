@@ -394,8 +394,10 @@
 				<a class="pill soft" href="/?view=map">See them on the map</a>
 			</section>
 		{/if}
-		<h2 class="intro">{intro.title}</h2>
-		{#if intro.line}<p class="quiet">{intro.line}</p>{/if}
+		{#if approved.length}
+			<h2 class="intro">{intro.title}</h2>
+			{#if intro.line}<p class="quiet">{intro.line}</p>{/if}
+		{/if}
 	{:else if view === 'saved'}
 		<h1 tabindex="-1" data-focus>Saved</h1>
 	{:else if view === 'none'}
