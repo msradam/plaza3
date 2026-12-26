@@ -1,9 +1,10 @@
 """Give each place its eight moods, once, offline, with the trained model. The site only ever gets the averages.
-Usage: uv run --with torch --with transformers --with pillow python profiles.py match            pairs our places with places in the 2021 review set
-       ... python profiles.py score [SECONDS]   scores what is not scored yet, and can be stopped and started again
-       ... python profiles.py write             averages them into static/places/nyc-moods.json
+Usage: python profiles.py fetch STATE CITY [CITY ...]   streams one state's reviews and keeps those of our places in data/reviews-CITY.jsonl
+       python profiles.py match [CITY ...]              picks which reviews to read
+       uv run --with torch --with transformers --with pillow python profiles.py score [SECONDS]   scores what is not scored yet, and can be stopped and started again
+       python profiles.py write [CITY ...]              averages them into static/places/CITY-moods.json
 It needs data/ (review text and weights), which is not in the public repository."""
-import collections, difflib, hashlib, json, math, pathlib, re, sys, time, unicodedata
+import collections, difflib, gzip, hashlib, json, math, pathlib, re, sys, time, unicodedata, urllib.request
 ROOT = pathlib.Path(__file__).parent.parent; DATA = ROOT / "data"
 JOBS, DONE = DATA / "profile-jobs.jsonl", DATA / "profile-scores.jsonl"
 KEYS = list(json.loads((ROOT / "classifier/dimensions.json").read_text())["dimensions"])
@@ -19,29 +20,52 @@ def same(a, b):
 def km(a, b): return math.hypot((a[0] - b[0]) * 111.3 * math.cos(math.radians(a[1])), (a[1] - b[1]) * 110.6)
 assert same("Think Coffee", "Think Coffee NYC") and same("Hex & Company", "Hex and Company") and not same("Joe Coffee", "Blue Bottle Coffee")
 
-def match():
-    places = json.loads((ROOT / "static/places/nyc.json").read_text())["places"]; theirs = json.loads((DATA / "chosen.json").read_text())
+FROM = "https://mcauleylab.ucsd.edu/public_datasets/gdrive/googlelocal/"   # Google Local Data 2021, UC San Diego
+def lines(name): return gzip.open(urllib.request.urlopen(FROM + name + ".json.gz", timeout=60), "rb")
+
+def pair(places, theirs):
+    """Which of our places each of their listings is, if any. `theirs` gives (id, name, longitude, latitude)."""
     grid = collections.defaultdict(list)
-    for g, t in theirs.items(): grid[round(t["longitude"], 2), round(t["latitude"], 2)].append((g, t))
+    for p in places: grid[round(p["at"][0], 2), round(p["at"][1], 2)].append(p)
+    best = {}
+    for g, name, lng, lat in theirs:
+        x, y = round(lng, 2), round(lat, 2)
+        for i in (-1, 0, 1):
+            for j in (-1, 0, 1):
+                for p in grid.get((round(x + i / 100, 2), round(y + j / 100, 2)), []):
+                    if (d := km(p["at"], (lng, lat))) < .15 and d < best.get(p["id"], (9,))[0] and same(p["name"], name): best[p["id"]] = (d, g)
     owner = {}
-    for p in places:
-        x, y = round(p["at"][0], 2), round(p["at"][1], 2)
-        near = [(km(p["at"], (t["longitude"], t["latitude"])), g) for i in (-1, 0, 1) for j in (-1, 0, 1) for g, t in grid.get((round(x + i / 100, 2), round(y + j / 100, 2)), []) if same(p["name"], t["name"])]
-        if near and min(near)[0] < .15:
-            d, g = min(near)
-            if g not in owner or d < owner[g][0]: owner[g] = (d, p["id"])   # one listing belongs to one place
-    texts = collections.defaultdict(list)
-    for l in open(DATA / "nyc_reviews.jsonl"):
-        r = json.loads(l)
-        if r["g"] in owner and 20 <= len(r["text"]) <= 1500: texts[r["g"]].append(r["text"])
-    n = 0
-    with open(JOBS, "w") as f:
-        for g, (_, pid) in sorted(owner.items(), key=lambda x: x[1][1]):
-            some = sorted(set(texts[g]), key=lambda t: hashlib.sha256(t.encode()).digest())
-            if len(some) < LEAST: continue
-            n += 1
-            for i, t in enumerate(some[:MOST]): f.write(json.dumps({"id": f"{pid}#{i}", "text": t}) + "\n")
-    print(len(places), "places,", len(owner), "paired,", n, "with enough reviews,", sum(1 for _ in open(JOBS)), "reviews to read")
+    for pid, (d, g) in best.items():
+        if g not in owner or d < owner[g][0]: owner[g] = (d, pid)   # one listing belongs to one place
+    return {g: pid for g, (_, pid) in owner.items()}
+
+def fetch(state, *cities):
+    listed = [(r["gmap_id"], r["name"], r["longitude"], r["latitude"]) for r in map(json.loads, lines("meta-" + state)) if r["name"]]
+    owner = {}
+    for c in cities:
+        found = pair(json.loads((ROOT / f"static/places/{c}.json").read_text())["places"], listed); print(c, len(found), "places paired", flush=True)
+        owner |= {g.encode(): (c, pid) for g, pid in found.items()}
+    out = {c: open(DATA / f"reviews-{c}.part", "w") for c in cities}; n = 0; t0 = time.time()
+    for l in lines("review-" + state):
+        n += 1
+        if n % 10_000_000 == 0: print(state, n, "read in", round(time.time() - t0), "s", flush=True)
+        if (hit := owner.get(l[l.rfind(b'"gmap_id": "') + 12:l.rfind(b'"')])) and (text := json.loads(l)["text"]) and 20 <= len(text) <= 1500:
+            out[hit[0]].write(json.dumps({"p": hit[1], "text": text}) + "\n")   # nothing about who wrote it is kept
+    for c, f in out.items(): f.close(); pathlib.Path(f.name).rename(DATA / f"reviews-{c}.jsonl")
+    print(state, n, "reviews read in", round(time.time() - t0), "s")
+
+def match(*cities):
+    old = {json.loads(l)["id"] for l in open(JOBS)} if JOBS.exists() else set(); taken = {i.split("#")[0] for i in old}
+    with open(JOBS, "a") as f:
+        for c in cities:
+            texts = collections.defaultdict(set); n = 0
+            for r in map(json.loads, open(DATA / f"reviews-{c}.jsonl")): texts[r["p"]].add(r["text"])
+            for pid, ts in sorted(texts.items()):
+                some = sorted(ts, key=lambda t: hashlib.sha256(t.encode()).digest())
+                if len(some) < LEAST or pid in taken: continue
+                n += 1
+                for i, t in enumerate(some[:MOST]): f.write(json.dumps({"id": f"{pid}#{i}", "text": t}) + "\n")
+            print(c, n, "places with enough reviews")
 
 def score(seconds):
     import torch
@@ -69,14 +93,18 @@ def score(seconds):
             f.flush(); n += len(part)
     print(dev, n, "scored in", round(time.time() - t0), "s,", len(rows) - n, "left")
 
-def write():
+def write(*cities):
     by = collections.defaultdict(list)
     for l in open(DONE):
         r = json.loads(l); by[r["id"].split("#")[0]].append([1 / (1 + math.exp(-z)) for z in r["z"]])
-    full = {p: v for p, v in by.items() if len(v) >= LEAST}; everyone = [v for rs in full.values() for v in rs]
-    mean = [sum(c) / len(everyone) for c in zip(*everyone)]
-    out = {p: [round(100 * (sum(c) + PRIOR * mean[i]) / (len(v) + PRIOR)) for i, c in enumerate(zip(*v))] for p, v in sorted(full.items())}
-    f = ROOT / "static/places/nyc-moods.json"; f.write_text(json.dumps({"keys": KEYS, "places": out}, separators=(",", ":")))
-    print(len(out), "places,", f.stat().st_size // 1024, "KB, averages", dict(zip(KEYS, (round(m, 2) for m in mean))))
+    for city in cities:
+        here = [p["id"] for p in json.loads((ROOT / f"static/places/{city}.json").read_text())["places"]]
+        full = {p: by[p] for p in here if len(by.get(p, ())) >= LEAST}; everyone = [v for rs in full.values() for v in rs]
+        mean = [sum(c) / len(everyone) for c in zip(*everyone)]
+        out = {p: [round(100 * (sum(c) + PRIOR * mean[i]) / (len(v) + PRIOR)) for i, c in enumerate(zip(*v))] for p, v in sorted(full.items())}
+        f = ROOT / f"static/places/{city}-moods.json"; f.write_text(json.dumps({"keys": KEYS, "places": out}, separators=(",", ":")))
+        print(city, len(out), "places,", f.stat().st_size // 1024, "KB, averages", dict(zip(KEYS, (round(m, 2) for m in mean))))
 
-if __name__ == "__main__": {"match": match, "score": lambda: score(float((sys.argv[2:] or ["1e9"])[0])), "write": write}[sys.argv[1]]()
+if __name__ == "__main__":
+    if sys.argv[1] == "score": score(float((sys.argv[2:] or ["1e9"])[0]))
+    else: {"fetch": fetch, "match": match, "write": write}[sys.argv[1]](*sys.argv[2:])

@@ -1,6 +1,9 @@
 <script lang="ts">
 	import '#lib/app.css';
 	import { page } from '$app/state';
+	import { ROOT, visit } from '#lib/city.ts';
+	// Before anything on the page is drawn. The rest of the page reads the city from here.
+	visit(page.params.city);
 	let { children } = $props();
 	const at = $derived(page.url.searchParams);
 	/** Phones give the whole screen to a place or a form. Each has its own way back. */
@@ -12,11 +15,11 @@
 </svelte:head>
 
 <header class={{ bare }}>
-	<a class="mark" href="/" aria-label="plaza cubed, home">plaza<sup aria-hidden="true">3</sup></a>
+	<a class="mark" href={ROOT} aria-label="plaza cubed, home">plaza<sup aria-hidden="true">3</sup></a>
 	<nav aria-label="Site">
-		<a class="link" href="/?view=map" aria-current={at.get('view') === 'map' ? 'page' : undefined}>Map</a>
-		<a class="link" href="/?view=saved" aria-current={at.get('view') === 'saved' ? 'page' : undefined}>Saved</a>
-		<a class="pill" href="/?leave=new">Leave a note</a>
+		<a class="link" href="{ROOT}?view=map" aria-current={at.get('view') === 'map' ? 'page' : undefined}>Map</a>
+		<a class="link" href="{ROOT}?view=saved" aria-current={at.get('view') === 'saved' ? 'page' : undefined}>Saved</a>
+		<a class="pill" href="{ROOT}?leave=new">Leave a note</a>
 	</nav>
 </header>
 {@render children()}

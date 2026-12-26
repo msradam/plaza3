@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Area, Place, Story } from './data.ts';
 import { pickTry, TRIES, trying } from './tries.ts';
-import { beginning, deal, due, findAreas, followers, miles, nearest, oneOff, pairs, planHref, sentences, together, when, type Plan } from './ui.ts';
+import { cityAt, visit } from './city.ts';
+import { openNow } from './opening.ts';
+import { beginning, deal, due, few, findAreas, followers, miles, nearest, oneOff, pairs, planHref, sentences, together, when, type Plan } from './ui.ts';
 import { around, arrive, blank, findPlaces, hasContact, headline, look, openFirst, recent, string, type Mine } from './ui.ts';
 
 test('around finds the phrase, or leaves the words whole', () => {
@@ -163,4 +165,23 @@ test('how it started, in words', () => {
 	assert.equal(s(null, null, 'morning'), 'In the morning.');
 	assert.equal(s(null, null, null), '');
 	assert.equal(when({ day: 0 }), 'Sunday');
+});
+
+test('a few places to start with are open, spread out and of each kind', () => {
+	const make = (id: string, kind: string, hours?: string) => ({ id, name: id, kind, at: [-74, 40.7], hours }) as never;
+	const open = 'Mo-Su 08:00-22:00', monday = new Date('2026-12-21T14:00:00-05:00');
+	const all = [make('shut', 'book', 'Mo-Su 02:00-03:00'), make('book', 'book', open), ...Array.from({ length: 8 }, (_, i) => make(`cafe${i}`, 'cafe', open)), make('unsure', 'library')];
+	assert.deepEqual(few(all, monday).map((p) => p.id), ['book', 'cafe2', 'cafe6']);
+});
+
+test('hours follow the clock of the city, and links stay in it', () => {
+	const five = new Date('2026-12-21T09:30:00-05:00'); // 6:30 in Los Angeles
+	assert.equal(openNow('Mo-Su 08:00-22:00', five), true);
+	assert.equal(planHref({ id: 'book-3@n12', place: 'n12', text: '', at: 0 }), '/?go=n12&try=book-3&card=1');
+	visit('la');
+	assert.equal(openNow('Mo-Su 08:00-22:00', five), false);
+	assert.equal(planHref({ id: 'book-3@n12', place: 'n12', text: '', at: 0 }), '/la?go=n12&try=book-3&card=1');
+	assert.equal(visit('nowhere').slug, 'nyc');
+	assert.equal(cityAt([-87.65, 41.9])?.slug, 'chicago');
+	assert.equal(cityAt([-0.1, 51.5]), undefined);
 });

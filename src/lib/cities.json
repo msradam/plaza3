@@ -14,5 +14,101 @@
 			]
 		],
 		"places": 2213
+	},
+	{
+		"slug": "la",
+		"name": "Los Angeles",
+		"zone": "America/Los_Angeles",
+		"frame": [
+			[
+				-118.60453,
+				33.74036
+			],
+			[
+				-118.17396,
+				34.27278
+			]
+		],
+		"places": 650
+	},
+	{
+		"slug": "chicago",
+		"name": "Chicago",
+		"zone": "America/Chicago",
+		"frame": [
+			[
+				-87.90029,
+				41.69259
+			],
+			[
+				-87.56371,
+				42.00549
+			]
+		],
+		"places": 714
+	},
+	{
+		"slug": "sf",
+		"name": "San Francisco",
+		"zone": "America/Los_Angeles",
+		"frame": [
+			[
+				-122.50493,
+				37.72158
+			],
+			[
+				-122.38587,
+				37.80873
+			]
+		],
+		"places": 646
+	},
+	{
+		"slug": "seattle",
+		"name": "Seattle",
+		"zone": "America/Los_Angeles",
+		"frame": [
+			[
+				-122.39946,
+				47.52275
+			],
+			[
+				-122.27029,
+				47.72023
+			]
+		],
+		"places": 644
+	},
+	{
+		"slug": "boston",
+		"name": "Boston and Cambridge",
+		"zone": "America/New_York",
+		"frame": [
+			[
+				-71.1622,
+				42.2776
+			],
+			[
+				-71.01962,
+				42.3927
+			]
+		],
+		"places": 339
+	},
+	{
+		"slug": "philly",
+		"name": "Philadelphia",
+		"zone": "America/New_York",
+		"frame": [
+			[
+				-75.24151,
+				39.91964
+			],
+			[
+				-75.01582,
+				40.0875
+			]
+		],
+		"places": 314
 	}
 ]

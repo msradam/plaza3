@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { CITY, ROOT } from './city.ts';
 	import { tick, untrack } from 'svelte';
 	import { leave, type Area, type Part, type Place, type Story } from './data.ts';
 	import { worrying } from './hints.ts';
@@ -97,7 +98,7 @@
 
 {#if left}
 	<div class="done">
-		<a class="pill white back" href="/" onclick={onback}>Back</a>
+		<a class="pill white back" href={ROOT} onclick={onback}>Back</a>
 		<h1 id="tell-title" tabindex="-1" data-focus>Thank you</h1>
 		<p>Your note appears after a quick check. {kept ? 'Until then, only this browser shows it.' : 'This browser could not keep a copy for you.'}</p>
 		<Feed items={covers} {now} href={storyHref} />
@@ -106,7 +107,7 @@
 {:else}
 	<div class="tell">
 		<div class="say">
-			<a class="pill white back" href="/" onclick={onback}>Back</a>
+			<a class="pill white back" href={ROOT} onclick={onback}>Back</a>
 			<h1 id="tell-title" tabindex="-1" data-focus>Leave one for the next person.</h1>
 			{#if first}<p class="theirs">After “{headline(first)}” <span>{places.get(first.place_id)?.name}</span></p>{/if}
 			{#if place && body}
@@ -118,7 +119,7 @@
 		</div>
 		<form aria-labelledby="tell-title" bind:this={form} onsubmit={submit} novalidate>
 			<div>
-				<PlaceSearch {places} label="Where did you go?" value={draft.placeId} invalid={!!whereWrong} describedby="where-wrong" onpick={(id) => (draft.placeId = id)} />
+				<PlaceSearch {places} label="Where around {CITY.name} did you go?" value={place ? draft.placeId : null} invalid={!!whereWrong} describedby="where-wrong" onpick={(id) => (draft.placeId = id)} />
 				<p id="where-wrong" class={{ wrong: whereWrong }} aria-live="polite">{whereWrong}</p>
 			</div>
 			<div>

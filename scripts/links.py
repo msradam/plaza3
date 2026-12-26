@@ -39,7 +39,7 @@ def about(page):
             found += [a or b for a, b in re.findall(r"""(?is)\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')""", tag)]
     return re.sub(r"\s+", " ", html.unescape(" ".join(found)))[:1000]
 # Redirects between two different names that a person has looked at and found to be the same owner.
-FINE = {"hnt.fm", "romanandwilliams.com"}
+FINE = {"hnt.fm", "oursisterbookshops.com", "romanandwilliams.com"}
 PLAIN = re.compile(r"coffee|cafe|books?|shop|nyc|studios?|house|wellness|tea|the")   # words that say nothing about whose site it is
 squeeze = lambda s: re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFD", s).lower())
 def judge(name, site, end, text):

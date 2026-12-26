@@ -18,9 +18,9 @@ export const open = () => new PostgrestClient(new URL('rest', import.meta.env.AM
 /** For reviewers, who sign in. */
 export const db = () => createClient(import.meta.env.AMPLIFY_BACKEND_URL, import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY);
 
-export async function loadPlaces(): Promise<{ areas: Area[]; places: Map<string, Place> }> {
+export async function loadPlaces(city = CITY.slug): Promise<{ areas: Area[]; places: Map<string, Place> }> {
 	try {
-		const r = await fetch(`/places/${CITY.slug}.json`, { signal: soon() });
+		const r = await fetch(`/places/${city}.json`, { signal: soon() });
 		if (r.ok) {
 			const { areas, places } = await r.json();
 			return { areas, places: new Map(places.map((p: Place) => [p.id, p])) };

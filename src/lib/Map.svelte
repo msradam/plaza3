@@ -3,7 +3,7 @@
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import { onMount } from 'svelte';
 	import type { GeoJSONSource, Map as MapLibre, StyleSpecification } from 'maplibre-gl';
-	import { CITY } from './city.ts';
+	import { CITY, ROOT } from './city.ts';
 	import type { Area, Place, Story } from './data.ts';
 	import { opening } from './opening.ts';
 	import { headline, look, string, type Mine, type Pair } from './ui.ts';
@@ -233,7 +233,7 @@
 	<div class="canvas" bind:this={box}></div>
 	{#if map}
 		{#each cups as c (c.place.id)}
-			<a class="cup" href="/?place={c.place.id}" aria-label={c.story ? `“${headline(c.story)}” ${c.place.name}` : c.place.name} title={c.place.name} inert={!!focus} {@attach pinned(c)}><Art disc={c.paint} /></a>
+			<a class="cup" href="{ROOT}?place={c.place.id}" aria-label={c.story ? `“${headline(c.story)}” ${c.place.name}` : c.place.name} title={c.place.name} inert={!!focus} {@attach pinned(c)}><Art disc={c.paint} /></a>
 		{/each}
 	{/if}
 	{#if hovering}<p class="name" aria-hidden="true">{hovering}</p>{/if}

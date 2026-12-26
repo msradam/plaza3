@@ -1,4 +1,5 @@
 import type { Area, Kind, Part, Place, Story } from './data.ts';
+import { ROOT } from './city.ts';
 import type { Eight } from './moments.ts';
 import { openFor, openNow } from './opening.ts';
 import { pickTry } from './tries.ts';
@@ -163,7 +164,7 @@ export function findAreas(areas: Area[], places: Iterable<Place>, query: string,
 
 /** A slack line between two points, like string laid on the map: bowed to one side, and downward where it can be. */
 export function string(a: [number, number], b: [number, number], steps = 40): [number, number][] {
-	const SQUASH = 0.76; // a degree of longitude over a degree of latitude, at New York
+	const SQUASH = 0.76; // a degree of longitude over a degree of latitude, near New York
 	const dx = (b[0] - a[0]) * SQUASH, dy = b[1] - a[1], down = dx > 0 ? 1 : -1;
 	const mid = [(a[0] + b[0]) / 2 + (dy * 0.36 * down) / SQUASH, (a[1] + b[1]) / 2 - dx * 0.36 * down];
 	return Array.from({ length: steps + 1 }, (_, i) => {
@@ -197,7 +198,7 @@ export const keepPlans = (plans: Plan[]) => keep('third-plaza:plans', plans);
 /** The oldest plan worth asking about: made at least two hours ago, not asked about today, and not so long ago that the question is odd. */
 export const due = (plans: Plan[], now: number): Plan | undefined =>
 	plans.filter((p) => !p.told && !p.went && now - p.at >= 2 * HOUR && (!p.asked || now - p.asked >= 20 * HOUR) && now - p.at < 30 * 24 * HOUR).sort((a, b) => a.at - b.at)[0];
-export const planHref = (p: Plan): string => (p.story ? `/?story=${p.story}&card=1` : `/?go=${p.place}&try=${p.id.split('@')[0]}&card=1`);
+export const planHref = (p: Plan): string => (p.story ? `${ROOT}?story=${p.story}&card=1` : `${ROOT}?go=${p.place}&try=${p.id.split('@')[0]}&card=1`);
 
 /** The least time a place must still be open for us to send somebody there. */
 const LEFT = 45;
@@ -225,6 +226,15 @@ export function deal(places: Iterable<Place>, now: Date, { order, from, not = []
 	}
 	const place = open[Math.floor(random() * open.length)];
 	return place ? { place, name: pickTry(place.kind, random()) } : null;
+}
+
+/** A few places that are open for a while, two of each kind, from all over the city. The same ones for the same moment. */
+export function few(places: Iterable<Place>, now: Date, each = 2): Place[] {
+	const open = [...places].filter((p) => !SHOP.test(p.name) && (openFor(p.hours, now) ?? 0) >= LEFT);
+	return (['book', 'cafe', 'library'] as const).flatMap((kind) => {
+		const some = open.filter((p) => p.kind === kind);
+		return some.length <= each ? some : Array.from({ length: each }, (_, i) => some[Math.floor(((i + 0.5) * some.length) / each)]);
+	});
 }
 
 /** An unfinished story lasts as long as the tab. */

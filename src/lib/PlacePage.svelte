@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ROOT } from './city.ts';
 	import type { Place, Story } from './data.ts';
 	import { opening } from './opening.ts';
 	import { about, around, directions, look, when, type Mine } from './ui.ts';
@@ -38,7 +39,7 @@
 
 <article aria-labelledby="place-title">
 	<div class="top">
-		<a class="pill white back" href="/" onclick={onback}>Back</a>
+		<a class="pill white back" href={ROOT} onclick={onback}>Back</a>
 		<div class="keep">
 			{#if story && !mine}<button class="pill white" onclick={async () => { const id = story.id; if (await onshare()) copied = id; }}>{copied === story.id ? 'Link copied' : 'Share'}</button>{/if}
 			<button class="pill white" onclick={onsave}>{saved ? 'Saved' : 'Save'}</button>
@@ -67,14 +68,14 @@
 
 		<div class="row">
 			{#if story && !mine}
-				<a class="pill" href="/?story={story.id}&do=1">Try what they did</a>
-				<a class="pill soft" href="/?story={story.id}&place={place.id}&leave=same" aria-describedby="opens-form">I tried it too</a>
-				<a class="pill soft" href="/?story={story.id}&leave=joined" aria-describedby="opens-form">It happened to me somewhere else</a>
+				<a class="pill" href="{ROOT}?story={story.id}&do=1">Try what they did</a>
+				<a class="pill soft" href="{ROOT}?story={story.id}&place={place.id}&leave=same" aria-describedby="opens-form">I tried it too</a>
+				<a class="pill soft" href="{ROOT}?story={story.id}&leave=joined" aria-describedby="opens-form">It happened to me somewhere else</a>
 				<span id="opens-form" hidden>Opens a form to leave your own note, joined to this one.</span>
 			{:else}
 				<button class="pill" onclick={ontry}>Find a little thing to try here</button>
 				<a class="pill soft" href={directions(place)} target="_blank" rel="noopener">Get directions</a>
-				<a class="pill soft" href="/?place={place.id}&leave=new">{story ? 'Leave another note' : 'Leave the first note'}</a>
+				<a class="pill soft" href="{ROOT}?place={place.id}&leave=new">{story ? 'Leave another note' : 'Leave the first note'}</a>
 			{/if}
 		</div>
 		<div class="map">

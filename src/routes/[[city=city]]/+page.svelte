@@ -3,13 +3,14 @@
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { NO_NOTES, loadMoods, loadPlaces, loadStories, type Area, type Place, type Story } from '#lib/data.ts';
-	import { CITY } from '#lib/city.ts';
+	import { CITY, cityAt, ROOT, rootOf } from '#lib/city.ts';
+	import Cities from '#lib/Cities.svelte';
 	import { only, suited, type Lean, type Moods } from '#lib/mood.ts';
 	import { MOMENT_KEYS, MOMENTS, type Eight } from '#lib/moments.ts';
 	import { opening, openNow } from '#lib/opening.ts';
 	import { pickTry, trying } from '#lib/tries.ts';
 	import {
-		about, arrive, beginning, blank, deal, due, followers, headline, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, nearest, openFirst, pairs, planHref, together,
+		about, arrive, beginning, blank, deal, due, few, followers, headline, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, nearest, openFirst, pairs, planHref, together,
 		type Draft, type Mine, type Plan
 	} from '#lib/ui.ts';
 	import Card from '#lib/Card.svelte';
@@ -65,9 +66,13 @@
 	const moment = $derived(MOMENT_KEYS.find((m) => m === at.get('moment')) ?? null);
 	const view = $derived(at.get('leave') ? 'tell' : at.get('go') === 'none' ? 'none' : at.get('go') || (at.get('story') && (at.get('do') || at.get('card'))) ? 'card' : at.get('story') || at.get('place') ? 'place' : at.get('view') === 'map' ? 'map' : at.get('view') === 'saved' ? 'saved' : at.get('view') === 'near' ? 'near' : 'home');
 
+	/** The notes from this city. Every city's arrive together. */
+	const local = $derived(approved.filter((s) => places.has(s.place_id)));
 	const all = $derived(together(mine, approved));
 	const items = (some: (Story | Mine)[]): Item[] => some.flatMap((story) => { const place = places.get(story.place_id); return place ? [{ place, story }] : []; });
 	const feed = $derived(openFirst(items(all), asOf));
+	/** Where to start in a city nobody has left a note in. */
+	const starters = $derived(feed.length ? [] : few(places.values(), asOf));
 	const shown = $derived(moment ? feed.filter((x) => x.story?.moment === moment) : feed);
 	/** For a mood with no stories: others that are open now, or any others when none are. */
 	const elsewhere = $derived.by(() => {
@@ -86,35 +91,35 @@
 		if (!p) return [];
 		const you = 'waiting' in s, here = p.id === place?.id;
 		return [{
-			id: s.id, href: `/?story=${s.id}`, paint: look(p.kind, s.id).paint, title: `“${headline(s)}”`,
+			id: s.id, href: `${ROOT}?story=${s.id}`, paint: look(p.kind, s.id).paint, title: `“${headline(s)}”`,
 			lead: here ? `Then ${you ? 'you' : 'somebody'} did it here too` : `Then it happened to ${you ? 'you' : 'somebody'} at ${p.name}`,
 			more: [beginning(s), s.example ? 'Made-up example' : '', you ? 'Yours, waiting for a quick check' : ''].filter(Boolean)
 		}];
 	}));
 	const before = $derived.by(() => {
 		const s = all.find((x) => x.id === story?.joins), p = s && places.get(s.place_id);
-		return s && p ? { href: `/?story=${s.id}`, says: `It followed “${headline(s)}” ${p.id === place?.id ? 'here' : `at ${p.name}`}` } : undefined;
+		return s && p ? { href: `${ROOT}?story=${s.id}`, says: `It followed “${headline(s)}” ${p.id === place?.id ? 'here' : `at ${p.name}`}` } : undefined;
 	});
 	/** What the notes are, in words that are true of the ones there are. */
 	const intro = $derived.by(() => {
-		const madeUp = approved.filter((s) => s.example).length;
-		return approved.length > madeUp ? { title: 'Left for the next person', line: madeUp ? 'The made-up ones say so.' : '' } : { title: 'What people could leave here', line: 'plaza³ made these up, to show what a note looks like.' };
+		const madeUp = local.filter((s) => s.example).length;
+		return local.length > madeUp ? { title: 'Left for the next person', line: madeUp ? 'The made-up ones say so.' : '' } : { title: 'What people could leave here', line: 'plaza³ made these up, to show what a note looks like.' };
 	});
 	/** Something small to do at one place: ours, or what a note says somebody did. */
 	const card = $derived.by(() => {
 		if (view !== 'card' || !place) return null;
 		if (at.get('go')) {
 			const name = at.get('try') ?? '', text = trying(name, place.kind);
-			return text ? { id: `${name}@${place.id}`, text, label: 'A little thing to try', by: 'A plaza³ suggestion', href: `/?go=${place.id}&try=${name}`, story: undefined } : null;
+			return text ? { id: `${name}@${place.id}`, text, label: 'A little thing to try', by: 'A plaza³ suggestion', href: `${ROOT}?go=${place.id}&try=${name}`, story: undefined } : null;
 		}
 		if (!asked || 'waiting' in asked) return null;
-		return { id: asked.id, text: asked.started ?? headline(asked), label: 'What they did', by: asked.example ? 'Made-up example' : 'From a note left here', href: `/?story=${asked.id}&do=1`, story: asked.id };
+		return { id: asked.id, text: asked.started ?? headline(asked), label: 'What they did', by: asked.example ? 'Made-up example' : 'From a note left here', href: `${ROOT}?story=${asked.id}&do=1`, story: asked.id };
 	});
 	const ask = $derived.by(() => {
-		const plan = reply?.plan ?? due(plans, asOf.getTime()), p = plan && places.get(plan.place);
+		const plan = reply?.plan ?? due(plans.filter((p) => places.has(p.place)), asOf.getTime()), p = plan && places.get(plan.place);
 		return plan && p ? { plan, name: p.name } : null;
 	});
-	const noteHref = (p: Plan) => (all.some((s) => s.id === p.story) ? `/?story=${p.story}&place=${p.place}&leave=same` : `/?place=${p.place}&leave=new`);
+	const noteHref = (p: Plan) => (all.some((s) => s.id === p.story) ? `${ROOT}?story=${p.story}&place=${p.place}&leave=same` : `${ROOT}?place=${p.place}&leave=new`);
 	const going = $derived(plans.filter((p) => places.has(p.place)).sort((a, b) => b.at - a.at));
 
 	const mood = $derived(wish.trim() ? typed.mood : moment);
@@ -123,13 +128,13 @@
 	const order = $derived(want && moods ? suited([...places.keys()], want, moods) : undefined);
 	const fits = $derived((order ?? []).flatMap((id) => { const p = places.get(id); return p && openNow(p.hours, now) ? [p] : []; }).slice(0, 24));
 
-	const threads = $derived(pairs(all));
+	const threads = $derived(pairs(local));
 	const pair = $derived(threads.find((t) => t.id === picked));
 	const near = $derived(me ? nearest(places.values(), me, now) : null);
 	const nearRows = $derived((near?.found ?? []).slice(0, limit).map(({ place: p, far }): Row => {
 		const s = all.find((x) => x.place_id === p.id);
 		return {
-			id: p.id, href: s ? `/?story=${s.id}` : `/?place=${p.id}`, paint: look(p.kind, s?.id ?? p.id).paint, title: p.name,
+			id: p.id, href: s ? `${ROOT}?story=${s.id}` : `${ROOT}?place=${p.id}`, paint: look(p.kind, s?.id ?? p.id).paint, title: p.name,
 			more: [about(p), [far < 0.1 ? 'Under 0.1 miles' : `${far.toFixed(1)} miles`, opening(p.hours, now) ?? 'Hours not listed. Check before you go.'].join('. '), s ? `“${headline(s)}”${s.example ? ' Made-up example' : ''}` : ''].filter(Boolean)
 		};
 	}));
@@ -137,6 +142,7 @@
 	const lost = $derived((at.get('leave') === 'joined' || at.get('leave') === 'same') && !first);
 	const AWAY = 25;
 	const away = $derived(!!near?.found.length && near.found[0].far > AWAY);
+	const closer = $derived(away && me ? cityAt(me) : undefined);
 	/** True only while something this view cannot do without is on its way. */
 	const loading = $derived.by(() => {
 		if (view === 'none') return false;
@@ -146,13 +152,13 @@
 	});
 	const keeping = $derived(saved.flatMap((id): Item[] => { const p = places.get(id); return p ? [{ place: p, story: all.find((s) => s.place_id === id) }] : []; }));
 
-	const hrefOf = ({ place, story }: Item) => (story ? `/?story=${story.id}` : `/?place=${place.id}`);
+	const hrefOf = ({ place, story }: Item) => (story ? `${ROOT}?story=${story.id}` : `${ROOT}?place=${place.id}`);
 
 	function back(e?: Event) {
 		if (steps > 0) {
 			e?.preventDefault();
 			history.back();
-		} else if (!e) goto('/');
+		} else if (!e) goto(ROOT);
 	}
 
 	afterNavigate(async (went) => {
@@ -170,7 +176,7 @@
 		if (view !== 'map') { picked = null; show = null; }
 		if (type !== 'popstate') { asOf = new Date(); limit = 20; }
 		await tick();
-		if (type === 'link' && view === 'home' && from.url.pathname === '/' && !['leave', 'story', 'place', 'view'].some((k) => from.url.searchParams.has(k))) {
+		if (type === 'link' && view === 'home' && from.url.pathname === ROOT && !['leave', 'story', 'place', 'view'].some((k) => from.url.searchParams.has(k))) {
 			said = `${shown.length} ${shown.length === 1 ? 'note' : 'notes'}`;
 			return;
 		}
@@ -211,7 +217,7 @@
 		plans = plans.filter((p) => p.id !== id);
 		keepPlans(plans);
 		said = 'That plan is finished';
-		if (view === 'card') goto('/');
+		if (view === 'card') goto(ROOT);
 	}
 	const refocus = async (where: string) => { await tick(); document.querySelector<HTMLElement>(where)?.focus({ preventScroll: true }); };
 	function answer(plan: Plan, went: boolean) {
@@ -237,7 +243,7 @@
 			if (found) dealt = [...dealt, found.place.id].slice(-40);
 			reply = null;
 			replacing = view === 'card' && at.has('go');
-			await goto(found ? `/?go=${found.place.id}&try=${found.name}` : '/?go=none', { replaceState: replacing });
+			await goto(found ? `${ROOT}?go=${found.place.id}&try=${found.name}` : `${ROOT}?go=none`, { replaceState: replacing });
 		} finally {
 			dealing = false;
 		}
@@ -245,7 +251,7 @@
 	/** Moves the map to a neighborhood, by its places when it has any. */
 	async function area([name, ...at]: Area) {
 		const there = [...places.values()].filter((p) => p.area === name).map((p) => p.at);
-		if (view !== 'map') await goto('/?view=map');
+		if (view !== 'map') await goto(`${ROOT}?view=map`);
 		show = there.length ? there : [at];
 		picked = null;
 		said = `${name}, ${there.length} ${there.length === 1 ? 'place' : 'places'}`;
@@ -305,15 +311,17 @@
 
 	$effect(() => keepDraft($state.snapshot(draft)));
 
+	/** Only New York has enough game cafés on the map to promise one. */
+	const KINDS = CITY.slug === 'nyc' ? 'Bookshops, cafés, libraries and game tables' : 'Bookshops, cafés and libraries';
 	const TAGLINE = 'A little thing to try, somewhere you can walk in.';
 	/** What a link to this page says about itself. Only what is public is ever in it. */
 	const head = $derived.by(() => {
-		const root = { title: 'plaza³', says: `${TAGLINE} Bookshops, cafés, libraries and game tables around ${CITY.name}.`, path: '/', hide: false };
+		const root = { title: 'plaza³', says: `${TAGLINE} ${KINDS} around ${CITY.name}.`, path: ROOT, hide: false };
 		const note = asked && !('waiting' in asked) ? asked : null;
 		if (view === 'card') return card && place ? { title: `${card.text} ${place.name}`, says: `${card.by}. ${about(place)}. ${TAGLINE}`, path: card.href, hide: false } : { ...root, hide: true };
 		if (view === 'place') {
-			if (note && place) return { title: `“${headline(note)}” ${place.name}`, says: `${note.example ? 'Made-up example. ' : ''}${note.body}`, path: `/?story=${note.id}`, hide: note.example };
-			return place && !asked ? { title: place.name, says: `${[about(place), place.street].filter(Boolean).join(', ')}. ${TAGLINE}`, path: `/?place=${place.id}`, hide: false } : { ...root, title: place?.name ?? root.title, hide: true };
+			if (note && place) return { title: `“${headline(note)}” ${place.name}`, says: `${note.example ? 'Made-up example. ' : ''}${note.body}`, path: `${ROOT}?story=${note.id}`, hide: note.example };
+			return place && !asked ? { title: place.name, says: `${[about(place), place.street].filter(Boolean).join(', ')}. ${TAGLINE}`, path: `${ROOT}?place=${place.id}`, hide: false } : { ...root, title: place?.name ?? root.title, hide: true };
 		}
 		const name = { tell: 'Leave one for the next person', map: 'Map', saved: 'Saved', near: 'Near me', none: 'Nothing open nearby', home: '' }[view];
 		return { ...root, title: name || root.title, hide: view !== 'home' && view !== 'map' };
@@ -373,28 +381,29 @@
 		<div class="hero">
 			<div class="hello">
 				<h1 tabindex="-1" data-focus>A little thing to try. A real place to try it.</h1>
-				<p class="line">Bookshops, cafés, libraries and game tables around New York. No big plan required.</p>
+				<p class="line">{KINDS} around {CITY.name}. No big plan required.</p>
 				<div class="also">
-					<a class="pill soft" href="/?view=map">Browse the map</a>
+					<a class="pill soft" href="{ROOT}?view=map">Browse the map</a>
+					<Cities />
 					<p class="quiet">Your location stays on this device.</p>
 				</div>
 			</div>
 			<Wish bind:text={wish} {mood} busy={dealing} onread={(want, mood) => (typed = { want, mood })} onsurprise={surprise} />
 		</div>
 		<nav aria-label="Moods" data-sveltekit-reset="false">
-			<a href="/" aria-current={moment ? undefined : 'true'}>Anything</a>
-			<a href="/?view=near" data-sveltekit-reset onclick={locate}>Near me</a>
-			{#each MOMENT_KEYS as m (m)}<a href="/?moment={m}" aria-current={moment === m ? 'true' : undefined} onclick={() => (wish = '')}>{MOMENTS[m].wants}</a>{/each}
+			<a href={ROOT} aria-current={moment ? undefined : 'true'}>Anything</a>
+			<a href="{ROOT}?view=near" data-sveltekit-reset onclick={locate}>Near me</a>
+			{#each MOMENT_KEYS as m (m)}<a href="{ROOT}?moment={m}" aria-current={moment === m ? 'true' : undefined} onclick={() => (wish = '')}>{MOMENTS[m].wants}</a>{/each}
 		</nav>
 		{#if mood && fits.length}
 			<section class="fits" aria-labelledby="fits">
 				<h2 id="fits">Open now, good for “{MOMENTS[mood].wants.toLowerCase()}”</h2>
 				<p class="quiet">Our best guess. <a href="/about#guess">How we guess</a></p>
-				<Rows rows={fits.slice(0, 4).map((p) => ({ id: p.id, href: `/?place=${p.id}`, paint: MOOD_LOOK[mood].paint, title: p.name, more: [[about(p), opening(p.hours, now)].filter(Boolean).join('. ')] }))} />
-				<a class="pill soft" href="/?view=map">See them on the map</a>
+				<Rows rows={fits.slice(0, 4).map((p) => ({ id: p.id, href: `${ROOT}?place=${p.id}`, paint: MOOD_LOOK[mood].paint, title: p.name, more: [[about(p), opening(p.hours, now)].filter(Boolean).join('. ')] }))} />
+				<a class="pill soft" href="{ROOT}?view=map">See them on the map</a>
 			</section>
 		{/if}
-		{#if approved.length}
+		{#if local.length}
 			<h2 class="intro">{intro.title}</h2>
 			{#if intro.line}<p class="quiet">{intro.line}</p>{/if}
 		{/if}
@@ -403,7 +412,7 @@
 	{:else if view === 'none'}
 		<div class="empty lost" role="alert">
 			<h1 tabindex="-1" data-focus>No places with confirmed hours are open nearby right now.</h1>
-			<div class="row"><a class="pill" href="/?view=map">Browse places anyway</a><a class="pill white" href="/?view=near">Try another area</a></div>
+			<div class="row"><a class="pill" href="{ROOT}?view=map">Browse places anyway</a><a class="pill white" href="{ROOT}?view=near">Try another area</a></div>
 		</div>
 	{:else if view === 'map'}
 		<h1 class="sr" tabindex="-1" data-focus>Map</h1>
@@ -425,13 +434,19 @@
 			<Feed items={shown.slice(0, limit)} {now} href={hrefOf} />
 			{#if shown.length > limit}<button class="pill soft" onclick={() => (limit += 20)}>Show more</button>{/if}
 		{:else if !trouble.length}
-			<div class="empty"><p>No note like this yet.</p><a class="pill" href="/?leave=new">Leave the first one</a></div>
+			{#if !mood && starters.length}
+				<section class="fits" aria-labelledby="starters">
+					<h2 id="starters">Open now around {CITY.name}</h2>
+					<Rows rows={starters.map((p) => ({ id: p.id, href: `${ROOT}?place=${p.id}`, paint: look(p.kind, p.id).paint, title: p.name, more: [[about(p), opening(p.hours, asOf)].filter(Boolean).join('. ')] }))} />
+				</section>
+			{/if}
+			<div class="empty"><p>{feed.length ? 'No note like this yet.' : `No notes around ${CITY.name} yet.`}</p><a class="pill" href="{ROOT}?leave=new">Leave the first one</a></div>
 			{#if elsewhere.items.length}
 				<h2>{elsewhere.says}</h2>
 				<Feed items={elsewhere.items.slice(0, limit)} {now} href={hrefOf} />
 			{/if}
 		{:else}
-			<a class="pill" href="/?view=map">See places on the map</a>
+			<a class="pill" href="{ROOT}?view=map">See places on the map</a>
 		{/if}
 	{:else if view === 'saved'}
 		{#if going.length}
@@ -452,7 +467,10 @@
 			{#if going.length}<h2 class="first">Places</h2>{/if}
 			<Feed items={keeping} {now} href={hrefOf} />
 		{:else}
-			<div class="empty"><p>Places you save will be here, on this device only.</p><a class="pill" href="/">Find a place</a></div>
+			<div class="empty"><p>Places you save will be here, on this device only.</p><a class="pill" href={ROOT}>Find a place</a></div>
+		{/if}
+		{#if places.size > 200 && [...saved, ...plans.map((p) => p.place)].some((id) => !places.has(id))}
+			<div class="also other"><p>Missing something? It may be in another city.</p><Cities view="saved" /></div>
 		{/if}
 	{:else if view === 'near'}
 		<div class="near">
@@ -460,20 +478,21 @@
 				{#if finding === 'looking'}<p>Looking for you.</p>
 				{:else if finding === 'refused'}<p>That is fine, you do not have to share it. Search for a neighborhood instead.</p>
 				{:else if finding === 'failed'}<p>We could not find where you are. Search for a neighborhood instead.</p>
-				{:else if away}<p>plaza³ is for {CITY.name}. You can still explore the city from here.</p>
+				{:else if away}<p>{closer ? `You look closer to ${closer.name}.` : `plaza³ is not where you are yet. You can still explore ${CITY.name} from here.`}</p>
 				{:else if near && !near.sure}<p>No places with confirmed hours are open nearby right now.</p>
 				{:else if near}<p>Open now, nearest first.</p>{/if}
 			</div>
 			{#if away}
-				<a class="pill" href="/?view=map">Explore New York</a>
+				{#if closer}<a class="pill" data-sveltekit-reload href={rootOf(closer)}>Go to {closer.name}</a>{/if}
+				<a class={['pill', { soft: closer }]} href="{ROOT}?view=map">Explore {CITY.name}</a>
 			{:else}
 				{#if nearRows.length && near!.sure}
 					<button class="pill" disabled={dealing} onclick={surprise}>Surprise me nearby</button>
 					<Rows rows={nearRows} />
 					{#if near!.found.length > limit}<button class="pill soft" onclick={() => (limit += 20)}>Show more</button>{/if}
 				{:else}
-					{#if near}<a class="pill" href="/?view=map">Browse places anyway</a>{/if}
-					<PlaceSearch {places} {areas} label={near ? 'Try another area' : 'Find a place or neighborhood'} onpick={(id) => id && goto(`/?place=${id}`)} onarea={area} />
+					{#if near}<a class="pill" href="{ROOT}?view=map">Browse places anyway</a>{/if}
+					<PlaceSearch {places} {areas} label={near ? 'Try another area' : 'Find a place or neighborhood'} onpick={(id) => id && goto(`${ROOT}?place=${id}`)} onarea={area} />
 					{#if !near && finding !== 'looking'}<button class="pill soft" onclick={locate}>{finding ? 'Try again' : 'Use my location'}</button>{/if}
 				{/if}
 				<p class="quiet">Your location stays on this device, and is forgotten when you leave.</p>
@@ -481,17 +500,18 @@
 		</div>
 	{:else if view === 'map'}
 		<div class="find">
-			<PlaceSearch {places} {areas} label="Find a place or neighborhood" onpick={(id) => id && goto(`/?place=${id}`)} onarea={area} />
+			<PlaceSearch {places} {areas} label="Find a place or neighborhood" onpick={(id) => id && goto(`${ROOT}?place=${id}`)} onarea={area} />
+			{#if !mood}<Cities view="map" />{/if}
 			{#if mood && fits.length}<p class="lit"><i style:background={MOOD_LOOK[mood].paint}></i>Open now, good for “{MOMENTS[mood].wants.toLowerCase()}”</p>{/if}
 		</div>
 		<MapView
 			{places} {areas} stories={all} {now} pairs={threads} {picked} lit={mood ? fits.map((p) => p.id) : []} glow={mood ? MOOD_LOOK[mood].paint : undefined}
-			show={show ?? (mood && fits.length ? fits.map((p) => p.at) : null)} onpick={(id) => goto(`/?place=${id}`)} onpair={(id) => { picked = id; refocus('#pair'); }}
+			show={show ?? (mood && fits.length ? fits.map((p) => p.at) : null)} onpick={(id) => goto(`${ROOT}?place=${id}`)} onpair={(id) => { picked = id; refocus('#pair'); }}
 		/>
 		{#if !trouble.includes(NO_NOTES)}<section class="strings" aria-label="Strings">
 			{#if pair}
 				<h2 id="pair" tabindex="-1">Two places. One kind of moment.</h2>
-				<Rows rows={[pair.from, pair.to].map((s) => ({ id: s.id, href: `/?story=${s.id}`, paint: look(places.get(s.place_id)?.kind ?? 'cafe', s.id).paint, title: `“${headline(s)}”`, more: [places.get(s.place_id)?.name ?? '', 'A note from a visitor'] }))} />
+				<Rows rows={[pair.from, pair.to].map((s) => ({ id: s.id, href: `${ROOT}?story=${s.id}`, paint: look(places.get(s.place_id)?.kind ?? 'cafe', s.id).paint, title: `“${headline(s)}”`, more: [places.get(s.place_id)?.name ?? '', 'A note from a visitor'] }))} />
 				<button class="link" onclick={() => { picked = null; refocus('.strings button'); }}>Close</button>
 			{:else if threads.length}
 				<p>Each string joins two real notes.</p>
@@ -499,7 +519,7 @@
 			{:else}
 				<p>Strings appear when two real notes connect.</p>
 			{/if}
-			{#if !pair && approved.some((s) => s.example)}<p class="quiet">{approved.every((s) => s.example) ? 'The cups are made-up examples.' : 'Some cups are made-up examples.'}</p>{/if}
+			{#if !pair && local.some((s) => s.example)}<p class="quiet">{local.every((s) => s.example) ? 'The cups are made-up examples.' : 'Some cups are made-up examples.'}</p>{/if}
 		</section>{/if}
 	{:else if view === 'tell' && (left || !lost)}
 		{#key `${first?.id} ${at.get('leave')}`}
@@ -508,7 +528,7 @@
 	{:else if view === 'card' && place && card}
 		<Card
 			{place} text={card.text} label={card.label} by={card.by} seed={card.story ?? card.id} pocket={at.has('card')} {now} kept={planKept}
-			planned={plans.some((p) => p.id === card.id)} back={card.story ? `/?story=${card.story}` : '/'} card={`${card.href}&card=1`} href={card.href}
+			planned={plans.some((p) => p.id === card.id)} back={card.story ? `${ROOT}?story=${card.story}` : ROOT} card={`${card.href}&card=1`} href={card.href}
 			onback={back} onplan={take} onfinish={() => finish(card.id)} onanother={surprise} onshare={() => share(card.href, `${card.text} ${place.name}`, place)}
 		/>
 	{:else if place && !lost}
@@ -519,13 +539,13 @@
 				saved={saved.includes(place.id)}
 				storyHref={hrefOf}
 				onsave={() => toggle(place.id)}
-				onshare={() => (story && place ? share(`/?story=${story.id}`, `“${headline(story)}” ${place.name}`, place) : Promise.resolve(false))}
-				ontry={() => goto(`/?go=${place.id}&try=${pickTry(place.kind, Math.random())}`)}
+				onshare={() => (story && place ? share(`${ROOT}?story=${story.id}`, `“${headline(story)}” ${place.name}`, place) : Promise.resolve(false))}
+				ontry={() => goto(`${ROOT}?go=${place.id}&try=${pickTry(place.kind, Math.random())}`)}
 				onback={back}
 			/>
 		{/key}
 	{:else if view !== 'none' && !trouble.length}
-		<div class="empty lost"><h1 tabindex="-1" data-focus>{at.get('story') || lost ? 'That note is not here' : 'That place is not here'}</h1><a class="pill" href="/">Back to plaza³</a></div>
+		<div class="empty lost"><h1 tabindex="-1" data-focus>{at.get('story') || lost ? 'That note is not here' : 'That place is not here'}</h1><a class="pill" href={ROOT}>Back to plaza³</a></div>
 	{/if}
 </main>
 {#if view === 'home' || view === 'saved' || view === 'near'}<footer><a class="link" href="/about">About</a></footer>{/if}
@@ -538,6 +558,7 @@
 	.saved > h1, .near > h1 { font-size: clamp(49px, 5.6vw, 78px); line-height: 0.95; letter-spacing: -0.045em; margin-bottom: 30px; }
 	.line { max-width: 25em; font-size: 21px; line-height: 1.3; }
 	.also { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+	.other { margin-top: 28px; }
 	.quiet { color: var(--quiet); }
 	.quiet a { display: inline-block; padding: 10px 0; }
 	.intro + .quiet { margin-bottom: 18px; }

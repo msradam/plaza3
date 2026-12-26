@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { CITIES } from '#lib/city.ts';
 	import { db, loadPlaces, STORY, type Place, type Story } from '#lib/data.ts';
 	import { person, worrying } from '#lib/hints.ts';
 	import { says } from '#lib/moments.ts';
@@ -108,7 +109,7 @@
 
 	onMount(async () => {
 		backend = db();
-		loadPlaces().then((c) => (places = c.places)).catch(() => (failed = 'The places did not load, so only their ids are shown.'));
+		Promise.all(CITIES.map((c) => loadPlaces(c.slug))).then((all) => (places = new Map(all.flatMap((c) => [...c.places])))).catch(() => (failed = 'The places did not load, so only their ids are shown.'));
 		await load().catch(() => (who = 'broken'));
 	});
 </script>

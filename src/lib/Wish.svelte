@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ROOT } from './city.ts';
 	import { onDestroy } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { prefersReducedMotion } from 'svelte/motion';
@@ -48,7 +49,7 @@
 </script>
 
 <!-- Without scripts this asks the server to deal a place. The box has no name, so its words are never sent. -->
-<form class="wish" action="/" style:background={paint} onsubmit={async (e) => { e.preventDefault(); if (text !== done) await read(); onsurprise(); }}>
+<form class="wish" action={ROOT} style:background={paint} onsubmit={async (e) => { e.preventDefault(); if (text !== done) await read(); onsurprise(); }}>
 	<input type="hidden" name="go" value="surprise" />
 	<label for="wish">What are you in the mood for?</label>
 	<textarea

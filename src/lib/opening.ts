@@ -63,9 +63,12 @@ function clock(minute: number): string {
 	return `${h % 12 || 12}${mm ? `:${String(mm).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`;
 }
 
-const inCity = new Intl.DateTimeFormat('en-US', { timeZone: CITY.zone, weekday: 'long', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
+const clocks = new Map<string, Intl.DateTimeFormat>();
+const clockIn = (timeZone: string) => new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'long', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
 /** The weekday with Monday as 0, the minute of the day, and the date as midnight UTC so it can be counted from. */
 export function cityTime(now: Date): { day: number; minute: number; date: number } {
+	let inCity = clocks.get(CITY.zone);
+	if (!inCity) clocks.set(CITY.zone, (inCity = clockIn(CITY.zone)));
 	const part = Object.fromEntries(inCity.formatToParts(now).map((p) => [p.type, p.value]));
 	return { day: LONG.indexOf(part.weekday), minute: Number(part.hour) * 60 + Number(part.minute), date: Date.UTC(+part.year, +part.month - 1, +part.day) };
 }
