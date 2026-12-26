@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import raw from './words.json' with { type: 'json' };
+import { CALM, lean, only, settle, suited, type Lean, type Words } from './mood.ts';
+
+const words = raw as unknown as Words;
+const at = (much: Partial<Lean>): Lean => ({ ...only('equalizer'), equalizer: 0, ...much });
+
+test('the sum is the one classifier/words.py does', () => {
+	const w: Words = { keys: ['equalizer', 'playful_mood'], spread: [0.1, 0.2], words: { quiet: [10, 0], room: [0, 20], 'quiet room': [6, 4] } };
+	const got = lean('A QUIET room', w)!;
+	assert.ok(Math.abs(got.equalizer - (0.16 / Math.sqrt(3)) / 0.1) < 1e-9);
+	assert.ok(Math.abs(got.playful_mood - (0.24 / Math.sqrt(3)) / 0.2) < 1e-9);
+	assert.equal(lean('zzz', w), null);
+	assert.ok(lean('no quiet', w)!.equalizer < 0);
+	assert.ok(lean('no fuss, quiet', w)!.equalizer > 0);
+});
+test('the words that ship can be read', () => {
+	assert.equal(words.keys.length, 8);
+	for (const v of Object.values(words.words)) assert.equal(v.length, 8);
+	assert.equal(settle(CALM, lean('board games and laughing', words)).mood, 'playful_mood');
+	assert.equal(settle(CALM, lean('qwxz', words)).mood, null);
+	assert.equal(lean('', words), null);
+});
+test('a mood changes only when another is sure, or leads twice', () => {
+	const calm = settle(CALM, at({ playful_mood: 0.5 }));
+	assert.equal(calm.mood, 'playful_mood');
+	const once = settle(calm, at({ playful_mood: 0.4, equalizer: 0.6 }));
+	assert.deepEqual(once, { mood: 'playful_mood', rival: 'equalizer' });
+	assert.equal(settle(once, at({ playful_mood: 0.4, equalizer: 0.6 })).mood, 'equalizer');
+	assert.equal(settle(calm, at({ playful_mood: 0.4, equalizer: 1.5 })).mood, 'equalizer');
+	assert.equal(settle(calm, at({ playful_mood: 0.25 })).mood, 'playful_mood');
+	assert.equal(settle(calm, at({ playful_mood: 0.1 })).mood, null);
+	assert.equal(settle(calm, null).mood, null);
+});
+test('places are ordered by what sets them apart', () => {
+	const moods = { keys: words.keys, places: { a: [90, 10, 0, 0, 0, 0, 0, 0], b: [90, 60, 0, 0, 0, 0, 0, 0], c: [20, 20, 0, 0, 0, 0, 0, 0] } };
+	assert.equal(suited(['a', 'b', 'c', 'none'], only(words.keys[1]), moods)[0], 'b');
+	assert.equal(suited(['a', 'b', 'c', 'none'], only(words.keys[1]), moods).length, 3);
+});

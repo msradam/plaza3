@@ -6,7 +6,7 @@
 	import { CITY } from './city.ts';
 	import type { Area, Place, Story } from './data.ts';
 	import { opening } from './opening.ts';
-	import { headline, look, string, type Mine } from './ui.ts';
+	import { headline, look, string, type Mine, type Pair } from './ui.ts';
 	import Art from './Art.svelte';
 
 	type Props = {
@@ -18,14 +18,25 @@
 		/** Set to dim the places that are closed at this time. */
 		now?: Date;
 		onpick?: (id: string) => void;
+		/** The strings to lay on the map, and what happens when one is touched. */
+		pairs?: Pair[];
+		onpair?: (id: string) => void;
+		picked?: string | null;
+		/** Places that suit what somebody is in the mood for. */
+		lit?: string[];
+		glow?: string;
+		/** Set to bring these points into view. */
+		show?: [number, number][] | null;
 	};
-	let { places, stories, areas = [], focus, now, onpick }: Props = $props();
+	let { places, stories, areas = [], focus, now, onpick, pairs = [], onpair, picked = null, lit = [], glow = '#ffcf45', show = null }: Props = $props();
 
 	let box: HTMLDivElement;
 	let gl: typeof import('maplibre-gl') | undefined;
 	let map = $state.raw<MapLibre>();
 	let failed = $state(false);
 	let hovering = $state('');
+	/** Loads the library and draws the map. Set once the page is ready. */
+	let start: () => void = () => {};
 
 	/** One cup per place, in the paint of its newest story. Cups that would hide each other stand side by side. */
 	const cups = $derived.by(() => {
@@ -39,21 +50,19 @@
 		for (const place of focus ?? []) if (!found.some((c) => c.place.id === place.id)) found.push({ place, paint: look(place.kind, place.id).paint, aside: 0 });
 		return found;
 	});
-	const threads = $derived.by(() => {
-		const byId = new Map(stories.map((s) => [s.id, s]));
-		return stories.flatMap((s) => {
-			const from = places.get(byId.get(s.joins ?? '')?.place_id ?? ''), to = places.get(s.place_id);
-			return from && to && from !== to ? [string(from.at, to.at)] : [];
-		});
-	});
+	const threads = $derived(pairs.flatMap(({ id, from: a, to: b }) => {
+		const from = places.get(a.place_id), to = places.get(b.place_id);
+		return from && to ? [{ id, path: string(from.at, to.at) }] : [];
+	}));
+	const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 	/** The lines as they stand `t` milliseconds after they start being drawn. */
 	const EACH = 1200, APART = 350;
 	const lines = (t: number) => ({
 		type: 'FeatureCollection' as const,
-		features: threads.flatMap((path, i) => {
+		features: threads.flatMap(({ id, path }, i) => {
 			const part = Math.min(1, Math.max(0, (t - i * APART) / EACH));
 			const points = path.slice(0, Math.ceil(path.length * (1 - (1 - part) ** 3)));
-			return points.length < 2 ? [] : [{ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: points } }];
+			return points.length < 2 ? [] : [{ type: 'Feature' as const, properties: { id }, geometry: { type: 'LineString' as const, coordinates: points } }];
 		})
 	});
 	const dots = $derived({
@@ -62,6 +71,11 @@
 			const status = (now && opening(p.hours, now)) ?? '';
 			return { type: 'Feature' as const, properties: { id: p.id, name: p.name, status, closed: status.startsWith('Opens') }, geometry: { type: 'Point' as const, coordinates: p.at } };
 		})
+	});
+
+	const shining = $derived({
+		type: 'FeatureCollection' as const,
+		features: lit.flatMap((id) => { const p = places.get(id); return p ? [{ type: 'Feature' as const, properties: { id, name: p.name }, geometry: { type: 'Point' as const, coordinates: p.at } }] : []; })
 	});
 
 	/** Neighborhood names, the ones with the most places first, so those win when there is no room for all. */
@@ -90,7 +104,8 @@
 				city: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
 				labels: { type: 'geojson', data: names() },
 				threads: { type: 'geojson', data: lines(0) },
-				places: { type: 'geojson', data: dots }
+				places: { type: 'geojson', data: dots },
+				lit: { type: 'geojson', data: shining }
 			},
 			layers: [
 				{ id: 'land', type: 'background', paint: { 'background-color': '#f0ecf6' } },
@@ -101,9 +116,11 @@
 				street(['primary', 'trunk'], 9.5, 0.6, 24),
 				street(['motorway'], 8, 0.8, 24),
 				{ id: 'dots', type: 'circle', source: 'places', layout: { visibility: focus ? 'none' : 'visible' }, paint: { 'circle-color': ['case', ['get', 'closed'], '#c3bad6', '#6a5b8f'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 1.2, 13, 3, 16, 6], 'circle-stroke-color': '#fff', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 11, 0, 14, 1.2] } },
+				{ id: 'lit', type: 'circle', source: 'lit', paint: { 'circle-color': glow, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 5, 13, 9, 16, 13], 'circle-stroke-color': '#1c1430', 'circle-stroke-width': 2.5 } },
 				{ id: 'area', type: 'symbol', source: 'labels', minzoom: 9, layout: { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 13, 'text-max-width': 7, 'text-padding': 26, 'symbol-sort-key': ['get', 'last'] }, paint: name },
 				{ id: 'names', type: 'symbol', source: 'places', minzoom: 15.2, layout: { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, 0.8], 'text-max-width': 9, visibility: focus ? 'none' : 'visible' }, paint: { ...name, 'text-color': '#1c1430' } },
-				{ id: 'threads', type: 'line', source: 'threads', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#1c1430', 'line-width': 4 } }
+				{ id: 'threads', type: 'line', source: 'threads', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#1c1430', 'line-width': 4 } },
+				{ id: 'picked', type: 'line', source: 'threads', filter: ['==', ['get', 'id'], ''], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff6a45', 'line-width': 9, 'line-opacity': 0, 'line-opacity-transition': { duration: still() ? 0 : 380, delay: 0 } } }
 			]
 		};
 	};
@@ -119,7 +136,8 @@
 	onMount(() => {
 		let gone = false;
 		let made: MapLibre | undefined;
-		const start = async () => {
+		start = async () => {
+			failed = false;
 			try {
 				gl = await import('maplibre-gl');
 				if (gone) return;
@@ -148,6 +166,8 @@
 						})
 						.sort((a, b) => a.d - b.d)[0]?.is;
 				m.on('click', (e) => {
+					const thread = map && m.queryRenderedFeatures([[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]], { layers: ['threads'] })[0];
+					if (thread) { onpair?.(thread.properties.id); return; }
 					const hit = map && near(e.point, 22);
 					if (hit) onpick?.(hit.id);
 				});
@@ -177,10 +197,26 @@
 		(map?.getSource('places') as GeoJSONSource | undefined)?.setData(dots);
 	});
 	$effect(() => {
+		(map?.getSource('lit') as GeoJSONSource | undefined)?.setData(shining);
+	});
+	$effect(() => {
+		map?.setPaintProperty('lit', 'circle-color', glow);
+	});
+	$effect(() => {
+		if (!map || !show?.length) return;
+		const xs = show.map((p) => p[0]), ys = show.map((p) => p[1]);
+		// The library jumps instead of flying for anybody who asked for less motion.
+		map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: { top: 120, bottom: 70, left: 50, right: 50 }, maxZoom: 15.4, duration: 700 });
+	});
+	$effect(() => {
+		map?.setFilter('picked', ['==', ['get', 'id'], picked ?? '']);
+		map?.setPaintProperty('picked', 'line-opacity', picked ? 1 : 0);
+	});
+	$effect(() => {
 		const source = map?.getSource('threads') as GeoJSONSource | undefined;
 		if (!source || !threads.length) return;
 		const total = EACH + APART * (threads.length - 1);
-		if (matchMedia('(prefers-reduced-motion: reduce)').matches) { source.setData(lines(total)); return; }
+		if (still()) { source.setData(lines(total)); return; }
 		// Wait for the streets, though not for long, so the lines are drawn on a finished map.
 		const opened = performance.now();
 		let start = Infinity;
@@ -201,7 +237,7 @@
 		{/each}
 	{/if}
 	{#if hovering}<p class="name" aria-hidden="true">{hovering}</p>{/if}
-	{#if failed}<p class="failed">The map did not load.</p>{/if}
+	{#if failed}<div class="failed" role="alert"><p>The map did not load.</p><button class="pill" onclick={() => start()}>Try again</button></div>{/if}
 </section>
 
 <style>
@@ -210,7 +246,7 @@
 	.cup { display: block; width: 50px; height: 50px; border-radius: 50%; }
 	.cup:hover, .cup:focus-visible { z-index: 1; }
 	.name { position: absolute; bottom: 36px; left: 50%; translate: -50%; padding: 6px 14px; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 600; pointer-events: none; }
-	.failed { position: absolute; inset: 0; display: grid; place-content: center; }
+	.failed { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; }
 	.map :global(.maplibregl-map) { font: 450 12px/1.4 'Gabarito Variable', system-ui, sans-serif; }
 	.map :global(.maplibregl-ctrl-attrib) { color: var(--ink); }
 	.still :global(.maplibregl-ctrl-attrib) { padding: 2px 16px 3px 8px; }

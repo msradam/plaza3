@@ -1,7 +1,8 @@
 import { createClient } from '@aws-amplifygen3/backend-client-js';
 import { PostgrestClient } from '@aws-amplifygen3/postgrest-js';
 import { CITY } from './city.ts';
-import type { Eight, Moment } from './moments.ts';
+import type { Moods } from './mood.ts';
+import type { Moment } from './moments.ts';
 
 export type Kind = 'book' | 'cafe' | 'library' | 'game';
 export type Place = { id: string; name: string; kind: Kind; at: [number, number]; site?: string; hours?: string; street?: string; area?: string };
@@ -9,9 +10,6 @@ export type Place = { id: string; name: string; kind: Kind; at: [number, number]
 export type Area = [name: string, lng: number, lat: number];
 export type Part = 'morning' | 'afternoon' | 'evening' | 'late';
 export type Story = { id: string; place_id: string; moment: Moment; body: string; quote: string; joins: string | null; example: boolean; created_at: string; started: string | null; day: number | null; part: Part | null };
-/** What past reviews suggest about a place: how many of `of` reviews showed each moment. */
-export type Pencil = { of: number; seen: Partial<Record<Eight, number>> };
-
 /** Nobody should wait on a server that has stopped answering. */
 const soon = () => AbortSignal.timeout(8000);
 
@@ -30,18 +28,22 @@ export async function loadPlaces(): Promise<{ areas: Area[]; places: Map<string,
 	} catch { /* Said the same way as a bad answer, below. */ }
 	throw new Error('The places did not load.');
 }
-/** Missing until the decision model has run. The map works without it. */
-export async function loadPencil(): Promise<Record<string, Pencil>> {
-	const r = await fetch('/pencil.json', { signal: soon() }).catch(() => null);
-	return r?.ok && r.headers.get('content-type')?.includes('json') ? r.json() : {};
-}
+let moods: Promise<Moods | null> | undefined;
+/** Which moods each place suits. Without them every place still works, in no special order. */
+export const loadMoods = (): Promise<Moods | null> => (moods ??= fetch(`/places/${CITY.slug}-moods.json`, { signal: soon() }).then((r) => (r.ok ? r.json() : null)).catch(() => (moods = undefined, null)));
 export const STORY = 'id,place_id,moment,body,quote,joins,example,created_at,started,day,part';
-export async function loadStories(): Promise<Story[]> {
+export async function loadStories(signal = soon()): Promise<Story[]> {
 	const { data, error } = await open().from('stories')
 		.select(STORY)
-		.eq('status', 'approved').order('created_at', { ascending: false }).limit(500).abortSignal(soon());
-	if (error) throw new Error('The stories did not load.');
+		.eq('status', 'approved').order('created_at', { ascending: false }).limit(500).abortSignal(signal);
+	if (error) throw new Error('The notes did not load.');
 	return data as Story[];
+}
+/** One approved story by its id, for a link to one older than the newest 500. */
+export async function loadStory(id: string, signal = soon()): Promise<Story[]> {
+	if (!/^[0-9a-f-]{36}$/.test(id)) return [];
+	const { data } = await open().from('stories').select(STORY).eq('status', 'approved').eq('id', id).abortSignal(signal);
+	return (data ?? []) as Story[];
 }
 export type Ask = { id: string; reason: string; note: string | null } & ({ story_id: string } | { place_id: string });
 /** Sends a story, or a request about one, to be read by a person. The same id can be sent again and is saved once. */

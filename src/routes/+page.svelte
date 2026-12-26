@@ -1,26 +1,34 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { loadPencil, loadPlaces, loadStories, type Area, type Pencil, type Place, type Story } from '#lib/data.ts';
+	import { loadMoods, loadPlaces, loadStories, type Area, type Place, type Story } from '#lib/data.ts';
 	import { CITY } from '#lib/city.ts';
-	import { MOMENT_KEYS, MOMENTS } from '#lib/moments.ts';
-	import { cityTime, opening, openNow } from '#lib/opening.ts';
+	import { only, suited, type Lean, type Moods } from '#lib/mood.ts';
+	import { MOMENT_KEYS, MOMENTS, type Eight } from '#lib/moments.ts';
+	import { opening, openNow } from '#lib/opening.ts';
+	import { pickTry, trying } from '#lib/tries.ts';
 	import {
-		about, arrive, beginning, blank, due, followers, headline, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, nearest, openFirst,
+		about, arrive, beginning, blank, deal, due, followers, headline, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, nearest, openFirst, pairs, planHref,
 		type Draft, type Mine, type Plan
 	} from '#lib/ui.ts';
-	import Do from '#lib/Do.svelte';
+	import Card from '#lib/Card.svelte';
 	import Feed, { type Item } from '#lib/Feed.svelte';
 	import MapView from '#lib/Map.svelte';
 	import PlacePage from '#lib/PlacePage.svelte';
 	import PlaceSearch from '#lib/PlaceSearch.svelte';
 	import Rows, { type Row } from '#lib/Rows.svelte';
 	import Tell from '#lib/Tell.svelte';
+	import Wish from '#lib/Wish.svelte';
+	import type { PageProps } from './$types';
 
-	let places = $state.raw(new Map<string, Place>());
+	let { data }: PageProps = $props();
+	/** What the server already found. The browser fetches the rest. */
+	const given = untrack(() => data);
+
+	let places = $state.raw(new Map(given.places.map((p) => [p.id, p])));
 	let areas = $state.raw<Area[]>([]);
-	let approved = $state.raw<Story[]>([]);
+	let approved = $state.raw<Story[]>(given.stories ?? []);
 	let mine = $state.raw<Mine[]>([]);
 	let saved = $state.raw<string[]>([]);
 	let plans = $state.raw<Plan[]>([]);
@@ -28,26 +36,34 @@
 	/** Where the person is, once they press for it. It stays in this page. */
 	let me = $state.raw<[number, number] | null>(null);
 	let finding = $state<'' | 'looking' | 'refused' | 'failed'>('');
-	let pencil = $state.raw<Record<string, Pencil>>({});
+	let moods = $state.raw<Moods | null>(null);
+	/** What somebody typed, how it leans, and the mood it was read as. All of it stays in this page. */
+	let wish = $state('');
+	let typed = $state.raw<{ want: Lean | null; mood: Eight | null }>({ want: null, mood: null });
+	let dealing = $state(false);
+	/** Places already dealt, so another try is another place. */
+	let dealt: string[] = [];
+	/** The question about a plan, once it has been answered. */
+	let reply = $state.raw<{ plan: Plan; went: boolean } | null>(null);
+	let picked = $state<string | null>(null);
+	let show = $state.raw<[number, number][] | null>(null);
 	let placesDone = $state(false);
-	let storiesDone = $state(false);
-	/** Places are worth showing alone once the stories are late. */
-	let late = $state(false);
+	let storiesDone = $state(!!given.stories);
 	let trouble = $state<string[]>([]);
-	let draft = $state<Draft>(loadDraft());
+	let draft = $state<Draft>(blank());
 	let left = $state.raw<Mine | null>(null);
 	let kept = $state(true);
 	let said = $state('');
 	let limit = $state(20);
-	let now = $state.raw(new Date());
+	let now = $state.raw(new Date(given.now));
 	/** The time covers are ordered by. It moves only when a list is opened, never while one is being read. */
-	let asOf = $state.raw(new Date());
+	let asOf = $state.raw(new Date(given.now));
 	/** True once we have moved inside the site, so Back can be the browser's own. */
-	let moved = false;
+	let moved = false, replacing = false;
 
 	const at = $derived(page.url.searchParams);
 	const moment = $derived(MOMENT_KEYS.find((m) => m === at.get('moment')) ?? null);
-	const view = $derived(at.get('leave') ? 'tell' : at.get('do') && at.get('story') ? 'do' : at.get('story') || at.get('place') ? 'place' : at.get('view') === 'map' ? 'map' : at.get('view') === 'saved' ? 'saved' : at.get('view') === 'near' ? 'near' : 'home');
+	const view = $derived(at.get('leave') ? 'tell' : at.get('go') === 'none' ? 'none' : at.get('go') || (at.get('story') && (at.get('do') || at.get('card'))) ? 'card' : at.get('story') || at.get('place') ? 'place' : at.get('view') === 'map' ? 'map' : at.get('view') === 'saved' ? 'saved' : at.get('view') === 'near' ? 'near' : 'home');
 
 	const all = $derived([...mine, ...approved].sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id)));
 	const items = (some: (Story | Mine)[]): Item[] => some.flatMap((story) => { const place = places.get(story.place_id); return place ? [{ place, story }] : []; });
@@ -57,11 +73,11 @@
 	const elsewhere = $derived.by(() => {
 		const others = feed.filter((x) => x.story?.moment !== 'other');
 		const open = others.filter((x) => openNow(x.place.hours, asOf));
-		return open.length ? { says: 'Open now, about something else', items: open } : { says: 'Stories about something else', items: others };
+		return open.length ? { says: 'Open now, about something else', items: open } : { says: 'Notes about something else', items: others };
 	});
 
 	const asked = $derived(all.find((s) => s.id === at.get('story')));
-	const place = $derived(places.get(asked?.place_id ?? at.get('place') ?? ''));
+	const place = $derived(places.get(asked?.place_id ?? at.get('place') ?? at.get('go') ?? ''));
 	const here = $derived(place ? all.filter((s) => s.place_id === place.id) : []);
 	const story = $derived(asked ?? here[0]);
 	const after = $derived(story ? followers<Story | Mine>(story.id, all) : []);
@@ -72,37 +88,65 @@
 		return [{
 			id: s.id, href: `/?story=${s.id}`, paint: look(p.kind, s.id).paint, title: `“${headline(s)}”`,
 			lead: here ? `Then ${you ? 'you' : 'somebody'} did it here too` : `Then it happened to ${you ? 'you' : 'somebody'} at ${p.name}`,
-			more: [beginning(s), s.example ? 'Made-up example' : '', you ? 'Yours, waiting to be read' : ''].filter(Boolean)
+			more: [beginning(s), s.example ? 'Made-up example' : '', you ? 'Yours, waiting for a quick check' : ''].filter(Boolean)
 		}];
 	}));
 	const before = $derived.by(() => {
 		const s = all.find((x) => x.id === story?.joins), p = s && places.get(s.place_id);
 		return s && p ? { href: `/?story=${s.id}`, says: `It followed “${headline(s)}” ${p.id === place?.id ? 'here' : `at ${p.name}`}` } : undefined;
 	});
-	/** What this is, in words that are true of the stories there are. */
-	const line = $derived.by(() => {
-		const madeUp = approved.filter((s) => s.example).length, real = approved.length - madeUp;
-		return `${real && !madeUp ? 'Real moments' : 'Moments'} in places you can just walk into, and how they started.${!madeUp ? '' : real ? ' The made-up ones say so.' : ' These first ones are made up.'}`;
+	/** What the notes are, in words that are true of the ones there are. */
+	const intro = $derived.by(() => {
+		const madeUp = approved.filter((s) => s.example).length;
+		return approved.length > madeUp ? { title: 'Left for the next person', line: madeUp ? 'The made-up ones say so.' : '' } : { title: 'What people could leave here', line: 'plaza³ made these up, to show what a note looks like.' };
+	});
+	/** Something small to do at one place: ours, or what a note says somebody did. */
+	const card = $derived.by(() => {
+		if (view !== 'card' || !place) return null;
+		if (at.get('go')) {
+			const name = at.get('try') ?? '', text = trying(name, place.kind);
+			return text ? { id: `${name}@${place.id}`, text, label: 'A little thing to try', by: 'A plaza³ suggestion', href: `/?go=${place.id}&try=${name}`, story: undefined } : null;
+		}
+		if (!asked || 'waiting' in asked) return null;
+		return { id: asked.id, text: asked.started ?? headline(asked), label: 'What they did', by: asked.example ? 'Made-up example' : 'From a note left here', href: `/?story=${asked.id}&do=1`, story: asked.id };
 	});
 	const ask = $derived.by(() => {
-		const plan = due(plans, asOf.getTime()), p = plan && places.get(plan.place);
-		return plan && p ? { plan, name: p.name, href: all.some((s) => s.id === plan.story) ? `/?story=${plan.story}&place=${p.id}&leave=same` : `/?place=${p.id}&leave=new` } : null;
+		const plan = reply?.plan ?? due(plans, asOf.getTime()), p = plan && places.get(plan.place);
+		return plan && p ? { plan, name: p.name } : null;
 	});
+	const noteHref = (p: Plan) => (all.some((s) => s.id === p.story) ? `/?story=${p.story}&place=${p.place}&leave=same` : `/?place=${p.place}&leave=new`);
+	const going = $derived(plans.filter((p) => places.has(p.place)).sort((a, b) => b.at - a.at));
+
+	const mood = $derived(wish.trim() ? typed.mood : moment);
+	const want = $derived(wish.trim() ? typed.want : moment && only(moment));
+	$effect(() => { if (want && !moods) loadMoods().then((m) => (moods = m)); });
+	const order = $derived(want && moods ? suited([...places.keys()], want, moods) : undefined);
+	const fits = $derived((order ?? []).flatMap((id) => { const p = places.get(id); return p && openNow(p.hours, asOf) ? [p] : []; }).slice(0, 24));
+
+	const threads = $derived(pairs(all));
+	const pair = $derived(threads.find((t) => t.id === picked));
 	const near = $derived(me ? nearest(places.values(), me, asOf) : null);
 	const nearRows = $derived((near?.found ?? []).slice(0, limit).map(({ place: p, far }): Row => {
 		const s = all.find((x) => x.place_id === p.id);
 		return {
 			id: p.id, href: s ? `/?story=${s.id}` : `/?place=${p.id}`, paint: look(p.kind, s?.id ?? p.id).paint, title: p.name,
-			more: [about(p), [far < 0.1 ? 'Under 0.1 miles' : `${far.toFixed(1)} miles`, opening(p.hours, now)].filter(Boolean).join('. '), s ? `“${headline(s)}”` : ''].filter(Boolean)
+			more: [about(p), [far < 0.1 ? 'Under 0.1 miles' : `${far.toFixed(1)} miles`, opening(p.hours, now) ?? 'Hours not listed. Check before you go.'].join('. '), s ? `“${headline(s)}”${s.example ? ' Made-up example' : ''}` : ''].filter(Boolean)
 		};
 	}));
 	const first = $derived((at.get('leave') === 'joined' || at.get('leave') === 'same') && asked && !('waiting' in asked) ? asked : null);
 	const lost = $derived((at.get('leave') === 'joined' || at.get('leave') === 'same') && !first);
-	const loading = $derived(!placesDone || (!storiesDone && (view === 'home' || at.has('story') || !late)));
+	const AWAY = 25;
+	const away = $derived(!!near?.found.length && near.found[0].far > AWAY);
+	/** True only while something this view cannot do without is on its way. */
+	const loading = $derived.by(() => {
+		if (view === 'none') return false;
+		if (view === 'home') return !storiesDone || (!placesDone && all.length > 0 && !feed.length);
+		if (at.has('story') && !asked && !storiesDone) return true;
+		return (view === 'place' || view === 'card') && place ? false : !placesDone;
+	});
 	const keeping = $derived(saved.flatMap((id): Item[] => { const p = places.get(id); return p ? [{ place: p, story: all.find((s) => s.place_id === id) }] : []; }));
 
 	const hrefOf = ({ place, story }: Item) => (story ? `/?story=${story.id}` : `/?place=${place.id}`);
-	const heading = $derived(cityTime(now).minute < 17 * 60 ? 'Where to today?' : 'Where to tonight?');
 
 	function back(e?: Event) {
 		if (moved) {
@@ -119,12 +163,14 @@
 		const followed = type === 'enter' ? entry?.type === 'navigate' : type !== 'popstate';
 		if (q.get('leave')) draft = arrive($state.snapshot(draft), q.get('story'), q.get('place'), followed);
 		if (type === 'enter' || !from) return;
-		moved = true;
+		moved ||= !replacing;
+		replacing = false;
 		left = null;
+		if (view !== 'map') { picked = null; show = null; }
 		if (type !== 'popstate') { asOf = new Date(); limit = 20; }
 		await tick();
 		if (type === 'link' && view === 'home' && from.url.pathname === '/' && !['leave', 'story', 'place', 'view'].some((k) => from.url.searchParams.has(k))) {
-			said = `${shown.length} ${shown.length === 1 ? 'story' : 'stories'}`;
+			said = `${shown.length} ${shown.length === 1 ? 'note' : 'notes'}`;
 			return;
 		}
 		said = '';
@@ -138,7 +184,9 @@
 		mine = [s, ...mine];
 		kept = keepMine(mine);
 		left = s;
-		draft = blank();
+		plans = plans.map((p) => (p.place === s.place_id ? { ...p, went: true, told: true } : p));
+		keepPlans(plans);
+		draft = { ...blank(), sent: { id: crypto.randomUUID(), of: null } };
 		await tick();
 		scrollTo(0, 0);
 		document.getElementById('tell-title')?.focus({ preventScroll: true });
@@ -148,18 +196,58 @@
 		saved = had ? saved.filter((x) => x !== id) : [id, ...saved];
 		said = keepSaved(saved) ? (had ? 'Removed from saved' : 'Saved') : 'This browser will forget it when you leave.';
 	}
-	function plan(go: boolean) {
-		if (!asked || !place) return;
-		const rest = plans.filter((p) => p.story !== asked.id);
-		plans = go ? [...rest, { story: asked.id, place: place.id, at: Date.now() }] : rest;
+	function take() {
+		if (!card || !place || plans.some((p) => p.id === card.id)) return;
+		plans = [...plans, { id: card.id, place: place.id, text: card.text, story: card.story, at: Date.now() }];
 		planKept = keepPlans(plans);
 	}
-	async function answer(old: Plan, later: boolean) {
-		plans = plans.flatMap((p) => (p !== old ? [p] : later ? [{ ...p, at: Date.now() }] : []));
+	function change(plan: Plan, to: Partial<Plan>) {
+		plans = plans.map((p) => (p.id === plan.id ? { ...p, ...to } : p));
 		keepPlans(plans);
-		said = later ? 'We will ask again another time' : 'Forgotten';
-		await tick();
-		document.querySelector<HTMLElement>('main [data-focus]')?.focus({ preventScroll: true });
+	}
+	/** The only thing that takes a plan away. */
+	function finish(id: string) {
+		plans = plans.filter((p) => p.id !== id);
+		keepPlans(plans);
+		said = 'That plan is finished';
+		if (view === 'card') goto('/');
+	}
+	const refocus = async (where: string) => { await tick(); document.querySelector<HTMLElement>(where)?.focus({ preventScroll: true }); };
+	function answer(plan: Plan, went: boolean) {
+		change(plan, { asked: Date.now(), ...(went && { went: true as const }) });
+		reply = { plan, went };
+		refocus('#ask');
+	}
+	function enough() {
+		reply = null;
+		asOf = new Date();
+		said = 'Your plan is under Saved';
+		refocus('main [data-focus]');
+	}
+	/** Deals a place that is surely open, and something small to try there. Nothing about it is sent anywhere. */
+	async function surprise() {
+		if (dealing) return;
+		dealing = true;
+		try {
+			if (!placesDone) await load();
+			if (want && !moods) moods = await loadMoods();
+			if (!placesDone || areas.length === 0) return;
+			const found = deal(places.values(), new Date(), { order, from: away ? null : me, not: dealt });
+			if (found) dealt = [...dealt, found.place.id].slice(-40);
+			reply = null;
+			replacing = view === 'card' && at.has('go');
+			await goto(found ? `/?go=${found.place.id}&try=${found.name}` : '/?go=none', { replaceState: replacing });
+		} finally {
+			dealing = false;
+		}
+	}
+	/** Moves the map to a neighborhood, by its places when it has any. */
+	async function area([name, ...at]: Area) {
+		const there = [...places.values()].filter((p) => p.area === name).map((p) => p.at);
+		if (view !== 'map') await goto('/?view=map');
+		show = there.length ? there : [at];
+		picked = null;
+		said = `${name}, ${there.length} ${there.length === 1 ? 'place' : 'places'}`;
 	}
 	function locate() {
 		if (!navigator.geolocation) { finding = 'failed'; return; }
@@ -170,12 +258,12 @@
 			{ timeout: 10_000, maximumAge: 60_000 }
 		);
 	}
-	async function share(s: Story | Mine, where: Place): Promise<boolean> {
-		const url = `${location.origin}/?story=${s.id}`;
+	async function share(path: string, text: string, where: Place): Promise<boolean> {
+		const url = location.origin + path;
 		said = '';
 		if (navigator.share) {
 			try {
-				await navigator.share({ title: where.name, text: `“${headline(s)}” ${where.name}`, url });
+				await navigator.share({ title: where.name, text, url });
 				said = 'Shared';
 				return false;
 			} catch (e) {
@@ -194,64 +282,123 @@
 
 	async function load() {
 		trouble = [];
-		storiesDone = late = false;
-		const patience = setTimeout(() => (late = true), 1500);
 		const note = (e: unknown) => { trouble.push(e instanceof Error ? e.message : 'Something did not load.'); };
 		await Promise.all([
-			places.size || loadPlaces().then((c) => { areas = c.areas; places = c.places; }).catch(note).finally(() => (placesDone = true)),
-			loadStories().then((s) => {
-				approved = s;
-				// Once a story has been read and published, the public copy takes over from the one kept here.
-				mine = mine.filter((m) => !s.some((x) => x.id === m.id));
-				keepMine(mine);
-			}).catch(note).finally(() => (storiesDone = true))
+			areas.length || loadPlaces().then((c) => { areas = c.areas; places = c.places; }).catch(note).finally(() => (placesDone = true)),
+			storiesDone && approved.length ? null : loadStories().then((s) => (approved = s)).catch(note).finally(() => (storiesDone = true))
 		]);
-		clearTimeout(patience);
+		// Once a note has been read and published, the public copy takes over from the one kept here.
+		const rest = mine.filter((m) => !approved.some((x) => x.id === m.id));
+		if (rest.length < mine.length) { mine = rest; keepMine(mine); }
 	}
 	onMount(() => {
+		now = asOf = new Date();
 		saved = loadSaved();
 		mine = loadMine();
 		plans = loadPlans();
+		draft = loadDraft();
 		load();
-		loadPencil().then((p) => (pencil = p)).catch(() => {});
 		const clock = setInterval(() => (now = new Date()), 60_000);
 		return () => clearInterval(clock);
 	});
 
 	$effect(() => keepDraft($state.snapshot(draft)));
 
-	const title = $derived(view === 'tell' ? 'Tell yours' : view === 'place' ? place?.name : view === 'map' ? 'Map' : view === 'saved' ? 'Saved' : view === 'near' ? 'Near me' : view === 'do' ? 'Do what they did' : '');
+	const TAGLINE = 'A little thing to try, somewhere you can walk in.';
+	/** What a link to this page says about itself. Only what is public is ever in it. */
+	const head = $derived.by(() => {
+		const root = { title: 'plaza³', says: `${TAGLINE} Bookshops, cafés, libraries and game tables around ${CITY.name}.`, path: '/', hide: false };
+		const note = asked && !('waiting' in asked) ? asked : null;
+		if (view === 'card') return card && place ? { title: `${card.text} ${place.name}`, says: `${card.by}. ${about(place)}. ${TAGLINE}`, path: card.href, hide: false } : { ...root, hide: true };
+		if (view === 'place') {
+			if (note && place) return { title: `“${headline(note)}” ${place.name}`, says: `${note.example ? 'Made-up example. ' : ''}${note.body}`, path: `/?story=${note.id}`, hide: note.example };
+			return place && !asked ? { title: place.name, says: `${[about(place), place.street].filter(Boolean).join(', ')}. ${TAGLINE}`, path: `/?place=${place.id}`, hide: false } : { ...root, title: place?.name ?? root.title, hide: true };
+		}
+		const name = { tell: 'Leave one for the next person', map: 'Map', saved: 'Saved', near: 'Near me', none: 'Nothing open nearby', home: '' }[view];
+		return { ...root, title: name || root.title, hide: view !== 'home' && view !== 'map' };
+	});
 </script>
 
 <svelte:head>
-	<title>{title ? `${title}, plaza³` : 'plaza³'}</title>
-	<meta name="description" content="Pick a bookstore, cafe, library or game cafe in {CITY.name} by what happened there and how it started. No account." />
+	<title>{head.title === 'plaza³' ? 'plaza³' : `${head.title}, plaza³`}</title>
+	<meta name="description" content={head.says} />
+	<link rel="canonical" href={page.url.origin + head.path} />
+	{#if head.hide}<meta name="robots" content="noindex" />{/if}
+	<meta property="og:site_name" content="plaza³" />
+	<meta property="og:type" content="website" />
+	<meta property="og:title" content={head.title} />
+	<meta property="og:description" content={head.says} />
+	<meta property="og:url" content={page.url.origin + head.path} />
+	<meta property="og:image" content="{page.url.origin}/og.png" />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta property="og:image:alt" content="plaza³. A little thing to try. A real place to try it." />
+	<meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 
-<svelte:window onkeydown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && (view === 'place' || view === 'tell' || view === 'do')) back(); }} />
+<svelte:window onkeydown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && (view === 'place' || view === 'tell' || view === 'card')) back(); }} />
 
 <main class={view}>
 	<p class="sr" role="status">{loading ? 'Loading' : said}</p>
 	{#if view === 'home'}
-		{#if !loading && ask}
+		{#if ask}
 			<section class="ask" aria-labelledby="ask">
-				<h2 id="ask">Did you go to {ask.name}?</h2>
-				<div>
-					<a class="pill" href={ask.href} onclick={() => { plans = plans.filter((p) => p !== ask.plan); keepPlans(plans); }}>Yes, tell what happened</a>
-					<button class="pill white" onclick={() => answer(ask.plan, true)}>Not yet</button>
-					<button class="pill white" onclick={() => answer(ask.plan, false)}>Forget it</button>
-				</div>
+				{#if !reply}
+					<h2 id="ask" tabindex="-1">Did you make it to {ask.name}?</h2>
+					<div>
+						<button class="pill" onclick={() => answer(ask.plan, true)}>Yes, I went</button>
+						<button class="pill white" onclick={() => answer(ask.plan, false)}>Not this time</button>
+					</div>
+				{:else if reply.went}
+					<h2 id="ask" tabindex="-1">Nice. Want to leave one for the next person?</h2>
+					<div>
+						<a class="pill" href={noteHref(ask.plan)} onclick={() => (reply = null)}>Leave a note</a>
+						<button class="pill white" onclick={enough}>Maybe later</button>
+					</div>
+				{:else}
+					<h2 id="ask" tabindex="-1">No problem. Keep this plan or find another?</h2>
+					<div>
+						<button class="pill" onclick={enough}>Keep this plan</button>
+						<button class="pill white" onclick={surprise}>Try another place</button>
+					</div>
+				{/if}
 			</section>
+		{:else if going[0] && !going[0].went}
+			<p class="going"><a href={planHref(going[0])}><b>Your little plan</b> {going[0].text} <span>{places.get(going[0].place)?.name}</span></a></p>
 		{/if}
-		<h1 tabindex="-1" data-focus>{heading}</h1>
-		<p class="line">{line} <span>No account. No phone number.</span></p>
+		<div class="hero">
+			<div class="hello">
+				<h1 tabindex="-1" data-focus>A little thing to try. A real place to try it.</h1>
+				<p class="line">Bookshops, cafés, libraries and game tables around New York. No big plan required.</p>
+				<div class="also">
+					<a class="pill soft" href="/?view=map">Browse the map</a>
+					<p class="quiet">Your location stays on this device.</p>
+				</div>
+			</div>
+			<Wish bind:text={wish} {mood} busy={dealing} onread={(want, mood) => (typed = { want, mood })} onsurprise={surprise} />
+		</div>
 		<nav aria-label="Moods" data-sveltekit-reset="false">
 			<a href="/" aria-current={moment ? undefined : 'true'}>Anything</a>
 			<a href="/?view=near" data-sveltekit-reset onclick={locate}>Near me</a>
-			{#each MOMENT_KEYS as m (m)}<a href="/?moment={m}" aria-current={moment === m ? 'true' : undefined}>{MOMENTS[m].wants}</a>{/each}
+			{#each MOMENT_KEYS as m (m)}<a href="/?moment={m}" aria-current={moment === m ? 'true' : undefined} onclick={() => (wish = '')}>{MOMENTS[m].wants}</a>{/each}
 		</nav>
+		{#if mood && fits.length}
+			<section class="fits" aria-labelledby="fits">
+				<h2 id="fits">Open now, good for “{MOMENTS[mood].wants.toLowerCase()}”</h2>
+				<p class="quiet">Our best guess. <a href="/about#guess">How we guess</a></p>
+				<Rows rows={fits.slice(0, 4).map((p) => ({ id: p.id, href: `/?place=${p.id}`, paint: MOOD_LOOK[mood].paint, title: p.name, more: [[about(p), opening(p.hours, now)].filter(Boolean).join('. ')] }))} />
+				<a class="pill soft" href="/?view=map">See them on the map</a>
+			</section>
+		{/if}
+		<h2 class="intro">{intro.title}</h2>
+		{#if intro.line}<p class="quiet">{intro.line}</p>{/if}
 	{:else if view === 'saved'}
 		<h1 tabindex="-1" data-focus>Saved</h1>
+	{:else if view === 'none'}
+		<div class="empty lost" role="alert">
+			<h1 tabindex="-1" data-focus>No places with confirmed hours are open nearby right now.</h1>
+			<div class="row"><a class="pill" href="/?view=map">Browse places anyway</a><a class="pill white" href="/?view=near">Try another area</a></div>
+		</div>
 	{:else if view === 'map'}
 		<h1 class="sr" tabindex="-1" data-focus>Map</h1>
 	{:else if view === 'near'}
@@ -272,7 +419,7 @@
 			<Feed items={shown.slice(0, limit)} {now} href={hrefOf} />
 			{#if shown.length > limit}<button class="pill soft" onclick={() => (limit += 20)}>Show more</button>{/if}
 		{:else if !trouble.length}
-			<div class="empty"><p>No story like this yet.</p><a class="pill" href="/?leave=new">Tell the first one</a></div>
+			<div class="empty"><p>No note like this yet.</p><a class="pill" href="/?leave=new">Leave the first one</a></div>
 			{#if elsewhere.items.length}
 				<h2>{elsewhere.says}</h2>
 				<Feed items={elsewhere.items.slice(0, limit)} {now} href={hrefOf} />
@@ -281,10 +428,25 @@
 			<a class="pill" href="/?view=map">See places on the map</a>
 		{/if}
 	{:else if view === 'saved'}
+		{#if going.length}
+			<h2 class="first">Your little plans</h2>
+			<ul class="plans">
+				{#each going as p (p.id)}
+					<li>
+						<a href={planHref(p)}><b dir="auto">{p.text}</b> {places.get(p.place)?.name}</a>
+						<span>
+							{#if p.told}You left a note{:else}<a class="link" href={noteHref(p)}>Leave a note</a>{/if}
+							<button class="link" onclick={() => finish(p.id)}>Finish<span class="sr"> with “{p.text}”</span></button>
+						</span>
+					</li>
+				{/each}
+			</ul>
+		{/if}
 		{#if keeping.length}
+			{#if going.length}<h2 class="first">Places</h2>{/if}
 			<Feed items={keeping} {now} href={hrefOf} />
 		{:else}
-			<div class="empty"><p>Places you save will be here, in this browser only.</p><a class="pill" href="/">Find a place</a></div>
+			<div class="empty"><p>Places you save will be here, on this device only.</p><a class="pill" href="/">Find a place</a></div>
 		{/if}
 	{:else if view === 'near'}
 		<div class="near">
@@ -292,54 +454,109 @@
 				{#if finding === 'looking'}<p>Looking for you.</p>
 				{:else if finding === 'refused'}<p>That is fine, you do not have to share it. Search for a neighborhood instead.</p>
 				{:else if finding === 'failed'}<p>We could not find where you are. Search for a neighborhood instead.</p>
-				{:else if near?.found.length && near.found[0].far > 25}<p>You seem to be far from {CITY.name}, the only city here so far.</p>
-				{:else if near && !near.sure}<p>We do not know what is open right now, so check before you go.</p>
+				{:else if away}<p>plaza³ is for {CITY.name}. You can still explore the city from here.</p>
+				{:else if near && !near.sure}<p>No places with confirmed hours are open nearby right now.</p>
 				{:else if near}<p>Open now, nearest first.</p>{/if}
 			</div>
-			{#if nearRows.length && near!.found[0].far <= 25}
-				<Rows rows={nearRows} />
-				{#if near!.found.length > limit}<button class="pill soft" onclick={() => (limit += 20)}>Show more</button>{/if}
-			{:else if finding !== 'looking'}
-				<PlaceSearch {places} label="Find a place or neighborhood" onpick={(id) => id && goto(`/?place=${id}`)} />
-				{#if !near}<button class="pill soft" onclick={locate}>{finding ? 'Try again' : 'Use my location'}</button>
-				<p class="quiet">Your location stays in this page. It is not sent to us or kept.</p>{/if}
+			{#if away}
+				<a class="pill" href="/?view=map">Explore New York</a>
+			{:else}
+				{#if nearRows.length && near!.sure}
+					<button class="pill" disabled={dealing} onclick={surprise}>Surprise me nearby</button>
+					<Rows rows={nearRows} />
+					{#if near!.found.length > limit}<button class="pill soft" onclick={() => (limit += 20)}>Show more</button>{/if}
+				{:else if finding !== 'looking'}
+					{#if near}<a class="pill" href="/?view=map">Browse places anyway</a>{/if}
+					<PlaceSearch {places} {areas} label={near ? 'Try another area' : 'Find a place or neighborhood'} onpick={(id) => id && goto(`/?place=${id}`)} onarea={area} />
+					{#if !near}<button class="pill soft" onclick={locate}>{finding ? 'Try again' : 'Use my location'}</button>{/if}
+				{/if}
+				<p class="quiet">Your location stays on this device, and is forgotten when you leave.</p>
 			{/if}
 		</div>
 	{:else if view === 'map'}
-		<div class="find"><PlaceSearch {places} label="Find a place or neighborhood" onpick={(id) => id && goto(`/?place=${id}`)} /></div>
-		<MapView {places} {areas} stories={all} {now} onpick={(id) => goto(`/?place=${id}`)} />
+		<div class="find">
+			<PlaceSearch {places} {areas} label="Find a place or neighborhood" onpick={(id) => id && goto(`/?place=${id}`)} onarea={area} />
+			{#if mood && fits.length}<p class="lit"><i style:background={MOOD_LOOK[mood].paint}></i>Open now, good for “{MOMENTS[mood].wants.toLowerCase()}”</p>{/if}
+		</div>
+		<MapView
+			{places} {areas} stories={all} {now} pairs={threads} {picked} lit={mood ? fits.map((p) => p.id) : []} glow={mood ? MOOD_LOOK[mood].paint : undefined}
+			show={show ?? (mood && fits.length ? fits.map((p) => p.at) : null)} onpick={(id) => goto(`/?place=${id}`)} onpair={(id) => { picked = id; refocus('#pair'); }}
+		/>
+		<section class="strings" aria-label="Strings">
+			{#if pair}
+				<h2 id="pair" tabindex="-1">Two places. One kind of moment.</h2>
+				<Rows rows={[pair.from, pair.to].map((s) => ({ id: s.id, href: `/?story=${s.id}`, paint: look(places.get(s.place_id)?.kind ?? 'cafe', s.id).paint, title: `“${headline(s)}”`, more: [places.get(s.place_id)?.name ?? '', 'A note from a visitor'] }))} />
+				<button class="link" onclick={() => { picked = null; refocus('.strings button'); }}>Close</button>
+			{:else if threads.length}
+				<p>Each string joins two real notes.</p>
+				{#each threads.slice(0, 3) as t (t.id)}<button class="link" onclick={() => { picked = t.id; refocus('#pair'); }}>{places.get(t.from.place_id)?.name} to {places.get(t.to.place_id)?.name}</button>{/each}
+			{:else}
+				<p>Strings appear when two real notes connect.</p>
+			{/if}
+			{#if !pair && approved.some((s) => s.example)}<p class="quiet">{approved.every((s) => s.example) ? 'The cups are made-up examples.' : 'Some cups are made-up examples.'}</p>{/if}
+		</section>
 	{:else if view === 'tell' && (left || !lost)}
 		{#key `${first?.id} ${at.get('leave')}`}
-			<Tell {first} same={at.get('leave') === 'same'} {areas} {places} bind:draft {left} {kept} {now} storyHref={hrefOf} onback={back} {onleft} />
+			<Tell {first} {areas} {places} bind:draft {left} {kept} {now} storyHref={hrefOf} onback={back} {onleft} />
 		{/key}
-	{:else if view === 'do' && place && asked && !('waiting' in asked)}
-		<Do {place} story={asked} {now} planned={plans.some((p) => p.story === asked.id)} kept={planKept} onplan={plan} onback={back} />
+	{:else if view === 'card' && place && card}
+		<Card
+			{place} text={card.text} label={card.label} by={card.by} seed={card.story ?? card.id} pocket={at.has('card')} {now} kept={planKept}
+			planned={plans.some((p) => p.id === card.id)} back={card.story ? `/?story=${card.story}` : '/'} card={`${card.href}&card=1`} href={card.href}
+			onback={back} onplan={take} onfinish={() => finish(card.id)} onanother={surprise} onshare={() => share(card.href, `${card.text} ${place.name}`, place)}
+		/>
 	{:else if place && !lost}
 		{#key place.id}
 			<PlacePage
 				{place} {story} {chain} {before} {now}
 				others={items(here.filter((s) => s.id !== story?.id && !after.includes(s)))}
-				pencil={pencil[place.id]}
 				saved={saved.includes(place.id)}
 				storyHref={hrefOf}
 				onsave={() => toggle(place.id)}
-				onshare={() => (story && place ? share(story, place) : Promise.resolve(false))}
+				onshare={() => (story && place ? share(`/?story=${story.id}`, `“${headline(story)}” ${place.name}`, place) : Promise.resolve(false))}
+				ontry={() => goto(`/?go=${place.id}&try=${pickTry(place.kind, Math.random())}`)}
 				onback={back}
 			/>
 		{/key}
-	{:else if !trouble.length}
-		<div class="empty lost"><h1 tabindex="-1" data-focus>{at.get('story') || lost ? 'Story not found' : 'Place not found'}</h1><a class="pill" href="/">See all stories</a></div>
+	{:else if view !== 'none' && !trouble.length}
+		<div class="empty lost"><h1 tabindex="-1" data-focus>{at.get('story') || lost ? 'That note is not here' : 'That place is not here'}</h1><a class="pill" href="/">Back to plaza³</a></div>
 	{/if}
 </main>
 {#if view === 'home' || view === 'saved' || view === 'near'}<footer><a class="link" href="/about">About</a></footer>{/if}
 
 <style>
 	.home, .saved, .near:is(main) { padding: 18px var(--edge) 40px; }
-	.home > h1, .saved > h1, .near > h1 { font-size: clamp(49px, 5.6vw, 78px); line-height: 0.95; letter-spacing: -0.045em; }
-	.saved > h1, .near > h1 { margin-bottom: 30px; }
-	.line { margin-top: 18px; font-size: 21px; line-height: 1.3; }
-	.line span { display: block; font-size: 17px; }
-	.line span, .quiet { color: var(--quiet); }
+	.hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: 40px; }
+	.hello { display: grid; align-content: center; justify-items: start; gap: 22px; }
+	.hello h1 { max-width: 8.2em; font-size: clamp(52px, 6.4vw, 104px); line-height: 0.94; letter-spacing: -0.045em; text-wrap: balance; }
+	.saved > h1, .near > h1 { font-size: clamp(49px, 5.6vw, 78px); line-height: 0.95; letter-spacing: -0.045em; margin-bottom: 30px; }
+	.line { max-width: 25em; font-size: 21px; line-height: 1.3; }
+	.also { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+	.quiet { color: var(--quiet); }
+	.quiet a { display: inline-block; padding: 10px 0; }
+	.intro + .quiet { margin-bottom: 18px; }
+	.fits { margin-bottom: 44px; }
+	.fits :global(ol) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); column-gap: 32px; margin-bottom: 10px; }
+	.going { margin-bottom: 20px; }
+	.going a { display: block; padding: 14px 22px; border-radius: 28px; background: var(--soft); text-decoration: none; overflow-wrap: anywhere; }
+	.going b { margin-right: 10px; }
+	.going span { color: var(--quiet); }
+	.first { margin-bottom: 14px; }
+	.plans { margin-bottom: 40px; max-width: 760px; }
+	.plans li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; padding: 12px 0; }
+	.plans li > a { flex: 1 1 300px; min-width: 0; padding: 4px 0; text-decoration: none; }
+	.plans b { display: block; font-size: 21px; line-height: 1.2; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+	.plans li > a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+	.plans li > span { display: flex; align-items: center; gap: 22px; color: var(--quiet); }
+	.plans .link { color: var(--ink); }
+	.row { display: flex; flex-wrap: wrap; gap: 10px; }
+	.lit { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-weight: 600; }
+	.lit i { flex: none; width: 16px; height: 16px; border: 2.5px solid var(--ink); border-radius: 50%; }
+	.strings { position: absolute; z-index: 2; left: 16px; bottom: 40px; width: min(320px, calc(100% - 32px)); max-height: calc(100% - 180px); overflow: auto; padding: 14px 18px; border-radius: 24px; background: #fff; }
+	.strings h2 { font-size: 24px; }
+	.strings p { font-weight: 600; }
+	.strings .quiet { font-weight: 450; }
+	.strings .link { display: flex; text-align: left; }
 	.ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-bottom: 28px; padding: 22px 26px; border-radius: 28px; background: var(--pink); }
 	.ask h2 { font-size: 27px; }
 	.ask div { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -359,18 +576,24 @@
 	.empty p { max-width: 16em; font-size: 30px; font-weight: 750; line-height: 1.06; letter-spacing: -0.025em; }
 	.lost { margin: 18px var(--edge); }
 	.lost h1 { font-size: 38px; }
-	.home > h2 { margin: 36px 0 18px; }
+	.home > h2 { margin: 36px 0 8px; }
+	.home > h2 + :global(ul), .home > .empty { margin-top: 18px; }
 	.trouble { display: grid; justify-items: start; gap: 12px; margin: 0 0 24px; font-weight: 600; }
 	.place > .trouble, .tell > .trouble { margin: 18px var(--edge); }
-	.map > .trouble { position: absolute; z-index: 2; left: 16px; bottom: 40px; margin: 0; padding: 14px 16px; border-radius: 24px; background: #fff; }
+	.map > .trouble { position: absolute; z-index: 3; left: 16px; bottom: 40px; margin: 0; padding: 14px 16px; border-radius: 24px; background: #fff; }
 	.map { position: relative; height: calc(100svh - 84px); min-height: 380px; }
 	.find { position: absolute; z-index: 2; top: 16px; left: 16px; width: min(320px, calc(100% - 32px)); padding: 12px 14px 14px; border-radius: 24px; background: #fff; }
 	footer { padding: 0 var(--edge) 28px; }
+	@media (max-width: 899px) { .hero { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
 	@media (max-width: 1099px) { .blanks { grid-template-columns: 1fr 1fr; } .blanks div:first-child { grid-column: 1 / -1; } }
 	@media (max-width: 599px) {
 		.home, .saved, .near:is(main) { padding-top: 8px; }
-		.line { margin-top: 14px; font-size: 18px; }
-		.line span { font-size: 16px; }
+		.hello { display: contents; }
+		.hello h1 { font-size: clamp(36px, 11.4vw, 52px); }
+		.line { font-size: 18px; }
+		.also { order: 3; }
+		.hero { gap: 14px; }
+		.strings:not(:has(h2)) { padding: 10px 16px; font-size: 15px; }
 		.ask { padding: 20px; }
 		nav { flex-wrap: nowrap; margin: 14px calc(var(--edge) * -1); padding: 6px var(--edge); overflow-x: auto; scrollbar-width: none; }
 		nav a { flex: none; }

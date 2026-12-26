@@ -22,5 +22,5 @@ def logit(k):
     p = np.clip(normalize(vec.transform(text(k))) @ (W / 100) + base, .01, .99); return {r["id"]: z for r, z in zip(part[k], np.log(p / (1 - p)).tolist())}
 json.dump({"keys": KEYS, **{k: logit(k) for k in ("val", "test", "mined")}}, open(sys.argv[2], "w"))
 out = pathlib.Path(__file__).parent.parent / "src/lib/words.json"
-out.write_text(json.dumps({"keys": KEYS, "base": [round(b, 3) for b in base.tolist()], "words": {n: w for n, w in zip(names, W.tolist()) if any(w)}}, ensure_ascii=False, separators=(",", ":")))
+out.write_text(json.dumps({"keys": KEYS, "spread": [round(s, 3) for s in X.std(0).tolist()], "words": {n: w for n, w in zip(names, W.tolist()) if any(w)}}, ensure_ascii=False, separators=(",", ":")))
 print(len(names), "words and pairs,", out.stat().st_size // 1024, "KB")

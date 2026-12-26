@@ -10,23 +10,28 @@
 
 <main>
 	<h1>About</h1>
-	<p>Pick a place in {CITY.name} by what happened there and how it started, then go and do the same. If it worked for you too, there or somewhere else, tell yours. A line joins two places where the same thing happened.</p>
-	<p>Stories marked “Made-up example” were invented while the site was being built.</p>
+	<p class="big">A little thing to try, somewhere you can walk in.</p>
+	<p>Press “Surprise me” and plaza³ picks a place in {CITY.name} that is open now, with something small to try there. We wrote the suggestions. Nobody checks whether you did them. If you go, you can leave a note for the next person.</p>
+	<p>When somebody has the same kind of moment in another place, a string joins the two notes on the map. Notes marked “Made-up example” were invented by plaza³ to show what a note looks like, and they never get a string.</p>
+
+	<h2 id="guess">How we guess your mood</h2>
+	<p>When you type what you are in the mood for, a list of about three thousand words is loaded into the page and adds up which of eight moods your words lean to. It is simple counting. It can be wrong, and you can press the other mood when two are close. What you type is never sent anywhere.</p>
+	<p>The places have moods too. We trained a small open model to read a public set of place reviews from 2021 and give each one a chance for each mood, then kept only the averages for about a third of our places. No review text is on this site, and the model does not run here. When a mood has no good match we pick from everything that is open.</p>
 
 	<h2>How a place earns its dot</h2>
 	<p>Anybody can walk in, sit down and stay, without booking or belonging. We work that out from OpenStreetMap, so takeaway counters, chains, schools and members’ clubs are left out, though a few mistakes will slip through.</p>
 
 	<h2>What is stored</h2>
-	<p>The place, your words, the highlighted phrase, the moment, how and when it started if you say, the time you sent it and the story you joined. There is no name, email or account. A person reads each story before it is public. If you ask us to remove a story or tell us about a place, we store your reason and note, and only the people who read stories see them. This browser keeps your saved places, the places you plan to go, and a copy of your story for up to 14 days while it waits. An unfinished story is kept until you close the tab. Near me uses your location inside the page only.</p>
-	<p>To stop one person sending hundreds of stories, we turn your internet address into a code that changes every day and keep the code with the hour. Codes older than two days are deleted the next time anybody sends something. We do not store the address itself with it, and the code is never stored with your story. The company that hosts this site may keep addresses in its own logs of visits.</p>
+	<p>The place, your words, the line you put on the cover, the mood they lean to, how and when it started if you say, the time you sent it and the note you followed. There is no name, email or account. A person checks each note before it is public. If you ask us to remove a note or tell us about a place, we store your reason and note, and only the people who check notes see them. This browser keeps your saved places, your little plans, and a copy of your note for up to 14 days while it waits. An unfinished note is kept until you close the tab. Near me uses your location inside the page only, and forgets it when you leave.</p>
+	<p>To stop one person sending hundreds of notes, we turn your internet address into a code that changes every day and keep the code with the hour. Codes older than two days are deleted the next time anybody sends something. We do not store the address itself with it, and the code is never stored with your note. The company that hosts this site may keep addresses in its own logs of visits.</p>
 
-	<h2>Taking a story down</h2>
-	<p>Every story has “Ask us to remove this” under it, for whoever wrote it, the place, or anybody described in it. A person reads each request. The story stays up until they do.</p>
+	<h2>Taking a note down</h2>
+	<p>Every note has “Ask us to remove this” under it, for whoever wrote it, the place, or anybody described in it. A person reads each request. The note stays up until they do.</p>
 
-	<h2>Opening times and reviews</h2>
-	<p>Opening times come from OpenStreetMap and may be out of date. When we cannot read them, and on public holidays, we show nothing. Notes from reviews were made by a model and may be wrong.</p>
+	<h2>Opening times</h2>
+	<p>Opening times come from OpenStreetMap and may be out of date. When we cannot read them, and on public holidays, we say that the hours are not listed, and we never send you there by surprise.</p>
 
-	<h2>The eight moments</h2>
+	<h2>The eight moods</h2>
 	<table>
 		<thead><tr><th scope="col">What you want</th><th scope="col">What happened</th><th scope="col">In the paper</th></tr></thead>
 		<tbody>
@@ -38,13 +43,15 @@
 	<h2>Sources</h2>
 	<ul>
 		<li>Places and map: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL, with tiles from <a href="https://openfreemap.org">OpenFreeMap</a>.</li>
-		<li>Reviews: Google Local Data 2021, UC San Diego (Li, Shang and McAuley 2022; Yan et al. 2023).</li>
+		<li>Moods of places: averages from Google Local Data 2021, UC San Diego (Li, Shang and McAuley 2022; Yan et al. 2023).</li>
+		<li>The cover that changes while you type was inspired by <a href="https://github.com/anishfn/shapeshift">ShapeShift</a> by Anish Gupta.</li>
 	</ul>
 </main>
 
 <style>
 	main { max-width: calc(68ch + 2 * var(--edge)); padding: 18px var(--edge) 64px; }
 	h1 { font-size: clamp(49px, 5.6vw, 78px); line-height: 0.95; letter-spacing: -0.045em; margin-bottom: 24px; }
+	.big { font-size: 24px; font-weight: 650; line-height: 1.25; }
 	h2 { margin-top: 36px; font-size: 26px; }
 	p, li { margin-top: 10px; }
 	table { width: 100%; margin-top: 10px; border-collapse: collapse; }

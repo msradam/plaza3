@@ -16,7 +16,7 @@
 
 <script lang="ts">
 	import { opening } from './opening.ts';
-	import { about, beginning } from './ui.ts';
+	import { about } from './ui.ts';
 	import Cover from './Cover.svelte';
 
 	let { items, now, href }: { items: Item[]; now: Date; href: (item: Item) => string } = $props();
@@ -33,10 +33,9 @@
 					<span class="right">
 						{#if opening(place.hours, now)}<span>{opening(place.hours, now)}</span>{/if}
 						{#if story?.example}<span>Made-up example</span>{/if}
-						{#if story && 'waiting' in story}<span>Yours, waiting to be read</span>{/if}
+						{#if story && 'waiting' in story}<span>Yours, waiting for a quick check</span>{/if}
 					</span>
 				</span>
-				{#if story && beginning(story)}<span class="how">{beginning(story)}</span>{/if}
 				</span>
 			</a>
 		</li>
@@ -49,7 +48,6 @@
 	a { grid-row: 1 / -1; display: grid; grid-template-rows: subgrid; margin-bottom: 14px; border-radius: 28px; text-decoration: none; }
 	a:hover b { text-decoration: underline; text-underline-offset: 3px; }
 	.under { padding: 13px 6px; }
-	.how { display: block; margin-top: 6px; overflow-wrap: anywhere; }
 	.who { display: flex; justify-content: space-between; gap: 12px; color: var(--quiet); }
 	.who b { display: block; font-size: 19px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
 	.right { flex: none; max-width: 55%; text-align: right; }

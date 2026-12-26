@@ -1,0 +1,106 @@
+<script lang="ts">
+	import type { Place } from './data.ts';
+	import { opening, openNow } from './opening.ts';
+	import Art from './Art.svelte';
+	import { about, directions, look } from './ui.ts';
+
+	type Props = {
+		place: Place;
+		/** What to try there. */
+		text: string;
+		/** What the words are, shown above them. */
+		label: string;
+		/** Whose words they are. */
+		by: string;
+		/** Gives the card the same paint and drawing as the cover it came from. */
+		seed: string;
+		/** True once it has been taken along: the words fill the screen, to be glanced at outside the door. */
+		pocket: boolean;
+		planned: boolean;
+		/** False when this browser cannot remember it past this visit. */
+		kept: boolean;
+		now: Date;
+		back: string;
+		/** Where taking it along goes, and where it came from. */
+		card: string;
+		href: string;
+		onback: (e: MouseEvent) => void;
+		onplan: () => void;
+		onfinish: () => void;
+		onanother: () => void;
+		onshare: () => Promise<boolean>;
+	};
+	let { place, text, label, by, seed, pocket, planned, kept, now, back, card, href, onback, onplan, onfinish, onanother, onshare }: Props = $props();
+	const { paint, drawing } = $derived(look(place.kind, seed));
+	const status = $derived(opening(place.hours, now));
+	const open = $derived(openNow(place.hours, now));
+	const hours = $derived(open ? status!.replace('Open ', 'Open now, ') : open === false ? `Closed now. ${status}` : 'Hours not listed. Check before you go.');
+	const address = $derived([place.street, place.area].filter(Boolean).join(', '));
+	let copied = $state(false);
+</script>
+
+<div class={['card', { pocket }]} style:background={paint}>
+	<div class="top">
+		<a class="pill white" href={pocket ? href : back} onclick={onback}>Back</a>
+		<button class="pill white" onclick={async () => (copied = await onshare())}>{copied ? 'Link copied' : 'Share'}</button>
+	</div>
+	<div class="say">
+		<p class="plan">{pocket ? 'Your little plan' : label}</p>
+		<h1 tabindex="-1" data-focus dir="auto" class={{ long: text.length > 70 }}>{text}</h1>
+		<p class="by">{by}</p>
+		<div class="art"><Art {drawing} /></div>
+	</div>
+	<div class="step">
+		<h2>{place.name}</h2>
+		<p>{pocket ? address || about(place) : about(place)}</p>
+		<p>{hours}</p>
+		{#if pocket}
+			<a class={['pill', { soft: open === false }]} href={directions(place)} target="_blank" rel="noopener" onclick={onplan}>Open directions</a>
+			<a class="pill soft" href="/">Back to plaza³</a>
+			<p class="easy">You can change your mind.</p>
+			<div role="status">{#if planned}<p class="quiet">{kept ? 'This device keeps the plan until you finish with it.' : 'This browser cannot keep the plan after you leave.'}</p>{/if}</div>
+			{#if planned}<button class="link" onclick={onfinish}>Finish with this plan</button>{/if}
+		{:else}
+			<a class="pill" href={card} onclick={onplan}>Take this with me</a>
+			<div class="two">
+				<a class="pill soft" href={directions(place)} target="_blank" rel="noopener">Get directions</a>
+				<button class="pill soft" onclick={onanother}>Try another place</button>
+			</div>
+			<p class="easy">Nothing to prove. Looking around counts, too.</p>
+		{/if}
+	</div>
+</div>
+
+<style>
+	.card { display: grid; grid-template-columns: 1.25fr 1fr; grid-template-rows: auto 1fr; gap: 20px 24px; min-height: min(720px, calc(100svh - 130px)); margin: 18px var(--edge) 48px; padding: 24px; border-radius: 34px; }
+	.say { display: grid; grid-template-rows: auto auto auto minmax(220px, 1fr); min-width: 0; }
+	.top { grid-column: 1 / -1; display: flex; justify-content: space-between; }
+	.plan { margin: 6px 4px 0; font-weight: 700; }
+	h1 { margin: 8px 4px 0; font-size: clamp(44px, 5.4vw, 80px); line-height: 0.98; letter-spacing: -0.04em; text-wrap: balance; }
+	h1.long { font-size: clamp(32px, 3.6vw, 52px); line-height: 1.04; }
+	.by { margin: 14px 4px 0; font-weight: 600; }
+	.art { position: relative; }
+	.art :global(svg) { position: absolute; inset: 0; }
+	.step { align-self: end; padding: 24px; border-radius: 30px; background: #fff; }
+	h2 { margin-bottom: 6px; }
+	.step .pill { width: 100%; margin-top: 10px; }
+	h2 ~ a.pill:first-of-type { margin-top: 20px; }
+	.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+	.two .pill { padding: 12px; }
+	.easy { margin-top: 16px; font-weight: 600; }
+	.quiet { margin-top: 4px; color: var(--quiet); }
+	@media (max-width: 899px) {
+		.card { grid-template: auto 1fr auto / minmax(0, 1fr); gap: 0; }
+		.say { grid-template-rows: auto auto auto minmax(150px, 1fr); }
+		.plan { margin-top: 24px; }
+	}
+	@media (max-width: 599px) {
+		.card { min-height: 100svh; margin: 0; padding: 16px 12px 12px; border-radius: 0; grid-template-rows: auto 1fr auto; }
+		.step { padding: 20px; }
+		h1 { font-size: clamp(38px, 12.4vw, 56px); }
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.card { animation: up 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+		@keyframes up { from { opacity: 0; transform: translateY(14px); } }
+	}
+</style>

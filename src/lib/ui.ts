@@ -1,20 +1,20 @@
-import type { Kind, Part, Place, Story } from './data.ts';
-import type { Eight, Moment } from './moments.ts';
-import { openNow } from './opening.ts';
+import type { Area, Kind, Part, Place, Story } from './data.ts';
+import type { Eight } from './moments.ts';
+import { openFor, openNow } from './opening.ts';
+import { pickTry } from './tries.ts';
 
 /** A visitor's own story, kept on this device until it has been read and published. */
 export type Mine = Omit<Story, 'example'> & { example: false; waiting: true };
-/** `picks` holds the place chosen on each form, by the address the form was opened from. `from` is the latest address. `sent` is the last try at saving, so another try is known to be the same story. */
-export type Draft = { placeId: string | null; body: string; started: string; day: number | null; part: Part | null; choice: Moment | null; joining: string | null; from: string | null; picks: Record<string, string | null>; sent: { id: string; of: string } | null };
-export const blank = (): Draft => ({ placeId: null, body: '', started: '', day: null, part: null, choice: null, joining: null, from: null, picks: {}, sent: null });
+/** `picks` holds the place chosen on each form, by the address the form was opened from. `from` is the latest address. `sent` is the id this note will have, and what was in it at the last try at saving, so another try is known to be the same note. */
+export type Draft = { placeId: string | null; body: string; line: number; started: string; day: number | null; part: Part | null; joining: string | null; from: string | null; picks: Record<string, string | null>; sent: { id: string; of: string | null } | null };
+export const blank = (): Draft => ({ placeId: null, body: '', line: 0, started: '', day: null, part: null, joining: null, from: null, picks: {}, sent: null });
 
 /** The place a form starts with. A followed link decides; a reload or Back keeps what the person last had there. */
 export function arrive(draft: Draft, story: string | null, place: string | null, followed: boolean): Draft {
 	const from = `${story ?? ''}/${place ?? ''}`;
 	const picks = draft.from === null ? draft.picks : { ...draft.picks, [draft.from]: draft.placeId };
 	const placeId = !followed && from in picks ? picks[from] : (place ?? (draft.body.trim() ? draft.placeId : null));
-	// A choice made against one story should not carry over to another.
-	return { ...draft, from, picks, placeId, joining: story, choice: draft.joining === story ? draft.choice : null };
+	return { ...draft, from, picks, placeId, joining: story };
 }
 
 /** Open now first, then unknown, then closed. The order inside each group stays as it was. */
@@ -37,22 +37,23 @@ export const REASONS = {
 
 export const KINDS: Record<Kind, string> = { book: 'Bookstore', cafe: 'Cafe', library: 'Library', game: 'Game cafe' };
 
-/** Each moment as a note about reviews, read as "Somebody was remembered in 12 of 40". */
-export const PENCIL_SAYS: Record<Eight, string> = {
-	reciprocity: 'Somebody was remembered',
-	communication_activity: 'People got talking',
-	relationship_initiation: 'Somebody met someone',
-	equalizer: 'Anyone could take part',
-	active_passive: 'Somebody stayed a while',
-	playful_mood: 'People laughed',
-	cognitive_separation: 'It was a break',
-	people_over_place: 'Somebody came for the people'
-};
+/** The sentences of a note, exactly as written, so that one can go on the cover. */
+export const sentences = (body: string): string[] => (body.match(/[^.!?…\n]+[.!?…]*["'”’)]*/g) ?? []).map((s) => s.trim()).filter((s) => [...s].length >= 2);
 
 /** Splits words around the evidence phrase so it can be marked. */
 export function around(body: string, quote: string): [string, string, string] {
 	const at = quote ? body.indexOf(quote) : -1;
 	return at < 0 ? [body, '', ''] : [body.slice(0, at), quote, body.slice(at + quote.length)];
+}
+
+/** Two strangers' notes about the same kind of moment in two places, one following the other. Made-up examples and waiting notes never count. */
+export type Pair = { id: string; from: Story; to: Story };
+export function pairs(all: (Story | Mine)[]): Pair[] {
+	const real = new Map(all.filter((s): s is Story => !('waiting' in s) && !s.example).map((s) => [s.id, s]));
+	return [...real.values()].flatMap((to) => {
+		const from = real.get(to.joins ?? '');
+		return from && from.place_id !== to.place_id && from.moment === to.moment && to.moment !== 'other' ? [{ id: to.id, from, to }] : [];
+	});
 }
 
 /** The quoted words as a cover shows them: a capital to start, and the writer's own full stop if there was one. */
@@ -68,6 +69,17 @@ const TABLE: Record<Kind, Drawing[]> = {
 	book: ['stack', 'open book', 'book and cup'],
 	cafe: ['cup and cookie', 'two cups', 'cup and notebook'],
 	library: ['open book', 'lamp', 'stack']
+};
+/** The cover a mood paints while somebody types a wish. */
+export const MOOD_LOOK: Record<Eight, { paint: string; drawing: Drawing }> = {
+	communication_activity: { paint: '#ffcf45', drawing: 'two cups' },
+	equalizer: { paint: '#9be3bd', drawing: 'board' },
+	reciprocity: { paint: '#ffb8d2', drawing: 'cup and cookie' },
+	playful_mood: { paint: '#ffcf45', drawing: 'dice' },
+	active_passive: { paint: '#9be3bd', drawing: 'cup and notebook' },
+	cognitive_separation: { paint: '#a9c8ff', drawing: 'open book' },
+	relationship_initiation: { paint: '#ffb8d2', drawing: 'two cups' },
+	people_over_place: { paint: '#cdbbff', drawing: 'book and cup' }
 };
 // Any seed works. This one spreads the paints well over the first stories.
 const SEED = 1253118;
@@ -137,6 +149,14 @@ export function findPlaces(places: Iterable<Place>, query: string, limit = 20): 
 	return [...sorted(exact), ...sorted(close)].slice(0, limit).map((x) => x.p);
 }
 
+/** Neighborhoods whose name starts with what was typed, or has a word that does. */
+export function findAreas(areas: Area[], places: Iterable<Place>, query: string, limit = 3): Area[] {
+	const q = plain(query.trim());
+	if (q.length < 2) return [];
+	const used = new Set([...places].map((p) => p.area));
+	return areas.filter(([n]) => used.has(n) && (plain(n).startsWith(q) || plain(n).includes(` ${q}`))).sort((a, b) => Number(plain(b[0]).startsWith(q)) - Number(plain(a[0]).startsWith(q)) || a[0].localeCompare(b[0])).slice(0, limit);
+}
+
 /** A slack line between two points, like string laid on the map: bowed to one side, and downward where it can be. */
 export function string(a: [number, number], b: [number, number], steps = 40): [number, number][] {
 	const SQUASH = 0.76; // a degree of longitude over a degree of latitude, at New York
@@ -165,14 +185,43 @@ export const keepMine = (mine: Mine[]) => keep('third-plaza:mine', mine);
 export const loadSaved = () => load<string>('third-plaza:saved');
 export const keepSaved = (ids: string[]) => keep('third-plaza:saved', ids);
 
-/** Somebody means to go to `place` and do what `story` did, decided at `at`. Kept on this device only. */
-export type Plan = { story: string; place: string; at: number };
+/** Something somebody means to try at a place, kept on this device until they finish with it. `id` is a story's, or "book-3@n123". `asked` is when we last asked how it went, `went` that they did, `told` that they left a note. */
+export type Plan = { id: string; place: string; text: string; story?: string; at: number; asked?: number; went?: true; told?: true };
 const HOUR = 3_600_000;
-export const loadPlans = () => load<Plan>('third-plaza:plans');
+export const loadPlans = () => load<Plan>('third-plaza:plans').filter((p) => typeof p?.id === 'string' && typeof p.text === 'string' && typeof p.place === 'string');
 export const keepPlans = (plans: Plan[]) => keep('third-plaza:plans', plans);
-/** The oldest plan worth asking about: made at least two hours ago, and not so long ago that the question is odd. */
+/** The oldest plan worth asking about: made at least two hours ago, not asked about today, and not so long ago that the question is odd. */
 export const due = (plans: Plan[], now: number): Plan | undefined =>
-	plans.filter((p) => now - p.at >= 2 * HOUR && now - p.at < 30 * 24 * HOUR).sort((a, b) => a.at - b.at)[0];
+	plans.filter((p) => !p.told && !p.went && now - p.at >= 2 * HOUR && (!p.asked || now - p.asked >= 20 * HOUR) && now - p.at < 30 * 24 * HOUR).sort((a, b) => a.at - b.at)[0];
+export const planHref = (p: Plan): string => (p.story ? `/?story=${p.story}&card=1` : `/?go=${p.place}&try=${p.id.split('@')[0]}&card=1`);
+
+/** The least time a place must still be open for us to send somebody there. */
+const LEFT = 45;
+/** Some corner shops are mapped as cafes. They stay on the map, but nobody is sent to one by surprise. */
+const SHOP = /\b(market|juice|deli)\b/i;
+const OFTEN: Record<Kind, number> = { cafe: 4, book: 3, library: 2, game: 1 };
+/**
+ * One place that is surely open for a while, and something to try there. Null when no place is.
+ * `order` is places by how well they suit a wish, best first. `from` is where the person is, if they pressed for it. `not` is places already dealt.
+ */
+export function deal(places: Iterable<Place>, now: Date, { order, from, not = [], random = Math.random }: { order?: string[]; from?: [number, number] | null; not?: string[]; random?: () => number } = {}): { place: Place; name: string } | null {
+	let open = [...places].filter((p) => !SHOP.test(p.name) && (openFor(p.hours, now) ?? 0) >= LEFT);
+	if (from) { const near = open.filter((p) => miles(from, p.at) < 2); if (near.length) open = near; }
+	const fresh = open.filter((p) => !not.includes(p.id));
+	if (fresh.length) open = fresh;
+	if (order?.length) {
+		const rank = new Map(order.map((id, i) => [id, i])), known = open.filter((p) => rank.has(p.id)).sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
+		if (known.length) open = known.slice(0, 8);
+	} else {
+		// There are thirteen times as many cafes as bookstores, so the kind is drawn first.
+		const kinds = [...new Set(open.map((p) => p.kind))];
+		let r = random() * kinds.reduce((s, k) => s + OFTEN[k], 0);
+		const kind = kinds.find((k) => (r -= OFTEN[k]) < 0) ?? kinds[0];
+		open = open.filter((p) => p.kind === kind);
+	}
+	const place = open[Math.floor(random() * open.length)];
+	return place ? { place, name: pickTry(place.kind, random()) } : null;
+}
 
 /** An unfinished story lasts as long as the tab. */
 export function loadDraft(): Draft {

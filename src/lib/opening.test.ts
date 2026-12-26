@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { holiday, opening, parseWeek } from './opening.ts';
+import { holiday, openFor, opening, parseWeek } from './opening.ts';
 
 // December 2026 in New York is five hours behind UTC. The 21st is a Monday.
 const at = (day: number, time: string) => new Date(`2026-12-${day}T${time}:00-05:00`);
@@ -17,6 +17,15 @@ test('day ranges, lists and closed days', () => {
 	assert.equal(opening(lists, at(26, '18:00')), 'Opens at 11 am Tuesday');
 	assert.equal(opening(lists, at(21, '12:00')), 'Opens at 11 am tomorrow');
 	assert.equal(opening('Fr-Mo 09:00-17:00', at(20, '10:00')), 'Open until 5 pm');
+});
+test('minutes left, and hours that cannot be right', () => {
+	assert.equal(openFor('Mo-Fr 11:00-19:00; Sa 10:00-20:00; Su 20:00-19:00', at(21, '04:10')), null);
+	assert.equal(openFor(uncommons, at(21, '22:30')), 30);
+	assert.equal(openFor(uncommons, at(21, '23:30')), 0);
+	assert.equal(openFor('Fr-Sa 17:00-02:00', at(20, '01:15')), 45);
+	assert.equal(openFor(undefined, at(21, '12:00')), null);
+	assert.equal(openFor('by chance', at(21, '12:00')), null);
+	assert.equal(openFor(uncommons, at(25, '12:00')), null);
 });
 test('past midnight, split days and all day', () => {
 	assert.equal(opening('Fr-Sa 17:00-02:00', at(20, '01:15')), 'Open until 2 am');

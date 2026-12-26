@@ -24,7 +24,7 @@ export function check(sent: unknown): Checked {
 		if (started !== null && !text(started, 5, 140)) return BAD;
 		if (day !== null && !(Number.isInteger(day) && Number(day) >= 0 && Number(day) <= 6)) return BAD;
 		if (part !== null && !one(part, Object.keys(PARTS))) return BAD;
-		if (hasContact(body) || (started && hasContact(started as string))) return { wrong: 'Your story was not saved. Please leave out emails, phone numbers and web addresses.' };
+		if (hasContact(body) || (started && hasContact(started as string))) return { wrong: 'Your note was not saved. Please leave out emails, phone numbers and web addresses.' };
 		return { kind: 'story', entry: { id: s.id, place_id, moment, body, quote, joins, started, day, part } };
 	}
 	if (s.kind === 'request') {

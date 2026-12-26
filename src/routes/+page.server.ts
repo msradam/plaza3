@@ -1,0 +1,25 @@
+import { redirect } from '@sveltejs/kit';
+import { loadStories, loadStory, type Place, type Story } from '#lib/data.ts';
+import { allPlaces } from '#lib/server/places.ts';
+import { deal } from '#lib/ui.ts';
+import type { PageServerLoad } from './$types';
+
+/**
+ * Everything a link needs to read well before any script runs. Only approved stories are asked for, so one that waits can never be here.
+ * The address is read once: moving around inside the page is the browser's job and asks nothing again.
+ */
+export const load: PageServerLoad = async ({ url, untrack, setHeaders }) => {
+	const at = untrack(() => new URLSearchParams(url.search));
+	const places = allPlaces(), now = new Date();
+	if (at.get('go') === 'surprise') {
+		const found = deal(places.values(), now);
+		redirect(303, found ? `/?go=${found.place.id}&try=${found.name}` : '/?go=none');
+	}
+	// A story that was taken down has to be gone the next time anybody looks.
+	setHeaders({ 'cache-control': 'private, no-cache' });
+	const wait = () => AbortSignal.timeout(2000), id = at.get('story');
+	let stories: Story[] | null = await loadStories(wait()).catch(() => null);
+	if (stories && id && !stories.some((s) => s.id === id)) stories = [...stories, ...(await loadStory(id, wait()).catch(() => []))];
+	const wanted = [at.get('place'), at.get('go'), ...(stories ?? []).map((s) => s.place_id)];
+	return { now: now.getTime(), stories, places: [...new Set(wanted)].map((p) => places.get(p ?? '')).filter((p): p is Place => !!p) };
+};

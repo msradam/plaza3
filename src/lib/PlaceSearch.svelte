@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { Place } from './data.ts';
-	import { about, findPlaces } from './ui.ts';
+	import type { Area, Place } from './data.ts';
+	import { about, findAreas, findPlaces } from './ui.ts';
 
 	type Props = {
 		places: Map<string, Place>;
@@ -9,8 +9,11 @@
 		invalid?: boolean;
 		describedby?: string;
 		onpick: (id: string | null) => void;
+		/** Leave both out where only a place will do. */
+		areas?: Area[];
+		onarea?: (area: Area) => void;
 	};
-	let { places, label, value = null, invalid = false, describedby, onpick }: Props = $props();
+	let { places, label, value = null, invalid = false, describedby, onpick, areas = [], onarea }: Props = $props();
 
 	const uid = $props.id();
 	let typed = $state('');
@@ -18,13 +21,17 @@
 	let active = $state(-1);
 	const chosen = $derived(value ? places.get(value) : undefined);
 	const text = $derived(chosen ? [chosen.name, chosen.street].filter(Boolean).join(', ') : typed);
-	const found = $derived(open && !value ? findPlaces(places.values(), typed) : []);
+	const found = $derived<{ id: string; name: string; more: string; place?: Place; area?: Area }[]>(open && !value ? [
+		...(onarea ? findAreas(areas, places.values(), typed) : []).map((area) => ({ id: `area ${area[0]}`, name: area[0], more: 'Neighborhood', area })),
+		...findPlaces(places.values(), typed).map((place) => ({ id: place.id, name: place.name, more: `${about(place)}${place.street ? `, ${place.street}` : ''}`, place }))
+	] : []);
 
-	function pick(p: Place) {
-		typed = '';
+	function pick({ place, area }: (typeof found)[number]) {
+		typed = area ? area[0] : '';
 		open = false;
 		active = -1;
-		onpick(p.id);
+		if (area) onarea?.(area);
+		else onpick(place!.id);
 	}
 	function onkeydown(e: KeyboardEvent) {
 		if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -70,7 +77,7 @@
 		onblur={() => (open = false)}
 		{onkeydown}
 	/>
-	<ul id="{uid}-list" role="listbox" aria-label="Places found" hidden={!found.length}>
+	<ul id="{uid}-list" role="listbox" aria-label="Found" hidden={!found.length}>
 		{#each found as p, i (p.id)}
 			<!-- Keys are handled by the input, which keeps focus. -->
 			<!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -83,13 +90,13 @@
 				onmousedown={(e) => e.preventDefault()}
 				onclick={() => pick(p)}
 			>
-				{p.name} <span>{about(p)}{p.street ? `, ${p.street}` : ''}</span>
+				{p.name} <span>{p.more}</span>
 			</li>
 		{/each}
 	</ul>
 	<p role="status">
 		{#if open && typed.trim() && !value}
-			{#if found.length}<span class="sr">{found.length} places found. Use the arrow keys.</span>{:else}<span class="none">No places match.</span>{/if}
+			{#if found.length}<span class="sr">{found.length} found. Use the arrow keys.</span>{:else}<span class="none">Nothing matches. Try a street, a neighborhood, or “bookstore”.</span>{/if}
 		{/if}
 	</p>
 </div>

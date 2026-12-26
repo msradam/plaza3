@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Place, Story } from './data.ts';
-import { beginning, due, followers, miles, nearest, oneOff, when } from './ui.ts';
+import type { Area, Place, Story } from './data.ts';
+import { pickTry, TRIES, trying } from './tries.ts';
+import { beginning, deal, due, findAreas, followers, miles, nearest, oneOff, pairs, planHref, sentences, when, type Plan } from './ui.ts';
 import { around, arrive, blank, findPlaces, hasContact, headline, look, openFirst, recent, string, type Mine } from './ui.ts';
 
 test('around finds the phrase, or leaves the words whole', () => {
@@ -50,7 +51,6 @@ test('a followed link sets the place, and a pick by hand survives reload and Bac
 	assert.equal(d.placeId, 'A');
 	assert.equal(arrive(d, null, 'B', false).placeId, 'Q');
 	assert.equal(arrive(d, null, 'B', true).placeId, 'B');
-	assert.equal(arrive({ ...d, joining: 's1', choice: 'equalizer' }, 's2', null, true).choice, null);
 });
 test('copies of waiting stories last 14 days', () => {
 	const at = (created_at: string) => ({ created_at }) as Mine;
@@ -70,12 +70,68 @@ test('search reads neighborhood and kind, and forgives one typo', () => {
 	assert.equal(ids('hxe'), '');
 	assert.ok(oneOff('kinship', 'kinshp') && oneOff('book', 'books') && oneOff('ab', 'ba') && !oneOff('cat', 'dog') && !oneOff('abcd', 'abxy'));
 });
-test('a plan is asked about from two hours on, oldest first', () => {
-	const hour = 3_600_000, plan = (story: string, at: number) => ({ story, place: 'p', at });
+test('a plan is asked about from two hours on, oldest first, once a day, until they say', () => {
+	const hour = 3_600_000, plan = (id: string, at: number, more: Partial<Plan> = {}): Plan => ({ id, text: 't', place: 'p', at, ...more });
 	assert.equal(due([plan('a', 0)], 2 * hour - 1), undefined);
-	assert.equal(due([plan('a', 0)], 2 * hour)?.story, 'a');
-	assert.equal(due([plan('b', hour), plan('a', 0), plan('c', 9 * hour)], 10 * hour)?.story, 'a');
+	assert.equal(due([plan('a', 0)], 2 * hour)?.id, 'a');
+	assert.equal(due([plan('b', hour), plan('a', 0), plan('c', 9 * hour)], 10 * hour)?.id, 'a');
 	assert.equal(due([plan('a', 0)], 31 * 24 * hour), undefined);
+	assert.equal(due([plan('a', 0, { asked: 3 * hour })], 22 * hour), undefined);
+	assert.equal(due([plan('a', 0, { asked: 3 * hour })], 23 * hour)?.id, 'a');
+	assert.equal(due([plan('a', 0, { went: true }), plan('b', 0, { told: true })], 50 * hour), undefined);
+	assert.equal(planHref(plan('book-3@n12', 0, { place: 'n12' })), '/?go=n12&try=book-3&card=1');
+	assert.equal(planHref(plan('s1', 0, { story: 's1' })), '/?story=s1&card=1');
+});
+test('forty short things to try, and only ones that suit the place', () => {
+	const all = Object.values(TRIES).flat();
+	assert.equal(all.length, 40);
+	assert.equal(new Set(all).size, 40);
+	for (const t of all) assert.ok(t.length < 60, t);
+	assert.equal(trying('book-3', 'book'), 'Find the tiniest book on one shelf.');
+	assert.equal(trying('any-2', 'cafe'), 'Count three shades of blue.');
+	for (const bad of ['book-3', 'cafe-0', 'cafe-9', 'cafe-1.5', 'toString-1', '', null]) assert.equal(trying(bad, 'cafe'), null, String(bad));
+	for (const kind of ['book', 'cafe', 'library', 'game'] as const) for (let r = 0; r < 1; r += 0.01) assert.ok(trying(pickTry(kind, r), kind));
+});
+test('only places surely open for a while are ever dealt', () => {
+	const p = (id: string, hours: string | undefined, kind: Place['kind'] = 'cafe', lng = -74): Place => ({ id, name: id, kind, at: [lng, 40.7], hours });
+	const now = new Date('2026-12-21T14:00:00-05:00');
+	const all = [p('shut', '09:00-12:00'), p('unknown', undefined), p('odd', 'by chance'), p('soon', '09:00-14:30'), p('yes', '09:00-20:00'), p('Food Market', '24/7'), p('books', '09:00-20:00', 'book', -73.8)];
+	const seen = new Set<string>();
+	for (let i = 0; i < 300; i++) seen.add(deal(all, now)!.place.id);
+	assert.deepEqual([...seen].sort(), ['books', 'yes']);
+	assert.equal(deal(all.slice(0, 4), now), null);
+	assert.equal(deal(all, new Date('2026-12-25T14:00:00-05:00')), null, 'holidays are never sure');
+	for (let i = 0; i < 30; i++) {
+		assert.equal(deal(all, now, { not: ['yes'] })!.place.id, 'books');
+		assert.equal(deal(all, now, { from: [-74, 40.7] })!.place.id, 'yes');
+		assert.equal(deal(all, now, { order: ['shut', 'books'] })!.place.id, 'books');
+	}
+	assert.ok(deal(all, now, { not: ['yes', 'books'] }), 'starts over once every place has been dealt');
+});
+test('a string needs two real notes, two places and one kind of moment', () => {
+	const s = (id: string, place_id: string, joins: string | null, more: object = {}) => ({ id, place_id, joins, moment: 'playful_mood', example: false, ...more }) as Story;
+	const a = s('a', 'p1', null), ids = (...some: (Story | Mine)[]) => pairs(some).map((x) => x.id);
+	assert.deepEqual(ids(a, s('b', 'p2', 'a')), ['b']);
+	assert.deepEqual(ids(a, s('b', 'p1', 'a')), []);
+	assert.deepEqual(ids(a, s('b', 'p2', 'a', { moment: 'equalizer' })), []);
+	assert.deepEqual(ids(a, s('b', 'p2', 'a', { example: true })), []);
+	assert.deepEqual(ids({ ...a, example: true }, s('b', 'p2', 'a')), []);
+	assert.deepEqual(ids(a, s('b', 'p2', 'a', { waiting: true })), []);
+	assert.deepEqual(ids(s('b', 'p2', 'gone')), []);
+});
+test('sentences are exact pieces of the note', () => {
+	const body = 'I tried it, and laughed. “Again!” she said…\nThen we left';
+	assert.deepEqual(sentences(body), ['I tried it, and laughed.', '“Again!”', 'she said…', 'Then we left']);
+	for (const s of sentences(body)) assert.ok(body.includes(s));
+	assert.deepEqual(sentences('...'), []);
+});
+test('neighborhoods are found by the start of a word, if they have places', () => {
+	const areas = [['East Village', 0, 0], ['Astoria', 0, 0], ['Emptyville', 0, 0]] as Area[], all = [{ area: 'East Village' }, { area: 'Astoria' }] as Place[];
+	const names = (q: string) => findAreas(areas, all, q).map((x) => x[0]);
+	assert.deepEqual(names('vill'), ['East Village']);
+	assert.deepEqual(names('ast'), ['Astoria']);
+	assert.deepEqual(names('empty'), []);
+	assert.deepEqual(names('a'), []);
 });
 test('followers come oldest first, through every step, even in a loop', () => {
 	const s = (id: string, joins: string | null, created_at: string) => ({ id, joins, created_at });

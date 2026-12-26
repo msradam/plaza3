@@ -41,6 +41,8 @@ export function parseWeek(raw: string): Span[][] | null {
 				let end = h2 * 60 + m2;
 				if (h1 > 23 || m1 > 59 || m2 > 59 || end > 2 * DAY || end === start) return null;
 				if (end < start) end += DAY;
+				// "20:00-19:00" is somebody's slip of the finger, not a shop that shuts for an hour.
+				if (end - start > 20 * 60 && end - start < DAY) return null;
 				spans.push([start, end]);
 			} else {
 				if (before !== 'day') return null;
@@ -78,11 +80,8 @@ export function holiday(date: number): boolean {
 	return weekday === 5 && fixed(date + DAY_MS);
 }
 
-/**
- * "Open until 11 pm" or "Opens at 10 am tomorrow", from OpenStreetMap opening hours. Null when we cannot be sure.
- * Hours that start on a holiday are unknown, but a night that began the day before still runs to its end.
- */
-export function opening(raw: string | undefined, now: Date): string | null {
+/** The span that is open now or opens next, in minutes from last midnight in the city. Null when we cannot be sure. */
+function next(raw: string | undefined, now: Date): { week: Span[][]; day: number; minute: number; start: number; end: number } | null {
 	const week = raw ? parseWeek(raw) : null;
 	if (!week) return null;
 	const { day, minute, date } = cityTime(now);
@@ -98,18 +97,34 @@ export function opening(raw: string | undefined, now: Date): string | null {
 		if (last && a <= last[1]) last[1] = Math.max(last[1], b);
 		else merged.push([a, b]);
 	}
+	const found = merged.find(([, end]) => end > minute);
+	if (!found) return null;
+	const [start, end] = found;
+	if (start > minute && (holiday(date) || unknown.some(([a, b]) => b > minute && a < start))) return null;
+	return { week, day, minute, start, end };
+}
+
+/** Minutes until it closes. 0 when it is closed, and null when we cannot be sure. */
+export function openFor(raw: string | undefined, now: Date): number | null {
+	const span = next(raw, now);
+	return span && (span.start <= span.minute ? span.end - span.minute : 0);
+}
+
+/**
+ * "Open until 11 pm" or "Opens at 10 am tomorrow", from OpenStreetMap opening hours. Null when we cannot be sure.
+ * Hours that start on a holiday are unknown, but a night that began the day before still runs to its end.
+ */
+export function opening(raw: string | undefined, now: Date): string | null {
+	const span = next(raw, now);
+	if (!span) return null;
+	const { week, day, minute, start, end } = span;
 	const when = (at: number) => {
 		const ahead = Math.floor(at / DAY);
 		return ahead < 1 ? '' : ahead === 1 ? ' tomorrow' : ` ${LONG[(day + ahead) % 7]}`;
 	};
-	const next = merged.find(([, end]) => end > minute);
-	if (!next) return null;
-	const [start, end] = next;
-	const isOpen = start <= minute;
-	if (!isOpen && (holiday(date) || unknown.some(([a, b]) => b > minute && a < start))) return null;
-	if (!isOpen) return `Opens at ${clock(start)}${when(start)}`;
+	if (start > minute) return `Opens at ${clock(start)}${when(start)}`;
 	if (week.every((d) => d.some(([a, b]) => a === 0 && b >= DAY))) return 'Open 24 hours';
 	return `Open until ${clock(end)}${end - minute > DAY ? when(end) : ''}`;
 }
 
-export const openNow = (raw: string | undefined, now: Date): boolean | null => opening(raw, now)?.startsWith('Open ') ?? null;
+export const openNow = (raw: string | undefined, now: Date): boolean | null => { const left = openFor(raw, now); return left === null ? null : left > 0; };

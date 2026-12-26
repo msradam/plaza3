@@ -4,7 +4,7 @@
 	let { children } = $props();
 	const at = $derived(page.url.searchParams);
 	/** Phones give the whole screen to a place or a form. Each has its own way back. */
-	const bare = $derived(['place', 'story', 'leave'].some((k) => at.has(k)));
+	const bare = $derived(['place', 'story', 'leave', 'go'].some((k) => at.has(k)) && at.get('go') !== 'none');
 </script>
 
 <svelte:head>
@@ -16,7 +16,7 @@
 	<nav aria-label="Site">
 		<a class="link" href="/?view=map" aria-current={at.get('view') === 'map' ? 'page' : undefined}>Map</a>
 		<a class="link" href="/?view=saved" aria-current={at.get('view') === 'saved' ? 'page' : undefined}>Saved</a>
-		<a class="pill" href="/?leave=new">Tell yours</a>
+		<a class="pill" href="/?leave=new">Leave a note</a>
 	</nav>
 </header>
 {@render children()}

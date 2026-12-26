@@ -1,0 +1,87 @@
+<script lang="ts">
+	import { onDestroy } from 'svelte';
+	import { fade } from 'svelte/transition';
+	import { prefersReducedMotion } from 'svelte/motion';
+	import { CALM, lean, loadWords, only, settle, type Lean } from './mood.ts';
+	import { MOMENTS, type Eight } from './moments.ts';
+	import { MOOD_LOOK } from './ui.ts';
+	import Art from './Art.svelte';
+
+	type Props = {
+		text: string;
+		/** The mood the cover is painted for. */
+		mood: Eight | null;
+		/** True while a place is being found. */
+		busy: boolean;
+		onread: (want: Lean | null, mood: Eight | null) => void;
+		onsurprise: () => void;
+	};
+	let { text = $bindable(), mood, busy, onread, onsurprise }: Props = $props();
+
+	let calm = CALM;
+	let other = $state<Eight | null>(null);
+	let pause: ReturnType<typeof setTimeout> | undefined;
+	onDestroy(() => clearTimeout(pause));
+	const { paint, drawing } = $derived(mood ? MOOD_LOOK[mood] : { paint: '#ff6a45', drawing: 'cup and dice' as const });
+
+	/** Reads what was typed, here in the page. Without the word list the button still deals a place. */
+	async function read() {
+		clearTimeout(pause);
+		const asked = text;
+		const words = await loadWords().catch(() => null);
+		if (asked !== text) return;
+		const now = words && lean(asked, words);
+		// A cleared box is a fresh start, not a mood that lingers.
+		calm = settle(asked.trim() ? calm : CALM, now);
+		const near = now && calm.mood ? (Object.entries(now) as [Eight, number][]).filter(([m]) => m !== calm.mood).sort((a, b) => b[1] - a[1])[0] : null;
+		other = near && near[1] > 0.35 && near[1] > 0.75 * now![calm.mood!] ? near[0] : null;
+		onread(calm.mood ? now : null, calm.mood);
+	}
+	function swap(to: Eight) {
+		other = calm.mood;
+		calm = { mood: to, rival: null };
+		onread(only(to), to);
+	}
+</script>
+
+<!-- Without scripts this asks the server to deal a place. The box has no name, so its words are never sent. -->
+<form class="wish" action="/" style:background={paint} onsubmit={async (e) => { e.preventDefault(); if (text.trim()) await read(); onsurprise(); }}>
+	<input type="hidden" name="go" value="surprise" />
+	<label for="wish">What are you in the mood for?</label>
+	<textarea
+		id="wish" rows="2" maxlength="120" dir="auto" autocomplete="off" placeholder="Somewhere quiet, but not lonely" aria-describedby="wish-note" bind:value={text}
+		onfocus={() => loadWords().catch(() => {})}
+		oninput={() => { clearTimeout(pause); pause = setTimeout(read, 120); }}
+		onkeydown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
+	></textarea>
+	<div class="art">
+		{#key drawing}<div in:fade={{ duration: prefersReducedMotion.current ? 0 : 220 }}><Art {drawing} /></div>{/key}
+	</div>
+	<div class="foot">
+		<div class="mood">
+			<p role="status">{#if text.trim() && mood}<span class="sr">Sounds like: </span>{MOMENTS[mood].wants}{/if}</p>
+			{#if text.trim() && other}<button type="button" class="link" onclick={() => swap(other!)}>or {MOMENTS[other].wants.toLowerCase()}?</button>{/if}
+		</div>
+		<button class="pill" disabled={busy}>{busy ? 'Finding a place' : text.trim() ? 'Find me a place' : 'Surprise me'}</button>
+		<p id="wish-note">What you type stays on this device.</p>
+	</div>
+</form>
+
+<style>
+	.wish { display: grid; grid-template-rows: auto auto minmax(150px, 1fr) auto; min-height: 480px; padding: 24px 24px 20px; border-radius: 34px; overflow: hidden; transition: background-color 220ms; }
+	label { font-weight: 700; }
+	textarea { width: 100%; margin-top: 10px; padding: 0; border: 0; border-radius: 10px; background: none; font-size: clamp(32px, 3.3vw, 44px); font-weight: 750; line-height: 1.04; letter-spacing: -0.03em; resize: none; field-sizing: content; min-height: 2.1em; max-height: 4.2em; caret-color: var(--ink); }
+	textarea::placeholder { color: var(--ink); opacity: 0.72; }
+	.art { position: relative; min-height: 0; }
+	.art > div { position: absolute; inset: 0; }
+	.foot { position: relative; display: grid; gap: 8px; margin-top: 12px; }
+	.mood { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; min-height: 44px; }
+	.mood p:not(:empty) { padding: 8px 16px; border-radius: 99px; background: #fff; font-weight: 700; }
+	.pill { width: 100%; min-height: 58px; font-size: 20px; }
+	#wish-note { font-size: 15px; font-weight: 550; text-align: center; }
+	@media (max-width: 599px) {
+		.wish { min-height: 420px; padding: 18px 18px 14px; border-radius: 30px; }
+		.mood:not(:has(button)):has(p:empty) { min-height: 0; }
+	}
+	@media (prefers-reduced-motion: reduce) { .wish { transition: none; } }
+</style>

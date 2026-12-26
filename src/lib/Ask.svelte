@@ -48,7 +48,7 @@
 	<summary>{summary}</summary>
 	{@render children?.()}
 	{#if done}
-		<p tabindex="-1" bind:this={thanks}>Thank you. A person will read this. {about === 'story' ? 'The story stays up until they do.' : ''}</p>
+		<p tabindex="-1" bind:this={thanks}>Thank you. A person will read this. {about === 'story' ? 'The note stays up until they do.' : ''}</p>
 	{:else}
 		<form bind:this={form} onsubmit={submit} novalidate>
 			<fieldset>

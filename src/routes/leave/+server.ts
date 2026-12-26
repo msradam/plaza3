@@ -48,7 +48,7 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress }) =
 		case 'saved': return json({ saved: true }, { headers: { 'cache-control': 'no-store' } });
 		case 'slow': return no(429, 'That is a lot from one connection. Please try again in a couple of hours, or tomorrow.');
 		case 'full': return no(503, 'We have more to read than we can manage. Please try again in an hour.');
-		case 'gone': return no(409, 'That story is no longer here.');
+		case 'gone': return no(409, 'That note is no longer here.');
 		default: return no(409, 'That was not saved. Please reload the page and try again.');
 	}
 };
