@@ -19,6 +19,8 @@
 	let { text = $bindable(), mood, busy, onread, onsurprise }: Props = $props();
 
 	let calm = CALM;
+	/** The text as it was last read, so pressing the button does not undo a mood they chose. */
+	let done = '';
 	let other = $state<Eight | null>(null);
 	let pause: ReturnType<typeof setTimeout> | undefined;
 	onDestroy(() => clearTimeout(pause));
@@ -30,6 +32,7 @@
 		const asked = text;
 		const words = await loadWords().catch(() => null);
 		if (asked !== text) return;
+		done = asked;
 		const now = words && lean(asked, words);
 		// A cleared box is a fresh start, not a mood that lingers.
 		calm = settle(asked.trim() ? calm : CALM, now);
@@ -45,7 +48,7 @@
 </script>
 
 <!-- Without scripts this asks the server to deal a place. The box has no name, so its words are never sent. -->
-<form class="wish" action="/" style:background={paint} onsubmit={async (e) => { e.preventDefault(); if (text.trim()) await read(); onsurprise(); }}>
+<form class="wish" action="/" style:background={paint} onsubmit={async (e) => { e.preventDefault(); if (text !== done) await read(); onsurprise(); }}>
 	<input type="hidden" name="go" value="surprise" />
 	<label for="wish">What are you in the mood for?</label>
 	<textarea

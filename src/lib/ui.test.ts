@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Area, Place, Story } from './data.ts';
 import { pickTry, TRIES, trying } from './tries.ts';
-import { beginning, deal, due, findAreas, followers, miles, nearest, oneOff, pairs, planHref, sentences, when, type Plan } from './ui.ts';
+import { beginning, deal, due, findAreas, followers, miles, nearest, oneOff, pairs, planHref, sentences, together, when, type Plan } from './ui.ts';
 import { around, arrive, blank, findPlaces, hasContact, headline, look, openFirst, recent, string, type Mine } from './ui.ts';
 
 test('around finds the phrase, or leaves the words whole', () => {
@@ -118,6 +118,11 @@ test('a string needs two real notes, two places and one kind of moment', () => {
 	assert.deepEqual(ids({ ...a, example: true }, s('b', 'p2', 'a')), []);
 	assert.deepEqual(ids(a, s('b', 'p2', 'a', { waiting: true })), []);
 	assert.deepEqual(ids(s('b', 'p2', 'gone')), []);
+});
+test('a note that was just published is there once, as the public one', () => {
+	const s = (id: string, created_at: string, more = {}) => ({ id, created_at, ...more });
+	const all = together([s('a', '2', { waiting: true }), s('c', '3', { waiting: true })] as Mine[], [s('a', '2'), s('b', '1')] as Story[]);
+	assert.deepEqual(all.map((x) => [x.id, 'waiting' in x]), [['c', true], ['a', false], ['b', false]]);
 });
 test('sentences are exact pieces of the note', () => {
 	const body = 'I tried it, and laughed. “Again!” she said…\nThen we left';

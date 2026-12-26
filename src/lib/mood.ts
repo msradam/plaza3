@@ -13,19 +13,18 @@ export const loadWords = (): Promise<Words> => (words ??= import('./words.json')
 const NOT = new Set(['no', 'not', 'without', 'never', 'don', 'isn', 'less', 'avoid']);
 /** How far a sentence leans to each mood, in the usual spread of that mood. Null when it has no word we know. */
 export function lean(text: string, { keys, spread, words }: Words): Lean | null {
-	const sum = keys.map(() => 0);
-	let n = 0;
-	for (const clause of text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[.,;:!?\n]|\bbut\b/)) {
-		let turned = 0, before = '';
-		for (const word of clause.match(/[\p{L}\p{N}_]{2,}/gu) ?? []) {
-			// "No talking" leans away from talking, unless the pair is known by itself.
-			const pair = before && words[`${before} ${word}`], one = words[word];
-			if (pair) { n++; pair.forEach((w, i) => (sum[i] += w)); }
-			if (one) { n++; const way = turned > 0 && !pair ? -1 : 1; one.forEach((w, i) => (sum[i] += w * way)); }
-			turned = NOT.has(word) ? 2 : turned - 1;
-			before = word;
-		}
+	const sum = keys.map(() => 0), seen = new Set<string>();
+	const add = (word: string, way = 1) => { const w = words[word]; if (w && !seen.has(word)) { seen.add(word); w.forEach((x, i) => (sum[i] += x * way)); } return !!w; };
+	let before = '', turned = 0;
+	for (const [word] of text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().matchAll(/[\p{L}\p{N}_]{2,}|[.,;:!?\n]/gu)) {
+		if (word.length < 2) { turned = 0; continue; }
+		// "No talking" leans away from talking, unless the pair is known by itself.
+		const pair = add(`${before} ${word}`);
+		add(word, turned > 0 && !pair ? -1 : 1);
+		turned = NOT.has(word) ? 2 : turned - 1;
+		before = word;
 	}
+	const n = seen.size;
 	return n ? (Object.fromEntries(keys.map((k, i) => [k, sum[i] / 100 / Math.sqrt(n) / spread[i]])) as Lean) : null;
 }
 

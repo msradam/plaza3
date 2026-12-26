@@ -81,8 +81,8 @@
 		saving = true;
 		try {
 			const story = { place_id: draft.placeId!, moment: await mood(), body, quote, joins: first?.id ?? null, started: started || null, day: draft.day, part: draft.part };
-			// Trying the same words again is a retry. Changed words are another note.
-			const of = JSON.stringify(story);
+			// Trying the same words again is a retry. Changed words are another note. The mood is our guess, so it does not count.
+			const { moment: _, ...said } = story, of = JSON.stringify(said);
 			draft.sent = { id: draft.sent && (draft.sent.of ?? of) === of ? draft.sent.id : crypto.randomUUID(), of };
 			const id = draft.sent.id;
 			await leave('story', { ...story, id });

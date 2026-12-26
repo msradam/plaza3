@@ -9,7 +9,7 @@
 	import { opening, openNow } from '#lib/opening.ts';
 	import { pickTry, trying } from '#lib/tries.ts';
 	import {
-		about, arrive, beginning, blank, deal, due, followers, headline, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, nearest, openFirst, pairs, planHref,
+		about, arrive, beginning, blank, deal, due, followers, headline, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, nearest, openFirst, pairs, planHref, together,
 		type Draft, type Mine, type Plan
 	} from '#lib/ui.ts';
 	import Card from '#lib/Card.svelte';
@@ -58,14 +58,14 @@
 	let now = $state.raw(new Date(given.now));
 	/** The time covers are ordered by. It moves only when a list is opened, never while one is being read. */
 	let asOf = $state.raw(new Date(given.now));
-	/** True once we have moved inside the site, so Back can be the browser's own. */
-	let moved = false, replacing = false;
+	/** How many steps we are from the page they came in on. With at least one, Back can be the browser's own. */
+	let steps = 0, replacing = false;
 
 	const at = $derived(page.url.searchParams);
 	const moment = $derived(MOMENT_KEYS.find((m) => m === at.get('moment')) ?? null);
 	const view = $derived(at.get('leave') ? 'tell' : at.get('go') === 'none' ? 'none' : at.get('go') || (at.get('story') && (at.get('do') || at.get('card'))) ? 'card' : at.get('story') || at.get('place') ? 'place' : at.get('view') === 'map' ? 'map' : at.get('view') === 'saved' ? 'saved' : at.get('view') === 'near' ? 'near' : 'home');
 
-	const all = $derived([...mine, ...approved].sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id)));
+	const all = $derived(together(mine, approved));
 	const items = (some: (Story | Mine)[]): Item[] => some.flatMap((story) => { const place = places.get(story.place_id); return place ? [{ place, story }] : []; });
 	const feed = $derived(openFirst(items(all), asOf));
 	const shown = $derived(moment ? feed.filter((x) => x.story?.moment === moment) : feed);
@@ -121,11 +121,11 @@
 	const want = $derived(wish.trim() ? typed.want : moment && only(moment));
 	$effect(() => { if (want && !moods) loadMoods().then((m) => (moods = m)); });
 	const order = $derived(want && moods ? suited([...places.keys()], want, moods) : undefined);
-	const fits = $derived((order ?? []).flatMap((id) => { const p = places.get(id); return p && openNow(p.hours, asOf) ? [p] : []; }).slice(0, 24));
+	const fits = $derived((order ?? []).flatMap((id) => { const p = places.get(id); return p && openNow(p.hours, now) ? [p] : []; }).slice(0, 24));
 
 	const threads = $derived(pairs(all));
 	const pair = $derived(threads.find((t) => t.id === picked));
-	const near = $derived(me ? nearest(places.values(), me, asOf) : null);
+	const near = $derived(me ? nearest(places.values(), me, now) : null);
 	const nearRows = $derived((near?.found ?? []).slice(0, limit).map(({ place: p, far }): Row => {
 		const s = all.find((x) => x.place_id === p.id);
 		return {
@@ -149,13 +149,14 @@
 	const hrefOf = ({ place, story }: Item) => (story ? `/?story=${story.id}` : `/?place=${place.id}`);
 
 	function back(e?: Event) {
-		if (moved) {
+		if (steps > 0) {
 			e?.preventDefault();
 			history.back();
 		} else if (!e) goto('/');
 	}
 
-	afterNavigate(async ({ from, to: target, type }) => {
+	afterNavigate(async (went) => {
+		const { from, to: target, type } = went;
 		if (!target) return;
 		const q = target.url.searchParams;
 		// Opening the page counts as following a link, unless the browser is bringing back a page we had.
@@ -163,7 +164,7 @@
 		const followed = type === 'enter' ? entry?.type === 'navigate' : type !== 'popstate';
 		if (q.get('leave')) draft = arrive($state.snapshot(draft), q.get('story'), q.get('place'), followed);
 		if (type === 'enter' || !from) return;
-		moved ||= !replacing;
+		steps += went.type === 'popstate' ? went.delta : replacing ? 0 : 1;
 		replacing = false;
 		left = null;
 		if (view !== 'map') { picked = null; show = null; }
@@ -282,7 +283,7 @@
 
 	async function load() {
 		trouble = [];
-		const note = (e: unknown) => { trouble.push(e instanceof Error ? e.message : 'Something did not load.'); };
+		const note = (e: unknown) => { const says = e instanceof Error ? e.message : 'Something did not load.'; if (!trouble.includes(says)) trouble.push(says); };
 		await Promise.all([
 			areas.length || loadPlaces().then((c) => { areas = c.areas; places = c.places; }).catch(note).finally(() => (placesDone = true)),
 			storiesDone && approved.length ? null : loadStories().then((s) => (approved = s)).catch(note).finally(() => (storiesDone = true))
@@ -336,7 +337,10 @@
 	<meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 
-<svelte:window onkeydown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && (view === 'place' || view === 'tell' || view === 'card')) back(); }} />
+<!-- Another tab may take or finish a plan, so this one keeps up instead of writing over it. -->
+<svelte:window onstorage={() => { plans = loadPlans(); saved = loadSaved(); mine = loadMine(); }} onkeydown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && (view === 'place' || view === 'tell' || view === 'card')) back(); }} />
+
+<svelte:document onvisibilitychange={() => { if (!document.hidden) now = new Date(); }} />
 
 <main class={view}>
 	<p class="sr" role="status">{loading ? 'Loading' : said}</p>
@@ -465,10 +469,10 @@
 					<button class="pill" disabled={dealing} onclick={surprise}>Surprise me nearby</button>
 					<Rows rows={nearRows} />
 					{#if near!.found.length > limit}<button class="pill soft" onclick={() => (limit += 20)}>Show more</button>{/if}
-				{:else if finding !== 'looking'}
+				{:else}
 					{#if near}<a class="pill" href="/?view=map">Browse places anyway</a>{/if}
 					<PlaceSearch {places} {areas} label={near ? 'Try another area' : 'Find a place or neighborhood'} onpick={(id) => id && goto(`/?place=${id}`)} onarea={area} />
-					{#if !near}<button class="pill soft" onclick={locate}>{finding ? 'Try again' : 'Use my location'}</button>{/if}
+					{#if !near && finding !== 'looking'}<button class="pill soft" onclick={locate}>{finding ? 'Try again' : 'Use my location'}</button>{/if}
 				{/if}
 				<p class="quiet">Your location stays on this device, and is forgotten when you leave.</p>
 			{/if}

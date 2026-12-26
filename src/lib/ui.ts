@@ -108,6 +108,10 @@ export const beginning = (s: Pick<Story, 'started' | 'day' | 'part'>): string =>
 	[when(s), s.started].filter((x): x is string => !!x).map(ended).join(' ');
 export const about = (p: Place): string => [KINDS[p.kind], p.area].filter(Boolean).join(', ');
 
+/** Every note this page can show, newest first. Once a note is public, the public copy stands in for the one kept here. */
+export const together = (mine: Mine[], approved: Story[]): (Story | Mine)[] =>
+	[...mine.filter((m) => !approved.some((s) => s.id === m.id)), ...approved].sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id));
+
 /** Everyone who followed a story, and everyone who followed them, oldest first. */
 export function followers<T extends Pick<Story, 'id' | 'joins' | 'created_at'>>(id: string, all: T[]): T[] {
 	const found: T[] = [], from = [id];
