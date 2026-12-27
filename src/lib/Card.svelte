@@ -38,7 +38,7 @@
 		onshare: () => Promise<boolean>;
 	};
 	let { place, text, label, by, seed, tint, rolled, pocket, planned, kept, now, back, card, href, onback, onplan, onfinish, onanother, onshare }: Props = $props();
-	const { paint, drawing } = $derived(look(place.kind, seed));
+	const { paint, drawing } = $derived(look(place.kind, seed, tint));
 	const status = $derived(opening(place.hours, now));
 	const open = $derived(openNow(place.hours, now));
 	const hours = $derived(open ? status!.replace('Open ', 'Open now, ') : open === false ? `Closed now. ${status}` : unsure(place.hours));
@@ -46,7 +46,7 @@
 	let copied = $state(false);
 </script>
 
-<div class={['card', { pocket }]} style:background={tint ?? paint}>
+<div class={['card', { pocket }]} style:background={paint}>
 	<div class="top">
 		<a class="pill white" href={pocket ? href : back} onclick={onback}>Back</a>
 		<button class="pill white" onclick={async () => (copied = await onshare())}>{copied ? 'Link copied' : 'Share'}</button>

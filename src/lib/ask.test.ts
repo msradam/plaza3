@@ -91,5 +91,5 @@ test('neighborhoods go by the names people use', () => {
 });
 test('a place we do not know is named, and nothing else is', () => {
 	const lost = (text: string, city = 'New York', slug = 'nyc') => unknown(text, ask(text, areas[slug]), city);
-	for (const [text, name] of [['cafe in Boston', 'Boston'], ['coffee near the Golden Gate', 'Golden Gate'], ['a cafe in New York', ''], ['coffee in Harlem', ''], ['coffee in peace', ''], ['books in Brooklyn', ''], ['COFFEE IN PEACE', ''], ['somewhere open in January', ''], ['', '']]) assert.equal(lost(text), name, text);
+	for (const [text, name] of [['cafe in Boston', 'Boston'], ['coffee near the Golden Gate', 'Golden Gate'], ['a cafe in New York', ''], ['bar by Washington Square Park', 'Washington Square Park'], ['a book by Toni Morrison', ''], ['tea at Central Park', 'Central Park'], ['coffee in Harlem', ''], ['coffee in peace', ''], ['books in Brooklyn', ''], ['COFFEE IN PEACE', ''], ['somewhere open in January', ''], ['', '']]) assert.equal(lost(text), name, text);
 });

@@ -76,7 +76,7 @@ const goesOn = (after: string[]) => { const end = after.findIndex((w) => (w !== 
 /** A place they named with a capital letter that is not a neighborhood here, so that the card can say so. */
 export function unknown(text: string, { areas, avoid, borough }: Asked, city: string): string {
 	if (areas.length || avoid.length || borough || text === text.toUpperCase()) return '';
-	const name = /\b(?:in|near|around) (?:the )?(\p{Lu}[\p{L}'’-]*(?: \p{Lu}[\p{L}'’-]*)*)/u.exec(text)?.[1] ?? '';
+	const name = /\b(?:in|near|around|(?<!\b(?:books?|something|anything|music|records?|poems?|art|painted|written) )by|at|next to|close to) (?:the )?(\p{Lu}[\p{L}'’-]*(?: \p{Lu}[\p{L}'’-]*)*)/u.exec(text)?.[1] ?? '';
 	return /^(?:|I|(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day.*|January|February|March|April|May|June|July|August|September|October|November|December|Spring|Summer|Fall|Autumn|Winter|English|Spanish|French|Chinese|NYC|SF|LA|DTLA|Philly|Town)$/.test(name) || plain(city).includes(plain(name)) ? '' : name;
 }
 

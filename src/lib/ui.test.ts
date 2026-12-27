@@ -32,6 +32,12 @@ test('headline keeps the words and adds only a capital and their own stop', () =
 });
 test('a cover looks the same every time, and suits its kind', () => {
 	assert.deepEqual(look('game', 'x1'), look('game', 'x1'));
+	// Nothing red on orange or yellow on yellow, whether the paint was asked for or not.
+	for (const kind of Object.keys(KINDS) as Kind[]) for (let i = 0; i < 60; i++) for (const tint of [undefined, '#ffcf45', '#cdbbff']) {
+		const { paint, drawing } = look(kind, `m${i}`, tint);
+		assert.ok(!/^#ff(6a|cf)45$/.test(paint) || !/many|mugs|tall|board|pictures/.test(drawing), `${kind}: ${drawing} on ${paint}`);
+		assert.ok(paint !== '#ff6a45' || !/two seats|^dice|lamp/.test(drawing), `${kind}: ${drawing} on orange`);
+	}
 	for (let i = 0; i < 50; i++) assert.match(look('library', `s${i}`).drawing, /book|lamp|stack/);
 });
 test('open first, then unknown, then closed, newest first inside each', () => {

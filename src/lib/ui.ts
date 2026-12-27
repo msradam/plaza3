@@ -95,14 +95,23 @@ export const MOOD_LOOK: Record<Eight, { paint: string; drawing: Drawing }> = {
 	relationship_initiation: { paint: '#ffb8d2', drawing: 'two cups' },
 	people_over_place: { paint: '#cdbbff', drawing: 'many seats' }
 };
+/** Things partly made of the paint behind them, which would lose a chair or half a mug to it. */
+const MELTS: Record<string, Drawing[]> = {
+	'#ff6a45': ['two seats', 'many seats', 'mugs', 'tall drink', 'dice', 'board', 'lamp', 'pictures'],
+	'#ffcf45': ['many seats', 'mugs', 'tall drink', 'cup and dice', 'board', 'pictures']
+};
 // Any seed works. This one spreads the paints well over the first stories.
 const SEED = 1253118;
-/** The paint and drawing for a cover. The same kind and id always give the same pair. */
-export function look(kind: Kind, id: string): { paint: string; drawing: Drawing } {
+/** The paint and drawing for a cover. The same kind and id always give the same pair. `tint` asks for a paint. */
+export function look(kind: Kind, id: string, tint?: string): { paint: string; drawing: Drawing } {
 	let h = SEED;
 	for (const c of kind + id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
 	h = (h ^ (h >>> 15)) >>> 0;
-	return { paint: PAINT[h % PAINT.length], drawing: TABLE[kind][Math.floor(h / PAINT.length) % 3] };
+	const shows = (paint: string) => TABLE[kind].filter((d) => !MELTS[paint]?.includes(d));
+	let paint = tint ?? PAINT[h % PAINT.length];
+	if (!shows(paint).length) paint = PAINT[1];
+	const drawings = shows(paint);
+	return { paint, drawing: drawings[Math.floor(h / PAINT.length) % drawings.length] };
 }
 
 /** Directions, leaving the way of travel to the map app. */

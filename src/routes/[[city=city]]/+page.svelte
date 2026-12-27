@@ -306,7 +306,7 @@
 			const found = deal(places.values(), new Date(), { ...wants, not: dealt });
 			if (found) dealt = [...dealt, found.place.id].slice(-40);
 			const strange = unknown(wish, asks, CITY.name);
-			const lost = near && !from ? (me ? `You are not in ${CITY.name}, so this is from anywhere in it.` : `We do not know where you are, so this is from all of ${CITY.name}.`) : strange ? `We could not find “${strange}” in ${CITY.name}, so this could be anywhere in it.` : want && !moods ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plainly(asks) ? 'Not sure what that means, but here is somewhere.' : '';
+			const lost = near && !from ? (me ? `You are not in ${CITY.name}, so this is from anywhere in it.` : `We do not know where you are, so this is from all of ${CITY.name}.`) : strange ? `We only know neighborhoods, and not “${strange}”, so this could be anywhere in ${CITY.name}.` : want && !moods ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plainly(asks) ? 'Not sure what that means, but here is somewhere.' : '';
 			const says = found ? [lost, reason(found, { ...wants, city: CITY.name, has: new Set([...places.values()].map((p) => p.kind)) })].filter(Boolean).join(' ') : '';
 			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined } : null;
 			// Only when something they said no to is what is open.
