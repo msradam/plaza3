@@ -2,7 +2,7 @@ import { redirect } from '@sveltejs/kit';
 import { rootOf, visit } from '#lib/city.ts';
 import { loadStories, loadStory, type Place, type Story } from '#lib/data.ts';
 import { cityOf, placesOf } from '#lib/server/places.ts';
-import { deal } from '#lib/ui.ts';
+import { deal, few } from '#lib/ui.ts';
 import type { PageServerLoad } from './$types';
 
 /**
@@ -28,6 +28,8 @@ export const load: PageServerLoad = async ({ url, params, untrack, setHeaders })
 	let stories: Story[] | null = await loadStories(wait()).catch(() => null);
 	if (stories && id && !stories.some((s) => s.id === id)) stories = [...stories, ...(await loadStory(id, wait()).catch(() => []))];
 	if (!at.has('place')) there(stories?.find((s) => s.id === id)?.place_id);
-	const wanted = [at.get('place'), at.get('go'), ...(stories ?? []).map((s) => s.place_id)];
-	return { now: now.getTime(), stories, places: [...new Set(wanted)].map((p) => places.get(p ?? '')).filter((p): p is Place => !!p) };
+	// The front page's list comes with it, so nothing below has to move when the rest arrives.
+	const starters = ['place', 'go', 'story', 'leave', 'view', 'moment'].some((k) => at.has(k)) ? [] : few(places.values(), now).map((p) => p.id);
+	const wanted = [...starters, at.get('place'), at.get('go'), ...(stories ?? []).map((s) => s.place_id)];
+	return { now: now.getTime(), stories, starters, places: [...new Set(wanted)].map((p) => places.get(p ?? '')).filter((p): p is Place => !!p) };
 };

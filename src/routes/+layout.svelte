@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '#lib/app.css';
+	import font from '@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2?url';
 	import { page } from '$app/state';
 	import { ROOT, visit } from '#lib/city.ts';
 	// Before anything on the page is drawn. The rest of the page reads the city from here.
@@ -11,6 +12,8 @@
 </script>
 
 <svelte:head>
+	<!-- Asked for early, or the page is drawn in another typeface first and jumps. -->
+	<link rel="preload" as="font" type="font/woff2" href={font} crossorigin="anonymous" />
 	<link rel="icon" href="/icon.svg" type="image/svg+xml" />
 	<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 	<link rel="manifest" href="/site.webmanifest" />

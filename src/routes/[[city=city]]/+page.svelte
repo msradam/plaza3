@@ -78,7 +78,12 @@
 	const items = (some: (Story | Mine)[]): Item[] => some.flatMap((story) => { const place = places.get(story.place_id); return place ? [{ place, story }] : []; });
 	const feed = $derived(openFirst(items(all), asOf));
 	/** Real places to start with, until there are real notes. */
-	const starters = $derived(placesDone && local.every((s) => s.example) ? few(places.values(), asOf) : []);
+	const starters = $derived.by(() => {
+		if (!local.every((s) => s.example)) return [];
+		// The server's list stays while it is fresh, so it does not change under somebody's finger.
+		if (given.starters.length && Math.abs(asOf.getTime() - given.now) < 5 * 60_000) return given.starters.flatMap((id) => places.get(id) ?? []);
+		return placesDone ? few(places.values(), asOf) : [];
+	});
 	const shown = $derived(moment ? feed.filter((x) => x.story?.moment === moment) : feed);
 	/** For a mood with no stories: others that are open now, or any others when none are. */
 	const elsewhere = $derived.by(() => {

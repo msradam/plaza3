@@ -25,7 +25,10 @@ export async function wish(page: Page, words: string): Promise<string> {
 }
 /** Opens a page and waits until its scripts have taken over and the places are there. */
 export async function open(page: Page, path = '/') {
+	// The places are asked for by the page's own script, so once they come it is listening.
+	const places = page.waitForResponse(/\/places\/\w+\.json$/);
 	await page.goto(path);
+	await places;
 	await expect(page.locator('form.wish')).toBeVisible();
 	await expect(page.locator('#starters, #fits')).toBeVisible();
 }
