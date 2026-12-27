@@ -1,4 +1,5 @@
 import type { Area, Kind } from './data.ts';
+import { wished } from './things.ts';
 
 /** What somebody asked for outright, and the rest of their words. All of it is read here in the page. */
 export type Asked = {
@@ -9,6 +10,8 @@ export type Asked = {
 	borough: { name: string; areas: string[] } | null;
 	/** True for "near me" and the like. */
 	near: boolean;
+	/** Things they want there, such as a fireplace, and things they do not. */
+	things: string[]; without: string[];
 	/** The other words, for the mood. `no` is true after a "not". An empty word is where a phrase ends. */
 	rest: { word: string; no: boolean }[];
 };
@@ -65,7 +68,7 @@ export function meant(typed: string, known: Iterable<string>): string {
 export function ask(text: string, areas: Area[] = []): Asked {
 	const all = split(plain(text).replace(IDLE, ' ').replace(SOBER, ' without alcohol , ').replace(RATHER, ' without ').replace(NEAR, (m) => ` ${m.replaceAll(' ', '')}zz `));
 	const names = areas.map((area) => ({ area, parts: split(area[0]).filter(isWord) })), boroughs = new Set(areas.flatMap((a) => a[3] ?? []));
-	const found: Asked = { kinds: [], refused: [], areas: [], avoid: [], borough: null, near: false, rest: [] };
+	const found: Asked = { kinds: [], refused: [], areas: [], avoid: [], borough: null, near: false, things: [], without: [], rest: [] };
 	const stop = () => { if (found.rest.at(-1)?.word) found.rest.push({ word: '', no: false }); };
 	/** `no` is true after a "not", and `whole` while nothing but going somewhere has been refused yet. */
 	let no = false, whole = false;
@@ -107,5 +110,7 @@ export function ask(text: string, areas: Area[] = []): Asked {
 		if (KIND[k].test(nope)) found.refused.push(k);
 		else if (KIND[k].test(yes)) found.kinds.push(k);
 	}
+	found.without = wished(nope);
+	found.things = wished(yes).filter((k) => !found.without.includes(k));
 	return found;
 }

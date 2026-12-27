@@ -30,6 +30,7 @@ def earns(t, kind):
     food = t.get("cuisine", "")
     return kind != "cafe" or not (COUNTER.search(t["name"]) or re.search("ice_cream|bubble_tea|juice|yogurt|dessert|bagel|donut|smoothie", food) and "coffee" not in food)
 
+THINGS = json.loads(f.read_text()) if (f := ROOT / "scripts/things.json").exists() else {}   # what people have mentioned at each place, from classifier/things.py
 BLOCKED = json.loads(f.read_text()) if (f := ROOT / "scripts/blocked-links.json").exists() else {}   # websites scripts/links.py found taken over or parked
 
 def fetch(slug, ids):
@@ -116,6 +117,9 @@ def build(slug, name, zone, ids):
         if t.get("opening_hours"): p |= {"hours": t["opening_hours"], **age(e)}
         if street := " ".join(x for x in (t.get("addr:housenumber"), t.get("addr:street")) if x): p["street"] = street
         if kind in ("museum", "gallery") and t.get("fee") in ("yes", "no"): p["fee"] = t["fee"]
+        if t.get("outdoor_seating", "no") != "no": p["out"] = 1
+        if t.get("internet_access") in ("wlan", "yes", "wifi"): p["wifi"] = 1
+        if p["id"] in THINGS: p["has"] = THINGS[p["id"]][:8]
         out.append(p)
     out += chess(raw)
     for p in out:

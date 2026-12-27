@@ -4,6 +4,7 @@
 	import { dated, opening, openNow } from './opening.ts';
 	import Art from './Art.svelte';
 	import Die from './Die.svelte';
+	import { mentioned } from './things.ts';
 	import { about, directions, heads, look } from './ui.ts';
 
 	type Props = {
@@ -64,6 +65,7 @@
 		<p>{pocket ? address || about(place) : about(place)}</p>
 		<p>{[hours, dated(place, now)].filter(Boolean).join('. ')}</p>
 		{#if heads(place)}<p>{heads(place)}</p>{/if}
+		{#if mentioned(place)}<p class="told">{mentioned(place)}</p>{/if}
 		{#if pocket}
 			<a class={['pill', { soft: open === false }]} href={directions(place)} target="_blank" rel="noopener" onclick={onplan}>Open directions</a>
 			<a class="pill soft" href={ROOT}>Back to plaza³</a>
@@ -98,6 +100,7 @@
 	h2 ~ a.pill:first-of-type { margin-top: 20px; }
 	.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 	.two .pill { padding: 12px; }
+	.told { margin-top: 10px; }
 	.easy { margin-top: 16px; font-weight: 600; }
 	.quiet { margin-top: 4px; color: var(--quiet); }
 	@media (max-width: 899px) {

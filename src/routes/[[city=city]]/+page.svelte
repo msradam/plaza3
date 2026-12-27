@@ -9,6 +9,7 @@
 	import { only, suited, type Lean, type Moods } from '#lib/mood.ts';
 	import { MOMENT_KEYS, MOMENTS, type Eight } from '#lib/moments.ts';
 	import { opening, openNow } from '#lib/opening.ts';
+	import { holds } from '#lib/things.ts';
 	import { asking, pickTry, trying } from '#lib/tries.ts';
 	import {
 		about, arrive, beginning, blank, deal, due, few, followers, headline, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, miles, nearest, openFirst, pairs, planHref, reason, together,
@@ -114,7 +115,7 @@
 	const card = $derived.by(() => {
 		if (view !== 'card' || !place) return null;
 		if (at.get('go')) {
-			const name = at.get('try') ?? '', text = trying(name, place.kind);
+			const name = at.get('try') ?? '', text = trying(name, place);
 			return text ? { id: `${name}@${place.id}`, text, label: 'A little thing to try', by: 'A plaza³ suggestion', href: `${ROOT}?go=${place.id}&try=${name}`, story: undefined } : null;
 		}
 		if (!asked || 'waiting' in asked) return null;
@@ -135,10 +136,10 @@
 	const order = $derived(want && moods ? suited([...places.keys()], want, moods) : undefined);
 	/** Open ones for the list and the map: the kinds they named first, and nothing they said no to. */
 	const fits = $derived.by(() => {
-		const { kinds, refused, areas: near, avoid, borough } = asks;
+		const { kinds, refused, areas: near, avoid, borough, things, without } = asks;
 		const some = (order ?? []).flatMap((id) => {
 			const p = places.get(id);
-			return p && !refused.includes(p.kind) && !avoid.includes(p.area ?? '') && (!borough || borough.areas.includes(p.area ?? '')) && (!near.length || near.some(([, lng, lat]) => miles([lng, lat], p.at) <= 1)) && openNow(p.hours, now) ? [p] : [];
+			return p && !refused.includes(p.kind) && things.every((k) => holds(p, k)) && !without.some((k) => holds(p, k)) && !avoid.includes(p.area ?? '') && (!borough || borough.areas.includes(p.area ?? '')) && (!near.length || near.some(([, lng, lat]) => miles([lng, lat], p.at) <= 1)) && openNow(p.hours, now) ? [p] : [];
 		});
 		const named = some.filter((p) => kinds.includes(p.kind));
 		// The kinds that came later have no moods yet. Cafes are no answer to somebody who asked for a bar.
@@ -569,7 +570,7 @@
 				storyHref={hrefOf}
 				onsave={() => toggle(place.id)}
 				onshare={() => (story && place ? share(`${ROOT}?story=${story.id}`, `“${headline(story)}” ${place.name}`, place) : Promise.resolve(false))}
-				ontry={() => goto(`${ROOT}?go=${place.id}&try=${pickTry(place.kind, Math.random())}`)}
+				ontry={() => goto(`${ROOT}?go=${place.id}&try=${pickTry(place, Math.random())}`)}
 				onback={back}
 			/>
 		{/key}

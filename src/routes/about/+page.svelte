@@ -16,7 +16,10 @@
 
 	<h2 id="guess">How we guess your mood</h2>
 	<p>When you type what you are in the mood for, a list of about three thousand words is loaded into the page and adds up which of eight moods your words lean to. It is simple counting. It can be wrong, and you can press the other mood when two are close. What you type is never sent anywhere.</p>
-	<p>The places have moods too. For those we trained an open 0.8B model, once and offline. It learned from the average scores that two larger open models, Gemma and Muse, gave to public reviews from 2021. Then it read reviews of 2,500 of our cafés, bookshops, libraries and game cafés, and we kept only the averages. Bars, museums, galleries and record shops have no moods yet. It never sees what you type. No review text is on this site, and no model runs here. When a mood has no good match we pick from everything that is open.</p>
+	<p>The places have moods too. For those we trained an open 0.8B model, once and offline. It learned from the average scores that two larger open models, Gemma and Muse, gave to public reviews from 2021. Then it read reviews of 2,400 of our cafés, bookshops, libraries and game cafés, and we kept only the averages. Bars, museums, galleries and record shops have no moods yet. It never sees what you type. No review text is on this site, and no model runs here. When a mood has no good match we pick from everything that is open.</p>
+
+	<h2 id="mentioned">What people have mentioned</h2>
+	<p>A cat, a fireplace, a pool table. We counted words like these in public reviews from 2021 and before, with a fixed list and no AI. A thing is named only when at least three reviews of the same place bring it up, one of them from 2016 or later. It is a hint, not a promise: cats retire and couches wear out. We do not show the reviews, stars or who wrote them. Seats outside and wifi come from OpenStreetMap instead.</p>
 
 	<h2>How a place earns its dot</h2>
 	<p>Anybody can walk in, sit down and stay, without booking or belonging. We work that out from OpenStreetMap, so takeaway counters, chains, schools, members’ clubs and airports are left out, though a few mistakes will slip through. Many bars are 21 and over, and some museums charge, so the card says so. Outdoor chess tables are on the map but never picked, because nobody lists their hours.</p>
@@ -43,7 +46,7 @@
 	<h2>Sources</h2>
 	<ul>
 		<li>Places and map: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL, with tiles from <a href="https://openfreemap.org">OpenFreeMap</a>.</li>
-		<li>Moods of places: averages from Google Local Data 2021, UC San Diego (Li, Shang and McAuley 2022; Yan et al. 2023).</li>
+		<li>Moods of places and what people have mentioned: averages and counts from Google Local Data 2021, UC San Diego (Li, Shang and McAuley 2022; Yan et al. 2023).</li>
 		<li>The cover that changes while you type was inspired by <a href="https://github.com/anishfn/shapeshift">ShapeShift</a> by Anish Gupta.</li>
 	</ul>
 </main>

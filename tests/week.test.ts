@@ -10,9 +10,11 @@ import { CITIES, visit } from '../src/lib/city.ts';
 import type { Area, Kind, Place } from '../src/lib/data.ts';
 import { suited, only, type Moods } from '../src/lib/mood.ts';
 import { cityTime, openFor } from '../src/lib/opening.ts';
+import { holds } from '../src/lib/things.ts';
+import { trying } from '../src/lib/tries.ts';
 import { deal, miles, reason } from '../src/lib/ui.ts';
 
-const ASKED = ['', 'coffee', 'a library', 'chess', 'not a cafe', 'I dont want a cafe', 'books, no coffee', 'anywhere but a library', 'a bar', 'a museum', 'records', 'sober'];
+const ASKED = ['', 'coffee', 'a library', 'chess', 'not a cafe', 'I dont want a cafe', 'books, no coffee', 'anywhere but a library', 'a bar', 'a museum', 'records', 'sober', 'a fireplace', 'a bar with a pool table', 'no cats', 'coffee outside'];
 const KIND: Record<Kind, RegExp> = { book: /bookstore/, cafe: /cafe(?<!game cafe)/, library: /librar/, game: /game cafe/, bar: /\bbars?\b/, museum: /museum/, gallery: /galler/, music: /record store/, chess: /chess/ };
 let seed = 1;
 const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -20,7 +22,7 @@ const read = (f: string) => JSON.parse(readFileSync(`static/places/${f}.json`, '
 const middle = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1];
 
 test('a simulated week in seven cities', () => {
-	const count = { deals: 0, 'refused kinds dealt': 0, 'too far when one was near': 0, 'closing soon when another stayed open': 0, 'too short to go': 0, 'bars before five that nobody asked for': 0, 'chess tables, which have no hours': 0, 'reasons naming something unused': 0 };
+	const count = { deals: 0, 'refused kinds dealt': 0, 'refused things dealt': 0, 'things named that nobody mentioned': 0, 'things said to be nowhere that were near': 0, 'suggestions that do not suit the place': 0, 'too far when one was near': 0, 'closing soon when another stayed open': 0, 'too short to go': 0, 'bars before five that nobody asked for': 0, 'chess tables, which have no hours': 0, 'reasons naming something unused': 0 };
 	for (const { slug, name: city } of CITIES) {
 		visit(slug);
 		const { areas, places } = read(slug) as { areas: Area[]; places: Place[] }, moods = read(`${slug}-moods`) as Moods;
@@ -38,8 +40,12 @@ test('a simulated week in seven cities', () => {
 				if (!got) continue;
 				count.deals++;
 				const { place } = got, left = openFor(place.hours, now)!, away = area ? miles([area[1], area[2]], place.at) : 0;
-				const could = open.filter((x) => !(day && x.p.kind === 'bar') && !wants.refused.includes(x.p.kind) && (!area || miles([area[1], area[2]], x.p.at) <= 1)), same = could.filter((x) => !got.kind || wants.kinds.includes(x.p.kind));
+				const could = open.filter((x) => !(day && x.p.kind === 'bar') && !wants.refused.includes(x.p.kind) && (!area || miles([area[1], area[2]], x.p.at) <= 1)), same = could.filter((x) => (!got.kind || wants.kinds.includes(x.p.kind)) && got.things.every((k) => holds(x.p, k) && (k !== 'games' || ['cafe', 'bar', 'library'].includes(x.p.kind)))); // a bookstore sells games
 				if (wants.refused.includes(place.kind)) count['refused kinds dealt']++;
+				if (wants.without.some((k) => holds(place, k))) count['refused things dealt']++;
+				if (got.things.some((k) => !holds(place, k)) || got.lacking.some((k) => holds(place, k))) count['things named that nobody mentioned']++;
+				if (got.lacking.length && could.some((x) => (!wants.kinds.length || wants.kinds.includes(x.p.kind)) && wants.things.every((k) => holds(x.p, k)))) count['things said to be nowhere that were near']++;
+				if (!trying(got.name, place)) count['suggestions that do not suit the place']++;
 				if (day && place.kind === 'bar') count['bars before five that nobody asked for']++;
 				if (place.kind === 'chess') count['chess tables, which have no hours']++;
 				if (left < 45) count['too short to go']++;
@@ -47,7 +53,7 @@ test('a simulated week in seven cities', () => {
 				if (left < 90 && same.some((x) => x.left >= 90)) count['closing soon when another stayed open']++;
 				// What the words claim, checked against the place and not against what the dealer said about itself.
 				const says = reason(got, { ...wants, mood, city, has }), [claim] = says.replace(/^(?:We have no|We found no|You have seen the) .*?\. (?=Here is)/, '').split('. ');
-				const kinds = (Object.keys(KIND) as Kind[]).filter((k) => KIND[k].test(claim)), miss = says.startsWith('We ');
+				const kinds = (Object.keys(KIND) as Kind[]).filter((k) => KIND[k].test(claim)), miss = /^We (?!found (?:nowhere|no [\w ]+?) with )/.test(says);
 				const wrong = (claim.startsWith('Not') ? kinds.includes(place.kind) || kinds.some((k) => !wants.refused.includes(k)) : kinds.length > 0 && kinds.join() !== place.kind)
 					|| (kinds.length > 0 && !area && !wants.kinds.length && !wants.refused.length)
 					|| (miss && wants.kinds.some((k) => could.some((x) => x.p.kind === k)))

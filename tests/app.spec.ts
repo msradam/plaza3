@@ -37,6 +37,12 @@ test('a kind the city does not have is said before something else is given', asy
 	await open(page, '/la');
 	expect(await wish(page, 'chess')).toMatch(/^We have no game cafes in Los Angeles\. Here is a (cafe|library|bookstore|bar|museum|gallery|record store) instead\./);
 });
+test('a wish for a fireplace is met where people have mentioned one', async ({ page }) => {
+	await open(page, '/seattle');
+	expect(await wish(page, 'somewhere with a fireplace')).toMatch(/^People have mentioned a fireplace\./);
+	await expect(page).toHaveURL(/&try=thing-fire$/);
+	await expect(page.locator('.told')).toContainText('a fireplace');
+});
 test('somebody who keeps their location to themselves still gets a place', async ({ page }) => {
 	await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (_, no) => no?.({ code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError); });
 	await open(page);

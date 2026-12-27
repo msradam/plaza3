@@ -95,7 +95,7 @@ Real phones and screen readers have not been tested yet, and WebKit is close to 
 The eight moods come from a study of third places by Langlais and Vaux (2022). Two different things read them, and only the first one runs on the site.
 
 1. **What you type** is read in your browser with a list of 3,000 words. It is counting, not a neural network.
-2. **What suits a place** was worked out once, offline. We trained an open 0.8B model ([Intern-Decision-0.8B](https://huggingface.co/internlm/Intern-Decision-0.8B)) on public place reviews from 2021. Gemma 4 31B and Muse Glimmer 1.5 30B, two larger open models, scored 11,125 reviews, and the small model learned from their average. It then read at least ten reviews for each of 2,510 places in the seven cities. The site holds only the averages, 100 KB in all.
+2. **What suits a place** was worked out once, offline. We trained an open 0.8B model ([Intern-Decision-0.8B](https://huggingface.co/internlm/Intern-Decision-0.8B)) on public place reviews from 2021. Gemma 4 31B and Muse Glimmer 1.5 30B, two larger open models, scored 11,125 reviews, and the small model learned from their average. It then read at least ten reviews for each of 2,426 places in the seven cities. The site holds only the averages, 100 KB in all.
 
 This table compares each method with the average of the two larger models, on places none of them had seen in training. A 1.00 would be the same ranking.
 
@@ -109,19 +109,25 @@ This table compares each method with the average of the two larger models, on pl
 
 It measures agreement with two other models, not with people. How well short typed wishes are read has not been measured. Review text and model weights are not in this repository.
 
+## What people have mentioned
+
+A card can say "People have mentioned a fireplace", suggest "Sit near the fire, if it's lit", and a wish for a fireplace finds one. `classifier/things.py` counts 32 such things in the same public reviews with fixed word rules. No model is involved. At least three reviews of a place, and one in every 200, must bring a thing up, and one of them must be from 2016 or later. The result, place numbers and names of things, is in `scripts/things.json`. 1,569 places have at least one.
+
+A Google listing is only paired with a place on the map when it is close, has nearly the same name and is a fitting kind of business. Words such as "patio" can still be about the bar next door, and anything may have changed since 2021, so the site says "people have mentioned" and never "there is".
+
 ## Limits
 
 - Seven cities and 8,302 places: 4,420 cafés, 2,047 bars and pubs, 644 libraries, 397 bookshops, 262 galleries, 252 museums, 186 spots with outdoor chess tables, 84 record shops and 10 game cafés, 7 of them in New York.
 
-  | City | Places | With hours | With moods |
-  | --- | --- | --- | --- |
-  | New York | 3,594 | 2,493 | 830 |
-  | Seattle | 1,085 | 937 | 336 |
-  | Chicago | 963 | 551 | 337 |
-  | San Francisco | 921 | 609 | 383 |
-  | Los Angeles | 805 | 438 | 307 |
-  | Boston and Cambridge | 464 | 285 | 149 |
-  | Philadelphia | 470 | 368 | 158 |
+  | City | Places | With hours | With moods | With things people mentioned |
+  | --- | --- | --- | --- | --- |
+  | New York | 3,594 | 2,493 | 825 | 610 |
+  | Seattle | 1,085 | 937 | 319 | 268 |
+  | Chicago | 963 | 551 | 330 | 203 |
+  | San Francisco | 921 | 609 | 365 | 182 |
+  | Los Angeles | 805 | 438 | 296 | 145 |
+  | Boston and Cambridge | 464 | 285 | 143 | 79 |
+  | Philadelphia | 470 | 368 | 148 | 82 |
 
 - 5,681 places list opening hours. The rest are on the map but are never picked by Surprise me.
 - Late at night few places are open, so the same one can come up again.

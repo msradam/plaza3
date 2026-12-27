@@ -2,6 +2,7 @@
 	import { ROOT } from './city.ts';
 	import type { Place, Story } from './data.ts';
 	import { dated, opening } from './opening.ts';
+	import { mapped, mentioned } from './things.ts';
 	import { about, around, directions, heads, look, when, type Mine } from './ui.ts';
 	import Ask from './Ask.svelte';
 	import Cover from './Cover.svelte';
@@ -50,8 +51,13 @@
 		<h1 id="place-title" tabindex="-1" data-focus={story ? undefined : ''}>{place.name}</h1>
 		<p class="quiet">{about(place)}{place.street ? `, ${place.street}` : ''}</p>
 		<p class="quiet">{status ? [status, dated(place, now)].filter(Boolean).join('. ') : place.kind === 'chess' ? 'No hours listed. Bring your own pieces.' : 'Hours not listed. Check before you go.'}</p>
-		{#if heads(place)}<p class="quiet">{heads(place)}</p>{/if}
+		{#if heads(place) || mapped(place)}<p class="quiet">{[heads(place), mapped(place)].filter(Boolean).join(' ')}</p>{/if}
 		{#if site}<a class="link" href={site.href} rel="external noopener nofollow">{site.hostname.replace(/^www\./, '')}</a>{/if}
+
+		{#if place.has}
+			<p class="told">{mentioned(place, [], 8)}</p>
+			<p class="quiet">Older words, from 2021 or before. <a href="/about#mentioned">Where this comes from</a></p>
+		{/if}
 
 		{#if words && story && words[1] && (words[0] || words[2].length > 1)}
 			<p class="words" dir="auto">{words[0]}<mark style:background={paint}>{words[1]}</mark>{words[2]}</p>
@@ -111,6 +117,7 @@
 	.keep { display: flex; gap: 8px; right: 16px; }
 	.about h1 { font-size: clamp(30px, 4vw, 52px); margin-bottom: 8px; }
 	.quiet { color: var(--quiet); }
+	.told { margin-top: 14px; font-size: 19px; line-height: 1.35; }
 	.words { margin: 18px 0 6px; font-size: 21px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
 	.how { margin-top: 20px; padding: 18px 20px; border-radius: 24px; background: var(--soft); }
 	.how h2 { font-size: 17px; letter-spacing: 0; }

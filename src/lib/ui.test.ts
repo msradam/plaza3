@@ -91,10 +91,10 @@ test('seventy-two short things to try, and only ones that suit the place', () =>
 	assert.equal(all.length, 72);
 	assert.equal(new Set(all).size, 72);
 	for (const t of all) assert.ok(t.length < 60, t);
-	assert.equal(trying('book-3', 'book'), 'Find the tiniest book on one shelf.');
-	assert.equal(trying('any-2', 'cafe'), 'Count three shades of blue.');
-	for (const bad of ['book-3', 'cafe-0', 'cafe-9', 'cafe-1.5', 'toString-1', '', null]) assert.equal(trying(bad, 'cafe'), null, String(bad));
-	for (const kind of Object.keys(KINDS) as Kind[]) for (let r = 0; r < 1; r += 0.01) assert.ok(trying(pickTry(kind, r), kind));
+	assert.equal(trying('book-3', { kind: 'book' }), 'Find the tiniest book on one shelf.');
+	assert.equal(trying('any-2', { kind: 'cafe' }), 'Count three shades of blue.');
+	for (const bad of ['book-3', 'cafe-0', 'cafe-9', 'cafe-1.5', 'toString-1', '', null]) assert.equal(trying(bad, { kind: 'cafe' }), null, String(bad));
+	for (const kind of Object.keys(KINDS) as Kind[]) for (let r = 0; r < 1; r += 0.01) assert.ok(trying(pickTry({ kind }, r), { kind }));
 });
 test('only places surely open for a while are ever dealt', () => {
 	const p = (id: string, hours: string | undefined, kind: Place['kind'] = 'cafe', lng = -74): Place => ({ id, name: id, kind, at: [lng, 40.7], hours });
@@ -189,7 +189,7 @@ test('hours follow the clock of the city, and links stay in it', () => {
 });
 
 test('what somebody names or feels like shapes what is dealt', () => {
-	for (let r = 0; r < 1; r += 0.01) assert.ok(!['library-5', 'library-7'].includes(pickTry('library', r, 'playful_mood')));
+	for (let r = 0; r < 1; r += 0.01) assert.ok(!['library-5', 'library-7'].includes(pickTry({ kind: 'library' }, r, 'playful_mood')));
 	assert.equal(asking('book-3@n1', 'Unnameable Books'), 'Did you find the tiniest book at Unnameable Books?');
 	assert.equal(asking('0000-1', 'X'), 'Did you make it to X?');
 	const now = new Date('2026-12-21T14:00:00-05:00'), make = (id: string, kind: string) => ({ id, name: id, kind, at: [-74, 40.7], hours: 'Mo-Su 00:00-24:00' }) as never;

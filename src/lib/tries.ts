@@ -1,5 +1,6 @@
-import type { Kind } from './data.ts';
+import type { Kind, Place } from './data.ts';
 import type { Eight } from './moments.ts';
+import { doable, THINGS } from './things.ts';
 
 /** Little things to try, written by plaza³. They are ours: never a visitor's note, and never proof that anybody did them. Under 60 characters each. */
 type Tried = Exclude<Kind, 'chess'> | 'any';
@@ -42,9 +43,12 @@ export const TRIES: Record<Tried, string[]> = {
 	]
 };
 
-/** The words behind a name such as "book-3", if they suit the kind of place. */
-export function trying(name: string | null, kind: Kind): string | null {
-	const [of, n] = (name ?? '').split('-');
+/** What choosing something to try needs to know about a place. */
+type Here = Pick<Place, 'kind' | 'has'>;
+/** The words behind a name such as "book-3" or "thing-cat", if they suit the place. */
+export function trying(name: string | null, here: Here): string | null {
+	const { kind } = here, [of, n] = (name ?? '').split('-');
+	if (of === 'thing') return doable(here).includes(name!) ? THINGS[n].try! : null;
 	return of === kind || of === 'any' ? (TRIES[of as Tried]?.[Number(n) - 1] ?? null) : null;
 }
 /** How to ask about each of them afterwards, in the same order. The place's name comes next. */
@@ -61,15 +65,18 @@ const ASKS: typeof TRIES = {
 };
 /** "Did you find the tiniest book at Books Are Magic?" A plan that came from a note asks only whether they made it. */
 export function asking(plan: string, where: string): string {
-	const [of, n] = plan.split('@')[0].split('-'), did = Object.hasOwn(ASKS, of) ? ASKS[of as Tried][Number(n) - 1] : undefined;
+	const [of, n] = plan.split('@')[0].split('-'), did = of === 'thing' && Object.hasOwn(THINGS, n) ? THINGS[n].ask : Object.hasOwn(ASKS, of) ? ASKS[of as Tried][Number(n) - 1] : undefined;
 	return did ? `Did you ${did} at ${where}?` : `Did you make it to ${where}?`;
 }
 
 /** Things to do alone and in silence, which would be an odd answer to somebody who wants company. */
 const HUSH = new Set(['cafe-3', 'library-5', 'library-7', 'museum-4', 'gallery-7']);
 const COMPANY = new Set<Eight | null>(['playful_mood', 'communication_activity', 'relationship_initiation', 'equalizer', 'people_over_place']);
-/** A name for something to try at this kind of place. Three times in four it is one made for the kind. `r` is from 0 up to 1. */
-export function pickTry(kind: Kind, r: number, mood: Eight | null = null): string {
+/** A name for something to try at this place. What they asked for comes first. Otherwise it is about something people have mentioned there two times in three, when there is any, and then three times in four one made for the kind. `r` is from 0 up to 1. */
+export function pickTry(here: Here, r: number, mood: Eight | null = null, things: string[] = []): string {
+	const { kind } = here, own = doable(here), asked = own.filter((k) => things.includes(k.slice(6))), some = asked.length ? asked : own, much = asked.length ? 1 : some.length ? 2 / 3 : 0;
+	if (r < much) return some[Math.floor((r / much) * some.length)];
+	r = (r - much) / (1 - much);
 	const of = r < 0.75 && kind !== 'chess' ? kind : 'any', part = r < 0.75 ? r / 0.75 : (r - 0.75) / 0.25;
 	const names = TRIES[of].map((_, i) => `${of}-${i + 1}`).filter((n) => !(COMPANY.has(mood) && HUSH.has(n)));
 	return names[Math.floor(part * names.length)];
