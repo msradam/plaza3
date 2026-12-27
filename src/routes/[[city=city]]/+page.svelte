@@ -17,7 +17,7 @@
 	} from '#lib/ui.ts';
 	import Card from '#lib/Card.svelte';
 	import Feed, { type Item } from '#lib/Feed.svelte';
-	import MapView from '#lib/Map.svelte';
+	import MapView from '#lib/MapView.svelte';
 	import PlacePage from '#lib/PlacePage.svelte';
 	import PlaceSearch from '#lib/PlaceSearch.svelte';
 	import Rows, { type Row } from '#lib/Rows.svelte';
@@ -267,6 +267,7 @@
 		plans = plans.filter((p) => p.id !== id);
 		keepPlans(plans);
 		if (view === 'card') await goto(ROOT);
+		else await refocus('main [data-focus]');
 		said = 'That plan is finished';
 	}
 	/** Opens a string, and brings both its ends clear of the panel. */
@@ -675,7 +676,7 @@
 	.row { display: flex; flex-wrap: wrap; gap: 10px; }
 	.lit { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-weight: 600; }
 	.lit i { flex: none; width: 16px; height: 16px; border: 2.5px solid var(--ink); border-radius: 50%; }
-	.strings { position: absolute; z-index: 2; left: 16px; bottom: 40px; width: min(320px, calc(100% - 32px)); max-height: calc(100% - 180px); overflow: auto; padding: 14px 18px; border-radius: 24px; background: #fff; }
+	.strings { position: absolute; z-index: 2; left: 16px; bottom: 40px; width: min(320px, calc(100% - 32px)); max-height: calc(100% - 232px); overflow: auto; padding: 14px 18px; border-radius: 24px; background: #fff; }
 	.strings h2 { font-size: 24px; }
 	.strings p { font-weight: 600; }
 	.strings .quiet { font-weight: 450; }

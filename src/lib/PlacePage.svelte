@@ -6,7 +6,7 @@
 	import { about, around, directions, heads, look, when, type Mine } from './ui.ts';
 	import Cover from './Cover.svelte';
 	import Feed, { type Item } from './Feed.svelte';
-	import MapView from './Map.svelte';
+	import MapView from './MapView.svelte';
 	import Rows, { type Row } from './Rows.svelte';
 
 	type Props = {

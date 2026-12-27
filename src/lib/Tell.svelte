@@ -9,7 +9,7 @@
 	import Art from './Art.svelte';
 	import Cover from './Cover.svelte';
 	import Feed, { type Item } from './Feed.svelte';
-	import MapView from './Map.svelte';
+	import MapView from './MapView.svelte';
 	import PlaceSearch from './PlaceSearch.svelte';
 
 	type Props = {

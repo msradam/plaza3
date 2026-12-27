@@ -6,7 +6,7 @@
 <script lang="ts">
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import type { GeoJSONSource, Map as MapLibre, StyleSpecification } from 'maplibre-gl';
 	import { CITY, ROOT } from './city.ts';
 	import type { Area, Place, Story } from './data.ts';
@@ -43,6 +43,8 @@
 	let failed = $state(false);
 	let hovering = $state('');
 	let fresh = true;
+	/** Wider than it is tall. Turning a tablet moves the ends of an open string off the screen, so they are framed again. */
+	let wide = $state(false), was = false;
 	/** Loads the library and draws the map. Set once the page is ready. */
 	let start: () => void = () => {};
 
@@ -158,6 +160,8 @@
 					minZoom: 8, maxBounds: [[CITY.frame[0][0] - 1.5, CITY.frame[0][1] - 0.7], [CITY.frame[1][0] + 1.5, CITY.frame[1][1] + 0.7]], attributionControl: false, interactive: !focus, dragRotate: false, pitchWithRotate: false
 				});
 				const m = made;
+				was = wide = box.clientWidth > box.clientHeight;
+				m.on('resize', () => (wide = box.clientWidth > box.clientHeight));
 				m.addControl(new gl.AttributionControl({ compact: false, customAttribution: focus ? undefined : 'Places from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }));
 				m.on('style.load', () => (map = m));
 				// Streets may fail to arrive. The places are ours and still draw, so only the console hears about it.
@@ -219,7 +223,9 @@
 		map?.setPaintProperty('lit', 'circle-color', glow);
 	});
 	$effect(() => {
-		if (!map || !show?.length) return;
+		const turned = wide !== was;
+		was = wide;
+		if (!map || !show?.length || (turned && !untrack(() => picked))) return;
 		// Coming back from a place, the map already stands where these were shown, or where it was moved to since.
 		const same = fresh && left?.show === JSON.stringify(show);
 		fresh = false;
