@@ -141,9 +141,14 @@ test('neighborhoods are read the way people name them, and what was refused stay
 		['I don’t particularly want a bar', '|bar||||'], ['I do not at all want a bar', '|bar||||'], ['no thanks to bars', '|bar||||'], ['no bars museums galleries', '|bar,museum,gallery||||'], ['no dogs cats', '|||cat,dogs||'], ['no coffee bookstore pls', 'book|cafe||||'],
 		// A change of mind takes back only what it names.
 		['no bars, wait no museums either', '|bar,museum||||'], ['no bars or wait no cafes', '|cafe,bar||||'], ['no bars, i mean no cafes either', '|bar,cafe||||'], ['no dogs, make it a cafe with wifi', 'cafe||wifi|dogs||'], ['not in Harlem, I mean not in SoHo', '|||||Harlem,SoHo'], ['a bar wait no a cafe', 'cafe|||||'],
+		// What a second look at these rules found.
+		['a cafe near Harlem but not in Harlem', 'cafe||||Harlem|Harlem'], ['it doesn’t have to be a museum or a bar', '|||||'], ['doesn’t have to be a cafe or bar', '|||||'], ['a cafe, I don’t want to leave Harlem', 'cafe||||Harlem|'], ['without leaving Harlem', '||||Harlem|'], ['can’t leave Midtown', '||||Midtown|'], ['not very far from Midtown', '||||Midtown|'],
+		['I don’t have much time need a coffee', 'cafe|||||'], ['no energy need coffee', 'cafe|||||'], ['not feeling lonely want a bar', 'bar|||||'], ['not a family place want a bar', 'bar|||||'], ['I want a Corona', '|||||'], ['watch the Sunset', '|||||', 'sf'], ['on a Mission for coffee', 'cafe|||||', 'sf'],
+		['coffee not far from the loop', 'cafe||||The Loop|', 'chicago'], ['coffee not far from the mission', 'cafe||||Mission|', 'sf'], ['near the mission cafe', 'cafe||||Mission|', 'sf'], ['coffee with a friend soho', 'cafe||||SoHo|'], ['a big game cafe', 'game|||||'],
 		// Words that only look like a kind or a thing.
 		['a bar to watch the game', 'bar|||||'], ['hot dog', '|||||'], ['sushi bar', '|||||'], ['a bar near the library', 'bar|||||'], ['lunch before the museum', '|||||'], ['cafe with board games', 'game,cafe||games|||']
 	]) assert.equal(all(text, city), want, text);
+	assert.ok(ask('not far from me').near);
 	const but = ask('a bar in williamsburg not brooklyn', areas.nyc);
 	assert.deepEqual([but.areas[0][0], but.avoid.includes('Williamsburg'), but.avoid.includes('Bushwick')], ['Williamsburg', false, true]);
 	assert.equal(unknown('coffee in west hollywood', ask('coffee in west hollywood', areas.la), 'Los Angeles'), 'West Hollywood');
