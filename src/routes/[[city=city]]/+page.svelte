@@ -7,7 +7,7 @@
 	import Cities from '#lib/Cities.svelte';
 	import { loadReader, NOTHING, only, suited, type Lean, type Moods } from '#lib/mood.ts';
 	import { MOMENT_KEYS, MOMENTS, type Eight } from '#lib/moments.ts';
-	import { isHoliday, opening, openNow, unsure } from '#lib/opening.ts';
+	import { guess, isHoliday, openLikely, opening, openNow, unsure } from '#lib/opening.ts';
 	import { holds } from '#lib/things.ts';
 	import { pickTry, trying } from '#lib/tries.ts';
 	import {
@@ -30,6 +30,9 @@
 
 	let places = $state.raw(new Map(given.places.map((p) => [p.id, p])));
 	let areas = $state.raw<Area[]>([]);
+	let marks = $state.raw<Area[]>([]);
+	/** Every name that a wish may steer by. */
+	const known = $derived([...areas, ...marks]);
 	let approved = $state.raw<Story[]>(given.stories ?? []);
 	let mine = $state.raw<Mine[]>([]);
 	let saved = $state.raw<string[]>([]);
@@ -158,7 +161,7 @@
 	$effect(() => { if (want && !moods) needMoods(); });
 	let reader = $state.raw<Awaited<ReturnType<typeof loadReader>> | null>(null);
 	$effect(() => { if (wish.trim() && !reader) loadReader().then((r) => { reader = r; }, () => {}); });
-	const asks = $derived(reader ? reader.ask(wish, areas) : NOTHING);
+	const asks = $derived(reader ? reader.ask(wish, known) : NOTHING);
 	/** Places by how well they suit the mood. */
 	const order = $derived(want && moods ? suited([...places.keys()], want, moods) : undefined);
 	/** Open ones for the list and the map: the kinds they named first, and nothing they said no to. */
@@ -166,7 +169,7 @@
 		const { kinds, refused, areas: near, avoid, borough, things, without } = asks;
 		const some = (order ?? []).flatMap((id) => {
 			const p = places.get(id);
-			return p && !refused.includes(p.kind) && things.every((k) => holds(p, k)) && !without.some((k) => holds(p, k)) && !(avoid.length && (!p.area || avoid.includes(p.area))) && (!borough || borough.areas.includes(p.area ?? '')) && (!near.length || near.some(([, lng, lat]) => miles([lng, lat], p.at) <= 1)) && openNow(p.hours, now) ? [p] : [];
+			return p && !refused.includes(p.kind) && things.every((k) => holds(p, k)) && !without.some((k) => holds(p, k)) && !(avoid.length && (!p.area || avoid.includes(p.area))) && (!borough || borough.areas.includes(p.area ?? '')) && (!near.length || near.some(([, lng, lat]) => miles([lng, lat], p.at) <= 1)) && openLikely(p, now) ? [p] : [];
 		});
 		const named = some.filter((p) => kinds.includes(p.kind));
 		// The kinds that came later have no moods yet. Cafes are no answer to somebody who asked for a bar.
@@ -179,11 +182,13 @@
 	const threads = $derived(pairs(local));
 	const pair = $derived(threads.find((t) => t.id === picked));
 	const near = $derived(me ? nearest(places.values(), me, now) : null);
+	const hoursOf = (p: Place, at: Date) => opening(p.hours, at) ?? guess(p, at) ?? unsure(p, at);
+	const holiday = $derived(isHoliday(now)), open = $derived(holiday ? 'Usually open now' : 'Open now');
 	const nearRows = $derived((near?.found ?? []).slice(0, limit).map(({ place: p, far }): Row => {
 		const s = all.find((x) => x.place_id === p.id);
 		return {
 			id: p.id, href: s ? `${ROOT}?story=${s.id}` : `${ROOT}?place=${p.id}`, paint: look(p.kind, s?.id ?? p.id).paint, kind: p.kind, title: p.name,
-			more: [about(p), [far < 0.1 ? 'Under 0.1 miles' : `${far.toFixed(1)} miles`, opening(p.hours, now) ?? unsure(p.hours)].join('. '), s ? `“${headline(s)}”${s.example ? ' Made-up example' : ''}` : ''].filter(Boolean)
+			more: [about(p), [far < 0.1 ? 'Under 0.1 miles' : `${far.toFixed(1)} miles`, hoursOf(p, now)].join('. '), s ? `“${headline(s)}”${s.example ? ' Made-up example' : ''}` : ''].filter(Boolean)
 		};
 	}));
 	const first = $derived((at.get('leave') === 'joined' || at.get('leave') === 'same') && asked && !('waiting' in asked) ? asked : null);
@@ -346,7 +351,7 @@
 			const from = away || (asks.borough && !close) ? null : me, wants = { ...asks, mood, order, from, ...(close && from && { areas: [], borough: undefined }) };
 			const found = deal(places.values(), new Date(), { ...wants, not: dealt });
 			const strange = reader?.unknown(wish, asks, CITY.name), plain = !!reader?.plainly(asks);
-			const lost = near && !from ? (me ? `You are not in ${CITY.name}, so this is from anywhere in it.` : `We do not know where you are, so this is from all of ${CITY.name}.`) : strange && !(close && from) ? `We only know neighborhoods, and not “${strange}”, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain ? 'Not sure what that means, but here is somewhere.' : '';
+			const lost = near && !from ? (me ? `You are not in ${CITY.name}, so this is from anywhere in it.` : `We do not know where you are, so this is from all of ${CITY.name}.`) : strange && !(close && from) ? `We do not know where “${strange}” is, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain ? 'Not sure what that means, but here is somewhere.' : '';
 			const says = found ? [lost, reason(found, { ...wants, city: CITY.name, has: new Set([...places.values()].map((p) => p.kind)) })].filter(Boolean).join(' ') : '';
 			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined } : null;
 			// The word list may have come since, so only the first card says it did not.
@@ -407,7 +412,7 @@
 		trouble = [];
 		const note = (e: unknown) => { const says = e instanceof Error ? e.message : 'Something did not load.'; if (!trouble.includes(says)) trouble.push(says); };
 		await Promise.all([
-			areas.length || loadPlaces().then((c) => { areas = c.areas; places = c.places; }).catch(note).finally(() => (placesDone = true)),
+			areas.length || loadPlaces().then((c) => { areas = c.areas; marks = c.marks; places = c.places; }).catch(note).finally(() => (placesDone = true)),
 			want && !moods ? needMoods() : null,
 			storiesDone && approved.length ? null : loadStories().then((s) => (approved = s)).catch(note).finally(() => (storiesDone = true))
 		]);
@@ -432,7 +437,10 @@
 
 	/** Only New York has enough game cafés on the map to promise one. */
 	const KINDS = 'Cafés, bookshops, bars, museums and record shops';
+	const CHECK = 'It’s a holiday, so check the hours before you go.';
 	const TAGLINE = 'A little thing to try, somewhere you can walk in.';
+	/** The picture of a shared card or place. */
+	const pictured = $derived(!place || !['card', 'place'].includes(view) ? null : card && !card.story ? `/card.png?go=${place.id}&try=${at.get('try')}` : `/card.png?place=${place.id}`);
 	/** What a link to this page says about itself. Only what is public is ever in it. */
 	const head = $derived.by(() => {
 		const root = { title: 'plaza³', says: `${TAGLINE} ${KINDS} around ${CITY.name}.`, path: ROOT, hide: false };
@@ -458,10 +466,10 @@
 	<meta property="og:title" content={head.title} />
 	<meta property="og:description" content={head.says} />
 	<meta property="og:url" content={page.url.origin + head.path} />
-	<meta property="og:image" content="{page.url.origin}/og.png" />
+	<meta property="og:image" content="{page.url.origin}{pictured ?? '/og.png'}" />
 	<meta property="og:image:width" content="1200" />
 	<meta property="og:image:height" content="630" />
-	<meta property="og:image:alt" content="plaza³. A little thing to try. A real place to try it." />
+	<meta property="og:image:alt" content={pictured && place ? `${card && !card.story ? `${card.text} ` : ''}${place.name}, ${about(place)}, ${CITY.name}` : 'plaza³. A little thing to try. A real place to try it.'} />
 	<meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 
@@ -504,7 +512,7 @@
 				<h1 tabindex="-1" data-focus>A little thing to try. A real place to try it.</h1>
 				<p class="line">{KINDS} around {CITY.name}. No big plan required.</p>
 			</div>
-			<Wish bind:text={wish} {areas} {mood} busy={dealing} onread={(want, mood, deaf) => (typed = { want, mood, deaf })} onsurprise={surprise} />
+			<Wish bind:text={wish} areas={known} {mood} busy={dealing} onread={(want, mood, deaf) => (typed = { want, mood, deaf })} onsurprise={surprise} />
 			<div class="also">
 				<a class="pill soft" href="{ROOT}?view=map">Browse the map</a>
 				<Cities />
@@ -518,16 +526,17 @@
 		</nav>
 		{#if mood && fits.length}
 			<section class="fits" aria-labelledby="fits">
-				{#key mood}<h2 id="fits">Open now, {MOMENTS[mood].good}</h2>{/key}
-				<p class="quiet">Our best guess. <a href="/about#guess">How we guess</a></p>
-				<Rows rows={fits.slice(0, 4).map((p) => ({ id: p.id, href: `${ROOT}?place=${p.id}`, paint: MOOD_LOOK[mood].paint, kind: p.kind, title: p.name, more: [[about(p), opening(p.hours, now)].filter(Boolean).join('. ')] }))} />
+				{#key mood}<h2 id="fits">{open}, {MOMENTS[mood].good}</h2>{/key}
+				<p class="quiet">{holiday ? CHECK : ''} Our best guess. <a href="/about#guess">How we guess</a></p>
+				<Rows rows={fits.slice(0, 4).map((p) => ({ id: p.id, href: `${ROOT}?place=${p.id}`, paint: MOOD_LOOK[mood].paint, kind: p.kind, title: p.name, more: [`${about(p)}. ${hoursOf(p, now)}`] }))} />
 				<a class="pill soft" href="{ROOT}?view=map{moment ? `&moment=${moment}` : ''}">See them on the map</a>
 			</section>
 		{/if}
 		{#if !mood && starters.length}
 			<section class="fits" aria-labelledby="starters">
-				<h2 id="starters">Open now around {CITY.name}</h2>
-				<Rows rows={starters.map((p) => ({ id: p.id, href: `${ROOT}?place=${p.id}`, paint: look(p.kind, p.id).paint, kind: p.kind, title: p.name, more: [[about(p), opening(p.hours, asOf)].filter(Boolean).join('. ')] }))} />
+				<h2 id="starters">{open} around {CITY.name}</h2>
+				{#if holiday}<p class="quiet">{CHECK}</p>{/if}
+				<Rows rows={starters.map((p) => ({ id: p.id, href: `${ROOT}?place=${p.id}`, paint: look(p.kind, p.id).paint, kind: p.kind, title: p.name, more: [`${about(p)}. ${hoursOf(p, asOf)}`] }))} />
 			</section>
 		{/if}
 		{#if local.length}
@@ -602,7 +611,7 @@
 				{:else if finding === 'failed'}<p>We could not find where you are. Search for a neighborhood instead.</p>
 				{:else if away}<p>{closer ? `You look closer to ${closer.name}.` : `plaza³ is not where you are yet. You can still explore ${CITY.name} from here.`}</p>
 				{:else if near && !near.sure}<p>{isHoliday(now) ? 'It’s a holiday, so we can’t be sure what is open near here.' : 'Nothing near here is open right now, as far as we know.'}</p>
-				{:else if near}<p>Open now, nearest first.</p>{/if}
+				{:else if near}<p>{open}, nearest first. {holiday ? CHECK : ''}</p>{/if}
 			</div>
 			{#if away}
 				{#if closer}<a class="pill" data-sveltekit-reload href={rootOf(closer)}>Go to {closer.name}</a>{/if}
@@ -624,7 +633,7 @@
 		<div class="find">
 			<PlaceSearch {places} {areas} label="Find a place or neighborhood" onpick={(id) => id && goto(`${ROOT}?place=${id}`)} onarea={area} />
 			{#if !mood}<Cities view="map" />{/if}
-			{#if mood && fits.length}<p class="lit"><i style:background={MOOD_LOOK[mood].paint}></i>Open now, {MOMENTS[mood].good}</p>{/if}
+			{#if mood && fits.length}<p class="lit"><i style:background={MOOD_LOOK[mood].paint}></i>{open}, {MOMENTS[mood].good}</p>{/if}
 		</div>
 		<MapView
 			{places} {areas} stories={all} {now} pairs={threads} {picked} lit={mood ? fits.map((p) => p.id) : []} glow={mood ? MOOD_LOOK[mood].paint : undefined}

@@ -10,13 +10,14 @@ No account, no ratings, no tracking.
 
 ## What it does
 
-- **Surprise me** only picks places whose opening hours we can read and that stay open for at least 45 minutes more, or 90 when there is a choice. Holidays and unclear hours count as unknown, so those places are never picked.
+- **Surprise me** only picks places whose opening hours we can read and that stay open for at least 45 minutes more, or 90 when there is a choice. Places with unclear hours are never picked. On a public holiday it goes by the usual hours, leaves out libraries and places that say they close, and tells you to check first.
 - **Nearby** does the same from where you are standing, usually within a mile. The device is asked where it is only when you press it, and the answer stays in the page.
-- **What are you in the mood for?** The cover repaints itself as you type, and open places that fit light up in a list and on the map. It knows this city's neighborhoods, so "coffee in Harlem" stays within a mile of Harlem when it can, and "not a cafe" never gives a cafe. The card then says only what had a part in the choice.
+- **What are you in the mood for?** The cover repaints itself as you type, and open places that fit light up in a list and on the map. It knows this city's neighborhoods, so "coffee in Harlem" stays within a mile of Harlem when it can, and about twenty landmarks in each, so "a bar near the High Line" works too, and "not a cafe" never gives a cafe. The card then says only what had a part in the choice.
 - **Bars** say that they may be 21 and over, and before five in the afternoon nobody is sent to one without asking. **Museums** say that entry may cost money, unless the map knows. **Outdoor chess tables** are only on the map, since nobody lists their hours.
 - **Seven cities**, each at its own address, such as `/la`. Opening hours follow that city's clock. A link to a place opens in the right city, and Near me says when you are closer to another one.
 - **The little models** are drawn by `node scripts/sprites.ts` from shapes in that file, into small pixel sheets. The site plays them as pictures, so there is no 3D library to download. They move for about five seconds, or when pointed at, and stay still for people who ask their device for less motion.
 - **Little plans** stay on your device until you finish with them.
+- **Shared links** have a picture with the suggestion and the place in it. The server draws it with `src/lib/server/picture.ts`, from the same models and letters, and only from words that are already in this repository.
 - **Notes** are one or two sentences. A person checks each one before it is public.
 - **Strings** on the map join two real notes when one followed the other to the same kind of moment in a second place. Made-up examples say so and never get a string.
 

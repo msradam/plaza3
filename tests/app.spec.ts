@@ -238,11 +238,33 @@ test('places that fit a mood are lit on the map they are shown on', async ({ pag
 	await expect(page.locator('.find .lit')).toHaveText('Open now, for a laugh');
 });
 
-test('a holiday is named when nothing can be picked', async ({ page }) => {
+test('a holiday goes by the usual hours and says to check them', async ({ page }) => {
 	await page.clock.setFixedTime(new Date('2027-01-18T14:00:00-05:00'));
 	const places = page.waitForResponse(/\/places\/nyc\.json$/);
 	await page.goto('/');
 	await places;
 	await page.getByRole('button', { name: 'Surprise me', exact: true }).click();
-	await expect(page.getByRole('heading', { name: 'It’s a holiday, so we can’t be sure what is open.' })).toBeVisible();
+	await expect(page.locator('.card .step')).toContainText(/Usually open .*Holiday hours may differ, so check before you go/);
+});
+
+test('a wish may name a landmark', async ({ page }) => {
+	const places = page.waitForResponse(/\/places\/nyc\.json$/);
+	await page.goto('/');
+	await places;
+	await page.getByRole('textbox').first().fill('coffee near Times Square');
+	await page.locator('form.wish button.pill:not(.white)').click();
+	await expect(page.locator('.card .plan')).toHaveText(/^A cafe near Times Square\./);
+});
+
+test('a shared link has a picture of its own, made only from our own words', async ({ page, request }) => {
+	await page.goto('/?go=n12480632409&try=book-3');
+	const picture = (await page.locator('meta[property="og:image"]').getAttribute('content'))!;
+	expect(picture).toContain('/card.png?go=n12480632409&try=book-3');
+	await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute('content', /^Find the tiniest book on one shelf\. McNally Jackson, /);
+	const drawn = await request.get(picture), body = await drawn.body();
+	expect(drawn.headers()['content-type']).toBe('image/png');
+	expect([body.readUInt32BE(16), body.readUInt32BE(20)]).toEqual([1200, 630]);
+	for (const bad of ['go=n12480632409&try=Buy+this', 'go=nobody&try=book-3', 'place=nobody', '']) expect((await request.get(`/card.png?${bad}`, { maxRedirects: 0 })).headers().location, bad).toBe('/og.png');
+	await page.goto('/');
+	await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /\/og\.png$/);
 });

@@ -10,6 +10,7 @@ import { lean } from './read.ts';
 
 const words = raw as unknown as Words;
 const areas = Object.fromEntries(CITIES.map((c) => [c.slug, JSON.parse(readFileSync(`static/places/${c.slug}.json`, 'utf8')).areas as Area[]]));
+const marks = Object.fromEntries(CITIES.map((c) => [c.slug, JSON.parse(readFileSync(`static/places/${c.slug}.json`, 'utf8')).marks as Area[]]));
 const near = (text: string, city = 'nyc') => ask(text, areas[city]).areas.map((a) => a[0]);
 const mood = (text: string, city = 'nyc') => settle(CALM, lean(text, words, areas[city])).mood;
 
@@ -159,4 +160,21 @@ test('neighborhoods are read the way people name them, and what was refused stay
 	const but = ask('a bar in williamsburg not brooklyn', areas.nyc);
 	assert.deepEqual([but.areas[0][0], but.avoid.includes('Williamsburg'), but.avoid.includes('Bushwick')], ['Williamsburg', false, true]);
 	assert.equal(unknown('coffee in west hollywood', ask('coffee in west hollywood', areas.la), 'Los Angeles'), 'West Hollywood');
+});
+test('landmarks are places to look around, and never get in the way of a neighborhood', () => {
+	const all = (text: string, city = 'nyc') => { const a = ask(text, [...areas[city], ...marks[city]]); return [a.kinds, a.refused, a.areas.map((x) => x[0]), a.avoid].map((x) => x.join()).join('|'); };
+	for (const [text, want] of [
+		['coffee near Times Square', 'cafe||Times Square|'], ['coffee near times sq', 'cafe||Times Square|'], ['a bar by the Brooklyn Museum', 'bar||The Brooklyn Museum|'],
+		['a bar near the High Line', 'bar||The High Line|'], ['tea near the Met', 'cafe||The Met|'], ['a bookshop near Grand Central', 'book||Grand Central|'],
+		['somewhere quiet near Washington Square Park', '||Washington Square Park|'], ['I met a friend', '|||'], ['a museum in Brooklyn', null]
+	] as const) want === null ? assert.ok(all(text).startsWith('museum|')) : assert.equal(all(text), want, text);
+	for (const c of CITIES) {
+		const every = [...areas[c.slug], ...marks[c.slug]];
+		for (const a of areas[c.slug]) assert.deepEqual(ask(`coffee in ${a[0]}`, every).areas.map((x) => x[0]), [a[0]], `${c.slug}: ${a[0]}`);
+		for (const m of marks[c.slug]) for (const name of [m[0], ...(m[4] ?? [])]) {
+			assert.deepEqual(ask(`coffee near ${name}`, every).areas.map((x) => x[0]), [m[0]], `${c.slug}: ${name}`);
+			assert.ok(areas[c.slug].some((a) => a[0] === m[5]), `${m[0]} is in ${m[5]}`);
+		}
+	}
+	assert.equal(all('not near Times Square').split('|')[3], marks.nyc.find((m) => m[0] === 'Times Square')![5]);
 });

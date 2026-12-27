@@ -1,7 +1,7 @@
 /** Builds the little low-poly things and draws them, frame by frame, into static/art/*.png. Usage: node scripts/sprites.ts [NAME ...]
  * Every sheet is one column of frames, and its first frame is the thing at rest. No library, so the same shapes always give the same pictures. */
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { crc32, deflateSync } from 'node:zlib';
+import { png as pack } from '../src/lib/server/png.ts';
 import { FRAMES, MARK, MARKS, SIZE, TURNS } from '../src/lib/sprites.ts';
 
 type V = [number, number, number];
@@ -199,10 +199,8 @@ function png(pixels: number[][], w: number): Buffer {
 	const h = pixels.length / w, colors = new Map<string, number>(), raw = Buffer.alloc((w + 1) * h);
 	pixels.forEach((p, i) => { const k = p.join(); if (!colors.has(k)) colors.set(k, colors.size); raw[floor(i / w) * (w + 1) + (i % w) + 1] = colors.get(k)!; });
 	if (colors.size > 256) throw new Error(`${colors.size} colors`);
-	const all = [...colors.keys()].map((k) => k.split(',').map(Number)), head = Buffer.alloc(13);
-	head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head.set([8, 3, 0, 0, 0], 8);
-	const part = (name: string, data: Buffer) => { const body = Buffer.concat([Buffer.from(name), data]), size = Buffer.alloc(4), sum = Buffer.alloc(4); size.writeUInt32BE(data.length); sum.writeUInt32BE(crc32(body)); return Buffer.concat([size, body, sum]); };
-	return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), part('IHDR', head), part('PLTE', Buffer.from(all.flatMap((c) => c.slice(0, 3)))), part('tRNS', Buffer.from(all.map((c) => c[3]))), part('IDAT', deflateSync(raw, { level: 9 })), part('IEND', Buffer.alloc(0))]);
+	const all = [...colors.keys()].map((k) => k.split(',').map(Number));
+	return pack(w, h, 3, raw, [['PLTE', Buffer.from(all.flatMap((c) => c.slice(0, 3)))], ['tRNS', Buffer.from(all.map((c) => c[3]))]]);
 }
 
 const OUT = new URL('../static/art/', import.meta.url);

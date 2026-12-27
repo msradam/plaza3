@@ -43,7 +43,7 @@
 	const { paint, drawing } = $derived(look(place.kind, seed, tint));
 	const status = $derived(opening(place.hours, now));
 	const open = $derived(openNow(place.hours, now));
-	const hours = $derived(open ? status!.replace('Open ', 'Open now, ') : open === false ? `Closed now. ${status!.replace('Closed now. ', '')}` : unsure(place.hours));
+	const hours = $derived(open ? status!.replace('Open ', 'Open now, ') : open === false ? `Closed now. ${status!.replace('Closed now. ', '')}` : unsure(place, now));
 	const address = $derived([place.street, place.area].filter(Boolean).join(', '));
 	/** Which card's link is on the clipboard. */
 	const link = $derived(`${place.id} ${text}`);

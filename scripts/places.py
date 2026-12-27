@@ -60,6 +60,7 @@ assert plain("Th-Su 11:00-18:00; Jan 1 off, Jun 19 off, Dec 24-25 off") == "Th-S
 THINGS = json.loads(f.read_text()) if (f := ROOT / "scripts/things.json").exists() else {}   # what people have mentioned at each place, from classifier/things.py
 LEFT_OUT = {i for some in json.loads((ROOT / "scripts/left-out.json").read_text()).values() for i in some}   # looked at one by one: no rule here finds them, and they are no place to wander into
 WRONG_HOURS = {"n5457035870", "w439036343", "n13563215324", "n6925129153", "w1106481263", "n9439993879", "n13088669685", "n5567714035", "n1949982645", "n6030861392", "n4843833623", "n3985401493", "n2547241713", "n12047551069", "n2396891149", "w87325391", "n6680708848", "n4161865223", "n11918740847"}   # hours nobody could mean, such as a bakery open until three in the morning, a bar that never closes where the law says it must, a gallery open every day of the week, or a summer museum in winter
+MARKS = json.loads((ROOT / "scripts/landmarks.json").read_text())   # parks, stations and sights people steer by: name, where it is, and what else it is called. Positions from Wikipedia
 BLOCKED = json.loads(f.read_text()) if (f := ROOT / "scripts/blocked-links.json").exists() else {}   # websites scripts/links.py found taken over or parked
 
 PLACES = '''nwr["shop"="books"](area.a);nwr["amenity"="cafe"](area.a);nwr["amenity"="library"](area.a);nwr["shop"="games"](area.a);
@@ -235,6 +236,7 @@ def build(slug, name, zone, ids):
         if re.match(r"https?://", site) and p["id"] not in BLOCKED: p["site"] = site
         if kind == "cafe" and t.get("opening_hours:cafe"): t = t | {"opening_hours": t["opening_hours:cafe"]}   # the rest is a laundry's
         if t.get("opening_hours") and not slip(t["opening_hours"], kind) and pid not in WRONG_HOURS: p |= {"hours": plain(t["opening_hours"]), **age(e)}
+        if "hours" in p and re.search(r"\bPH\b[^;]*\b(off|closed)\b", t["opening_hours"]): p["off"] = 1
         if street := " ".join(x for x in (t.get("addr:housenumber"), t.get("addr:street")) if x and ";" not in x) if t.get("addr:street") else "": p["street"] = street
         if kind in ("museum", "gallery") and t.get("fee") in ("yes", "no"): p["fee"] = t["fee"]
         if t.get("outdoor_seating", "no") != "no": p["out"] = 1
@@ -255,7 +257,9 @@ def build(slug, name, zone, ids):
     for k, before in was.items():
         if abs(n[k] - before) > max(3, before * .05): raise SystemExit(f"{slug}: {before} of {k} became {n[k]}. Look at why, then delete {f} to go on.")
     where = boroughs(slug, raw, areas) if slug == "nyc" else {a: "Cambridge" for a in CAMBRIDGE & set(areas)} if slug == "boston" else {}
-    f.write_text(json.dumps({"areas": [[n, *a, *([where.get(n, "")] if where or calls[n] else []), *([calls[n]] if calls[n] else [])] for n, a in sorted(areas.items())], "places": sorted(out, key=lambda p: p["name"].lower())}, ensure_ascii=False, separators=(",", ":")))
+    taken = {x.lower() for n in areas for x in (n, *calls[n])}   # a neighborhood of the same name comes first
+    marks = [[n, x, y, "", [a for a in others if a.lower() not in taken], nearest(slug, (x, y), areas)[1]] for n, x, y, others in MARKS.get(slug, []) if n.lower() not in taken]
+    f.write_text(json.dumps({"areas": [[n, *a, *([where.get(n, "")] if where or calls[n] else []), *([calls[n]] if calls[n] else [])] for n, a in sorted(areas.items())], "marks": marks, "places": sorted(out, key=lambda p: p["name"].lower())}, ensure_ascii=False, separators=(",", ":")))
     around_here(slug, ids, out, raw)
     xs, ys = sorted(p["at"][0] for p in out), sorted(p["at"][1] for p in out); k = len(out) // 100   # the frame ignores the farthest 1% on each side
     print(f"{slug:8} {len(out):5} places {dict(n)} | {len(areas)} areas, {sum('area' in p for p in out) / len(out):.0%} placed | hours {sum('hours' in p for p in out) / len(out):.0%} | {f.stat().st_size // 1024} KB")

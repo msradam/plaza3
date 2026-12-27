@@ -52,7 +52,7 @@
 		<h1 id="place-title" tabindex="-1" data-focus={story ? undefined : ''}>{place.name}</h1>
 		{#if saved && !kept}<p class="quiet">This browser will forget that you saved it when you leave.</p>{/if}
 		<p class="quiet">{[about(place), place.street, town()].filter(Boolean).join(', ')}</p>
-		<p class="quiet">{status ? [status, dated(place, now)].filter(Boolean).join('. ') : place.kind === 'chess' ? 'No hours listed. Bring your own pieces.' : unsure(place.hours)}</p>
+		<p class="quiet">{status ? [status, dated(place, now)].filter(Boolean).join('. ') : place.kind === 'chess' ? 'No hours listed. Bring your own pieces.' : unsure(place, now)}</p>
 		{#if heads(place) || mapped(place)}<p class="quiet">{[heads(place), mapped(place)].filter(Boolean).join(' ')}</p>{/if}
 		{#if site}<a class="link" href={site.href} rel="external noopener nofollow">{site.hostname.replace(/^www\./, '')}</a>{/if}
 

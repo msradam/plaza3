@@ -40,7 +40,7 @@
 	<p>Every note has “Ask us to remove this” under it, for whoever wrote it, the place, or anybody described in it. A person reads each request. The note stays up until they do.</p>
 
 	<h2>Opening times</h2>
-	<p>Opening times come from OpenStreetMap and may be out of date. When nobody has checked them or changed the map entry for two years, the card says how old they are. When we cannot read them, and on public holidays, we say that we are not sure, and we never send you there by surprise.</p>
+	<p>Opening times come from OpenStreetMap and may be out of date. When nobody has checked them or changed the map entry for two years, the card says how old they are. When we cannot read them, we say that we are not sure, and we never send you there by surprise. On a public holiday we go by the usual hours, leave out libraries and places that say they close, and ask you to check first.</p>
 
 	<h2>The eight moods</h2>
 	<table>
@@ -53,7 +53,7 @@
 
 	<h2>Sources</h2>
 	<ul>
-		<li>Places and map: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL, with tiles from <a href="https://openfreemap.org">OpenFreeMap</a>.</li>
+		<li>Places and map: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL, with tiles from <a href="https://openfreemap.org">OpenFreeMap</a>. Where the landmarks are comes from Wikipedia.</li>
 		<li>Moods of places and what people have mentioned: averages and counts from Google Local Data 2021, UC San Diego (Li, Shang and McAuley 2022; Yan et al. 2023).</li>
 		<li>The cover that changes while you type was inspired by <a href="https://github.com/anishfn/shapeshift">ShapeShift</a> by Anish Gupta.</li>
 	</ul>

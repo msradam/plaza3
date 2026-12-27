@@ -111,7 +111,10 @@ test('only places surely open for a while are ever dealt', () => {
 	for (let i = 0; i < 300; i++) seen.add(deal(all, now)!.place.id);
 	assert.deepEqual([...seen].sort(), ['books', 'yes']);
 	assert.equal(deal(all.slice(0, 4), now), null);
-	assert.equal(deal(all, new Date('2026-12-25T14:00:00-05:00')), null, 'holidays are never sure');
+	// On a holiday the usual hours have to do, but not for a library or for a place that says it closes.
+	const holiday = new Date('2027-01-18T14:00:00-05:00');
+	assert.equal(deal([...all.slice(0, 4), p('open', '09:00-20:00')], holiday)!.place.id, 'open');
+	assert.equal(deal([...all.slice(0, 4), p('stacks', '09:00-20:00', 'library'), { ...p('off', '09:00-20:00'), off: 1 }], holiday), null);
 	for (let i = 0; i < 30; i++) {
 		assert.equal(deal(all, now, { not: ['yes'] })!.place.id, 'books');
 		assert.equal(deal(all, now, { from: [-74, 40.7] })!.place.id, 'yes');
@@ -162,9 +165,10 @@ test('near me: open places by distance, and what to do when no hours are known',
 	const all = [p('far', -73.9, '24/7'), p('shut', -74, '09:00-10:00'), p('close', -73.99, '24/7'), p('unsure', -74.0)];
 	const monday = new Date('2026-12-21T14:00:00-05:00'), christmas = new Date('2026-12-25T14:00:00-05:00');
 	assert.deepEqual(nearest(all, [-74, 40.7], monday).found.map((x) => x.place.id), ['close', 'far']);
-	const sure = nearest(all, [-74, 40.7], christmas);
+	assert.deepEqual(nearest(all, [-74, 40.7], christmas).found.map((x) => x.place.id), ['close', 'far'], 'the usual hours on a holiday');
+	const sure = nearest([p('shut', -74, '09:00-10:00'), p('unsure', -74.0)], [-74, 40.7], monday);
 	assert.equal(sure.sure, false);
-	assert.equal(sure.found.length, 4);
+	assert.deepEqual(sure.found.map((x) => x.place.id), ['unsure']);
 	assert.ok(Math.abs(miles([-73.9857, 40.7484], [-73.9969, 40.7061]) - 2.98) < 0.05);
 });
 test('how it started, in words', () => {

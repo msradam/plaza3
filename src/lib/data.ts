@@ -5,9 +5,9 @@ import type { Moment } from './moments.ts';
 
 /** `chess` is a table outdoors. It has no hours, so it is on the map and never dealt. */
 export type Kind = 'book' | 'cafe' | 'library' | 'game' | 'bar' | 'museum' | 'gallery' | 'music' | 'chess';
-export type Place = { id: string; name: string; kind: Kind; at: [number, number]; site?: string; /** Whether a museum or gallery charges, when the map says. */ fee?: 'yes' | 'no'; /** Things people have mentioned there, most mentioned first. The names are in things.ts. */ has?: string[]; /** Seats outside and wifi, when the map lists them. */ out?: 1; wifi?: 1; /** What it is, when the map is more exact than its kind: "Tiki bar". */ sort?: string; food?: string[]; /** Up the stairs, or down them. */ floor?: 1 | -1; /** Whether a wheelchair can get in, when the map says. */ chair?: 'yes' | 'limited' | 'no'; hours?: string; /** When somebody last checked the hours, or only when the map entry last changed: "2023-03". */ checked?: string; edited?: string; street?: string; area?: string };
-/** A neighborhood's name and about where it is, its borough in New York, and what else people call it, such as SoMa. */
-export type Area = [name: string, lng: number, lat: number, borough?: string, also?: string[]];
+export type Place = { id: string; name: string; kind: Kind; at: [number, number]; site?: string; /** Whether a museum or gallery charges, when the map says. */ fee?: 'yes' | 'no'; /** Things people have mentioned there, most mentioned first. The names are in things.ts. */ has?: string[]; /** Seats outside and wifi, when the map lists them. */ out?: 1; wifi?: 1; /** What it is, when the map is more exact than its kind: "Tiki bar". */ sort?: string; food?: string[]; /** Up the stairs, or down them. */ floor?: 1 | -1; /** Whether a wheelchair can get in, when the map says. */ chair?: 'yes' | 'limited' | 'no'; hours?: string; /** When it says that it closes on public holidays. */ off?: 1; /** When somebody last checked the hours, or only when the map entry last changed: "2023-03". */ checked?: string; edited?: string; street?: string; area?: string };
+/** A neighborhood's name and about where it is, its borough in New York, and what else people call it, such as SoMa. A landmark such as Times Square has the neighborhood around it as well. */
+export type Area = [name: string, lng: number, lat: number, borough?: string, also?: string[], hood?: string];
 export type Part = 'morning' | 'afternoon' | 'evening' | 'late';
 export type Story = { id: string; place_id: string; moment: Moment; body: string; quote: string; joins: string | null; example: boolean; created_at: string; started: string | null; day: number | null; part: Part | null };
 /** Nobody should wait on a server that has stopped answering. */
@@ -20,11 +20,11 @@ export const open = () => new PostgrestClient(new URL('rest', import.meta.env.AM
 export const file = <T>(path: string): Promise<T> => fetch(path, { signal: AbortSignal.timeout(30_000) }).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
 /** What a promise brings, or null when it takes longer than this. */
 export const within = <T>(ms: number, it: Promise<T>): Promise<T | null> => Promise.race([it, new Promise<null>((r) => setTimeout(r, ms, null))]);
-type City = { areas: Area[]; places: Map<string, Place> };
+type City = { areas: Area[]; marks: Area[]; places: Map<string, Place> };
 const coming: Record<string, Promise<City> | undefined> = {};
 /** Asked for again while it is still coming, the same download answers both. */
-export const loadPlaces = (city = CITY.slug): Promise<City> => (coming[city] ??= file<{ areas: Area[]; places: Place[] }>(`/places/${city}.json`)
-	.then(({ areas, places }) => ({ areas, places: new Map(places.map((p) => [p.id, p])) }), () => { throw new Error('The places did not load.'); })
+export const loadPlaces = (city = CITY.slug): Promise<City> => (coming[city] ??= file<{ areas: Area[]; marks: Area[]; places: Place[] }>(`/places/${city}.json`)
+	.then(({ areas, marks, places }) => ({ areas, marks, places: new Map(places.map((p) => [p.id, p])) }), () => { throw new Error('The places did not load.'); })
 	.finally(() => (coming[city] = undefined)));
 let moods: Promise<Moods | null> | undefined;
 /** Which moods each place suits. Without them every place still works, in no special order. */

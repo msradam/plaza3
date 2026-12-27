@@ -8,6 +8,8 @@ export default defineConfig({
 	testDir: 'tests',
 	forbidOnly: !!process.env.CI,
 	workers: process.env.CI ? 2 : 4,
+	// A page load in WebKit has hung once on GitHub's machines, and never here. A second try is still reported as flaky.
+	retries: process.env.CI ? 1 : 0,
 	reporter: 'list',
 	timeout: 40_000,
 	use: { baseURL: 'http://localhost:4317', trace: 'retain-on-failure' },

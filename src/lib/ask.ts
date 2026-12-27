@@ -4,7 +4,7 @@ import { WISHES, wished } from './things.ts';
 /** What somebody asked for outright, and the rest of their words. All of it is read here in the page. */
 export type Asked = {
 	kinds: Kind[]; refused: Kind[];
-	/** Neighborhoods they named, and ones they said no to. */
+	/** Neighborhoods and landmarks they named, and neighborhoods they said no to. */
 	areas: Area[]; avoid: string[];
 	/** A whole borough, as its neighborhoods. One of those named by itself comes before it. */
 	borough: { name: string; areas: string[] } | null;
@@ -48,7 +48,7 @@ const NEAR = /\b(?:near ?by|near (?:me|here)|close ?by|close to (?:me|here)|arou
 const HERE = 'zznearzz';
 
 /** Neighborhoods whose names are ordinary words. "A mission" and "a lake view" are not places, but "in the Mission" is. */
-const ORDINARY = new Set(['admiral', 'carpenter', 'cascade', 'clearing', 'corona', 'excelsior', 'fishers', 'high point', 'highland', 'hillside', 'lake view', 'loop', 'magnolia', 'marina', 'meridian', 'mission', 'nomad', 'ocean view', 'old city', 'old town', 'palms', 'poplar', 'riverside', 'south shore', 'sunset', 'the flats', 'the loop', 'the port', 'utopia']);
+const ORDINARY = new Set(['admiral', 'carpenter', 'cascade', 'city hall', 'clearing', 'corona', 'excelsior', 'fishers', 'high point', 'highland', 'hillside', 'lake view', 'loop', 'magnolia', 'marina', 'meridian', 'mission', 'nomad', 'ocean view', 'old city', 'old town', 'palms', 'poplar', 'riverside', 'south shore', 'sunset', 'the aquarium', 'the bean', 'the broad', 'the common', 'the farmers market', 'the flats', 'the grove', 'the loop', 'the met', 'the observatory', 'the port', 'the wharf', 'utopia']);
 /** "A Mission cafe" is in the Mission. */
 const ROOM = '(?:(?:wine|dive|cocktail|sports|jazz|coffee|art|book|record) )?(?:cafe|coffee|bar|pub|library|museum|gallery|book ?(?:shop|store)|(?:shop|store)\\b)';
 /** What stands before a neighborhood that somebody wants to be out of. */
@@ -60,7 +60,7 @@ const TO = new Set(['in', 'near', 'around', 'at', 'by', 'to', 'from', 'within', 
 /** "Not in Harlem" and "I don't want to go to Harlem" refuse Harlem. "Not a cafe in Harlem" does not. */
 const GO = new Set([...TO, 'the', 'want', 'wanna', 'like', 'go', 'going', 'be', 'stay', 'too', 'anywhere', 'somewhere', 'or', 'send', 'take', 'bring', 'me', 'us', 'really']);
 
-const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/(?<=\p{L})['’](?=\p{L})/gu, '').replace(/\bw\/o\b/g, 'without').replace(/\bw\/ ?/g, 'with ').replace(/(?<=\p{L}) ?\/ ?(?=\p{L})/gu, ' or ').replace(/\p{Extended_Pictographic}/gu, ' . ').replace(/\bst\b\.?/g, 'saint');
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/(?<=\p{L})['’](?=\p{L})/gu, '').replace(/\bw\/o\b/g, 'without').replace(/\bw\/ ?/g, 'with ').replace(/(?<=\p{L}) ?\/ ?(?=\p{L})/gu, ' or ').replace(/\p{Extended_Pictographic}/gu, ' . ').replace(/\bst\b\.?/g, 'saint').replace(/\bsq\b\.?/g, 'square');
 const split = (s: string) => plain(s).match(/[\p{L}\p{N}]+|[.,;:!?()\n]/gu) ?? [];
 const isWord = (s: string | undefined): s is string => !!s && /[\p{L}\p{N}]/u.test(s);
 
@@ -110,7 +110,7 @@ const SOME = new RegExp(`\\bart museums?\\b|(\\ban? (?:${LIKE} ){1,2}|\\b(?:loud
 /** "A bookshop with a cafe inside" is a bookshop. */
 const INSIDE = new RegExp(`((?:${KINDS})[^|]*? with an? (?:[^ |]+ )?)(?:cafe|coffee ?shop|bar|library|gallery|bookshop|bookstore)\\b`, 'g');
 
-/** A place they named with a capital letter that is not a neighborhood here, so that the card can say so. */
+/** A place they named with a capital letter that we do not know, so that the card can say so. */
 export function unknown(text: string, { areas, avoid, borough }: Asked, city: string): string {
 	if (!areas.length && /\b(?:west hollywood|weho)\b/i.test(text)) return 'West Hollywood';
 	if (areas.length || avoid.length || borough || text === text.toUpperCase()) return '';
@@ -136,8 +136,10 @@ export function ask(text: string, areas: Area[] = []): Asked {
 }
 /** Reads one go at it. */
 function read(text: string, areas: Area[], capital = new Set<string>()): Asked {
-	const all = split(plain(text).replace(EITHER, ' ').replace(/\b(?:not|isnt|nt) (?:(?:too|very|that|so) )?far(?: away)? from\b/g, 'near').replace(IDLE, ' ').replace(SOBER, ' without alcohol , ').replace(/\b(dog|cat|kid|child|pet)s?[ -]free\b/g, ' without $1s , ').replace(/\brather (?!than\b)([^.,;]+?) than\b/g, '$1 without ').replace(RATHER, ' without ').replace(LANDMARK, (it, near, called = '', at, whole) => (!called ? ' ' : !new RegExp(KINDS).test(whole.slice(0, at) + '|' + whole.slice(at + it.length)) ? it : ` ${near} the ${called}`)).replace(NEAR, ` ${HERE} `));
 	const names = areas.flatMap((area) => [area[0], ...(area[4] ?? [])].map((name) => ({ area, parts: split(name).filter(isWord) }))), boroughs = new Set(areas.flatMap((a) => a[3] || []));
+	/** "The Brooklyn Museum" is one we know, and not a museum in Brooklyn. */
+	const known = (it: string) => { const from = it.replace(/^.*? the /, ''); return names.some((n) => { const name = n.parts.join(' ').replace(/^the /, ''); return n.area[5] && from.startsWith(name) && !/\w/.test(from[name.length] ?? ''); }); };
+	const all = split(plain(text).replace(EITHER, ' ').replace(/\b(?:not|isnt|nt) (?:(?:too|very|that|so) )?far(?: away)? from\b/g, 'near').replace(IDLE, ' ').replace(SOBER, ' without alcohol , ').replace(/\b(dog|cat|kid|child|pet)s?[ -]free\b/g, ' without $1s , ').replace(/\brather (?!than\b)([^.,;]+?) than\b/g, '$1 without ').replace(RATHER, ' without ').replace(LANDMARK, (it, near, called = '', at, whole) => (known(whole.slice(at)) ? it : !called ? ' ' : !new RegExp(KINDS).test(whole.slice(0, at) + '|' + whole.slice(at + it.length)) ? it : ` ${near} the ${called}`)).replace(NEAR, ` ${HERE} `));
 	const found: Asked = { kinds: [], refused: [], areas: [], avoid: [], borough: null, near: false, things: [], without: [], rest: [] };
 	/** The neighborhoods of a borough they said no to. */
 	const out: string[] = [];
@@ -174,7 +176,7 @@ function read(text: string, areas: Area[], capital = new Set<string>()): Asked {
 			best = n;
 		}
 		if (best) {
-			if (refuses(i)) found.avoid.push(best.area[0]);
+			if (refuses(i)) found.avoid.push(best.area[5] ?? best.area[0]);
 			else if (!found.areas.includes(best.area)) found.areas.push(best.area);
 			i += best.parts.length - 1;
 			stop();

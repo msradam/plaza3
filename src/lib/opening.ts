@@ -1,4 +1,5 @@
 import { CITY } from './city.ts';
+import type { Place } from './data.ts';
 
 const DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 const LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -89,15 +90,15 @@ export function holiday(date: number): boolean {
 	return weekday === 5 && fixed(date + DAY_MS);
 }
 
-/** The span that is open now or opens next, in minutes from last midnight in the city. It starts at Infinity when it is closed now and a holiday comes before the next opening. Null when we cannot be sure. */
-function next(raw: string | undefined, now: Date): { week: Span[][]; day: number; minute: number; start: number; end: number } | null {
+/** The span that is open now or opens next, in minutes from last midnight in the city. It starts at Infinity when it is closed now and a holiday comes before the next opening. Null when we cannot be sure. With `usual`, a holiday counts as any other day. */
+function next(raw: string | undefined, now: Date, usual = false): { week: Span[][]; day: number; minute: number; start: number; end: number } | null {
 	const week = raw ? parseWeek(raw) : null;
 	if (!week) return null;
 	const { day, minute, date } = cityTime(now);
 	// Minutes counted from last midnight, from two days back to nine days on, with touching spans joined.
 	const spans: Span[] = [], unknown: Span[] = [];
 	for (let d = -2; d < 10; d++) {
-		const known = !holiday(date + d * DAY_MS);
+		const known = usual || !holiday(date + d * DAY_MS);
 		for (const [a, b] of week[(day + d + 14) % 7]) (known ? spans : unknown).push([a + d * DAY, b + d * DAY]);
 	}
 	const merged: Span[] = [];
@@ -108,26 +109,34 @@ function next(raw: string | undefined, now: Date): { week: Span[][]; day: number
 	}
 	const found = merged.find(([, end]) => end > minute);
 	const [start, end] = found ?? [Infinity, Infinity], after = unknown.filter(([a, b]) => b > minute && a < start);
-	if (start > minute && (holiday(date) || (!found && !after.length) || after.some(([a]) => a <= minute))) return null;
+	if (start > minute && ((!usual && holiday(date)) || (!found && !after.length) || after.some(([a]) => a <= minute))) return null;
 	return { week, day, minute, start: after.length ? Infinity : start, end };
 }
 
-/** Said where there are no hours we can be sure of. */
-export const unsure = (raw: string | undefined): string => `${!raw ? 'Hours not listed' : parseWeek(raw) ? 'Holiday hours may differ' : 'Hours are unclear'}. Check before you go.`;
 export const isHoliday = (now: Date): boolean => holiday(cityTime(now).date);
 
 /** Minutes until it closes. 0 when it is closed, and null when we cannot be sure. */
-export function openFor(raw: string | undefined, now: Date): number | null {
-	const span = next(raw, now);
+export function openFor(raw: string | undefined, now: Date, usual = false): number | null {
+	const span = next(raw, now, usual);
 	return span && (span.start <= span.minute ? span.end - span.minute : 0);
+}
+type Doors = Pick<Place, 'kind' | 'hours' | 'off'>;
+/** The same, and on a holiday what it would be on any other such day. Libraries close on holidays, and so do places that say so, so those stay null. */
+export const openLikely = ({ kind, hours, off }: Doors, now: Date): number | null => openFor(hours, now) ?? (off || kind === 'library' ? null : openFor(hours, now, true));
+/** "Usually open until 9 pm", when only a holiday keeps us from being sure. */
+export const guess = (p: Doors, now: Date): string | null => (openFor(p.hours, now) === null && openLikely(p, now) ? opening(p.hours, now, true)!.replace('Open', 'Usually open') : null);
+/** Said where there are no hours we can be sure of. */
+export function unsure(p: Doors, now: Date): string {
+	if (!p.hours || !parseWeek(p.hours)) return `${p.hours ? 'Hours are unclear' : 'Hours not listed'}. Check before you go.`;
+	return p.off ? 'Closed on holidays, as far as we know.' : `${[guess(p, now), 'Holiday hours may differ'].filter(Boolean).join('. ')}, so check before you go.`;
 }
 
 /**
  * "Open until 11 pm" or "Opens at 10 am tomorrow", from OpenStreetMap opening hours. Null when we cannot be sure.
  * Hours that start on a holiday are unknown, but a night that began the day before still runs to its end.
  */
-export function opening(raw: string | undefined, now: Date): string | null {
-	const span = next(raw, now);
+export function opening(raw: string | undefined, now: Date, usual = false): string | null {
+	const span = next(raw, now, usual);
 	if (!span) return null;
 	const { week, day, minute, start, end } = span;
 	const when = (at: number) => {

@@ -2,7 +2,7 @@ import type { Asked } from './ask.ts';
 import { within, type Area, type Kind, type Part, type Place, type Story } from './data.ts';
 import { ROOT } from './city.ts';
 import { MOMENTS, type Eight } from './moments.ts';
-import { cityTime, dated, openFor, openNow } from './opening.ts';
+import { cityTime, dated, openFor, openLikely, openNow } from './opening.ts';
 import { called, holds } from './things.ts';
 import { pickTry } from './tries.ts';
 
@@ -147,11 +147,11 @@ export function miles(a: [number, number], b: [number, number]): number {
 	const x = (b[0] - a[0]) * Math.cos(((a[1] + b[1]) * Math.PI) / 360);
 	return Math.hypot(x, b[1] - a[1]) * 69.1;
 }
-/** Open places, nearest first. When no hours are known, as on a holiday, `sure` is false and only places known to be closed are left out. */
+/** Open places, nearest first, going by the usual hours on a holiday. When none is, `sure` is false and only places known to be closed are left out. */
 export function nearest(places: Iterable<Place>, from: [number, number], now: Date): { sure: boolean; found: { place: Place; far: number }[] } {
-	const all = [...places].map((place) => ({ place, far: miles(from, place.at), open: openNow(place.hours, now) })).sort((a, b) => a.far - b.far);
-	const open = all.filter((x) => x.open);
-	return { sure: open.length > 0, found: open.length ? open : all.filter((x) => x.open === null) };
+	const all = [...places].map((place) => ({ place, far: miles(from, place.at), left: openLikely(place, now) })).sort((a, b) => a.far - b.far);
+	const open = all.filter((x) => x.left);
+	return { sure: open.length > 0, found: open.length ? open : all.filter((x) => x.left === null) };
 }
 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/['’.,]/g, '').replace(/-/g, ' ').toLowerCase();
@@ -271,7 +271,7 @@ export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused =
 	const open = [...places].flatMap((place) => {
 		if (not.includes(place.id)) heard.add(place.name);
 		if (place.kind === 'chess' || shop(place) || refused.includes(place.kind) || without.some((k) => holds(place, k)) || (avoid.length && (!place.area || avoid.includes(place.area))) || (borough && !borough.areas.includes(place.area ?? ''))) return [];
-		const left = openFor(place.hours, now) ?? 0;
+		const left = openLikely(place, now) ?? 0;
 		if (left < LEFT) return [];
 		const near = centers.map((c) => ({ ...c, far: miles(c.at, place.at) })).sort((a, b) => a.far - b.far)[0];
 		const stay = left - (areas.length ? 0 : (near?.far ?? 0) * WALK);
@@ -284,7 +284,7 @@ export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused =
 	const fresh = (x: One) => !not.includes(x.place.id), named = (x: One) => kinds.includes(x.place.kind), suits = (x: One) => good.has(x.place.id);
 	// Each step is as far as we look before going further. Inside a named neighborhood comes before next to it.
 	const inside = (x: One) => x.place.area === x.area && x.far <= 1, within = (n: number) => (x: One) => x.far <= n;
-	const steps = !centers.length ? [[() => true]] : areas.length ? [[inside, within(1)], [within(2)]] : [[within(0.5)], [within(1)], [within(2)]];
+	const steps = !centers.length ? [[() => true]] : areas.length ? [[inside, within(0.4), within(1)], [within(2)]] : [[within(0.5)], [within(1)], [within(2)]];
 
 	function choose(some: One[]): { from: One[]; mood: boolean } | null {
 		for (const step of steps) {
@@ -356,7 +356,7 @@ export function reason({ place, kind, mood, area, far, missing, spent, things, l
 
 /** A few places that are open for a while, one or two of each kind, from all over the city. The same ones for the same moment. */
 export function few(places: Iterable<Place>, now: Date): Place[] {
-	const open = [...places].filter((p) => !shop(p) && (openFor(p.hours, now) ?? 0) >= LEFT);
+	const open = [...places].filter((p) => !shop(p) && (openLikely(p, now) ?? 0) >= LEFT);
 	const kinds = (['book', 'cafe', 'library', 'museum', 'music', 'bar'] as const).filter((k) => open.some((p) => p.kind === k) && !(k === 'bar' && early(now))), each = kinds.length > 3 ? 1 : 2;
 	return kinds.flatMap((kind) => {
 		const some = open.filter((p) => p.kind === kind);

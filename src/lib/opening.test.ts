@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { dated, holiday, openFor, opening, parseWeek } from './opening.ts';
+import { dated, guess, holiday, openFor, opening, openLikely, parseWeek, unsure } from './opening.ts';
 
 // December 2026 in New York is five hours behind UTC. The 21st is a Monday.
 const at = (day: number, time: string) => new Date(`2026-12-${day}T${time}:00-05:00`);
@@ -88,4 +88,14 @@ test('hours say how old they are once nobody has looked for two years', () => {
 	assert.equal(dated({ hours, edited: '2022-06' }, now), 'Map entry last updated 2022.');
 	for (const p of [{ hours, edited: '2024-12' }, { hours, checked: '2026-01' }, { hours }, { edited: '2010-01' }]) assert.equal(dated(p, now), '');
 	assert.equal(dated({ hours, edited: '2024-11' }, now), 'Map entry last updated 2024.');
+});
+test('on a holiday the usual hours are a guess, and say so', () => {
+	const mlk = new Date('2027-01-18T14:00:00-05:00'), cafe = { kind: 'cafe', hours: 'Mo-Su 09:00-17:00' } as const;
+	assert.equal(openLikely(cafe, mlk), 180);
+	assert.equal(guess(cafe, mlk), 'Usually open until 5 pm');
+	assert.equal(unsure(cafe, mlk), 'Usually open until 5 pm. Holiday hours may differ, so check before you go.');
+	assert.equal(guess(cafe, new Date('2027-01-19T14:00:00-05:00')), null, 'no guess is needed on a plain day');
+	for (const shut of [{ ...cafe, off: 1 }, { ...cafe, kind: 'library' }] as const) assert.equal(openLikely(shut, mlk), null);
+	assert.equal(unsure({ ...cafe, off: 1 }, mlk), 'Closed on holidays, as far as we know.');
+	assert.equal(unsure({ kind: 'cafe' }, mlk), 'Hours not listed. Check before you go.');
 });
