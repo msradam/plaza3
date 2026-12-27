@@ -123,19 +123,19 @@ The same script keeps what a place is when the map is more exact ("Tiki bar", "C
 
 ## Limits
 
-- Seven cities and 8,293 places: 4,412 cafés, 2,047 bars and pubs, 643 libraries, 397 bookshops, 262 galleries, 252 museums, 186 spots with outdoor chess tables, 84 record shops and 10 game cafés, 7 of them in New York.
+- Seven cities and 8,291 places: 4,411 cafés, 2,047 bars and pubs, 643 libraries, 396 bookshops, 262 galleries, 252 museums, 186 spots with outdoor chess tables, 84 record shops and 10 game cafés, 7 of them in New York.
 
   | City | Places | With hours | With moods | With things people mentioned |
   | --- | --- | --- | --- | --- |
-  | New York | 3,592 | 2,493 | 824 | 610 |
-  | Seattle | 1,082 | 937 | 319 | 268 |
-  | Chicago | 963 | 551 | 330 | 203 |
+  | New York | 3,590 | 2,492 | 824 | 610 |
+  | Seattle | 1,082 | 935 | 319 | 268 |
+  | Chicago | 963 | 550 | 330 | 203 |
   | San Francisco | 917 | 609 | 364 | 182 |
-  | Los Angeles | 805 | 438 | 296 | 145 |
+  | Los Angeles | 805 | 437 | 296 | 145 |
   | Boston and Cambridge | 464 | 285 | 143 | 79 |
   | Philadelphia | 470 | 368 | 148 | 82 |
 
-- 5,681 places list opening hours. The rest are on the map but are never picked by Surprise me.
+- 5,676 places list opening hours. The rest are on the map but are never picked by Surprise me.
 - Late at night few places are open, so the same one can come up again.
 - Hours and places come from OpenStreetMap and can be out of date. For 35% of the places with hours, nobody has touched the map entry or checked the hours for two years. The card says so, and those places come up less often.
 - Places without moods still turn up in Surprise me. Moods come from reviews written up to 2021, so newer places have none. Bars, museums, galleries, record shops and chess tables have none yet either, because no reviews of them have been scored.

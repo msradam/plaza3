@@ -107,6 +107,13 @@ def around_here(slug, ids, places, raw):
 
 # Postcodes say which borough a neighborhood is in. No other city here needs it.
 BOROUGH = {"100": "Manhattan", "101": "Manhattan", "102": "Manhattan", "103": "Staten Island", "104": "The Bronx", "112": "Brooklyn", "110": "Queens", "111": "Queens", "113": "Queens", "114": "Queens", "116": "Queens"}
+# What people say for these, where the map does not have it.
+LOCAL = {"Marina District": "Marina", "Sunset District": "Sunset", "Richmond District": "Richmond", "Bayview District": "Bayview", "Haight-Ashbury": "Haight", "Financial District": "FiDi", "Upper West Side": "UWS", "Upper East Side": "UES", "Jamaica Plain": "JP", "Northern Liberties": "NoLibs"}
+def also(t, areas):
+    """Other names for a neighborhood, from the map: SoMa, Bed-Stuy, Southie. Not one that belongs to another neighborhood here."""
+    some = [x.strip().removeprefix("The ") for k in ("short_name", "alt_name", "loc_name") for x in t.get(k, "").split(";")] + [LOCAL.get(t["name"], "")]
+    return sorted({x for x in some if re.fullmatch(r"[A-Za-z' -]{2,24}", x) and "Historic" not in x and x not in areas and x.lower() != t["name"].lower()})
+
 def boroughs(raw, areas):
     seen = collections.defaultdict(collections.Counter)
     for e in raw:
@@ -138,10 +145,12 @@ AIRPORTS = [((-73.7825, 40.6440), 1.1), ((-73.8726, 40.7740), 1.05), ((-87.9060,
 TICKETED = [((-122.5030, 37.7332), .4), ((-73.9718, 40.7678), .12), ((-74.0445, 40.6892), .3), ((-74.0170, 40.6890), .6), ((-118.3190, 34.0840), .2), ((-122.3520, 47.6685), .42), ((-73.9750, 40.5740), .2), ((-118.5650, 34.0455), .3), ((-118.3550, 34.1380), .6), ((-73.9630, 40.6685), .3)]
 # What is inside three zoos and an aquarium. Checked against each outline on the map, and small enough to keep the ones across the street.
 ZOOS = [((-122.5017, 37.7333), .19), ((-122.3515, 47.6680), .25), ((-73.9721, 40.7672), .05), ((-73.9759, 40.5742), .1)]
-def gated(at): return any(km(at, middle) < reach for middle, reach in AIRPORTS + ZOOS)
+# Downstairs at the United Nations, past its security check.
+GUARDED = [((-73.9676, 40.7503), .04)]
+def gated(at): return any(km(at, middle) < reach for middle, reach in AIRPORTS + ZOOS + GUARDED)
 
 def build(slug, name, zone, ids):
-    out, seen, areas = [], set(), {}
+    out, seen, areas, calls = [], set(), {}, {}
     raw = fetch(slug, ids)
     spots = [(c["lon"], c["lat"]) for e in raw if not e["tags"].get("place") for c in [e.get("center", e)]]
     # New York has two Chelseas. The one with more around it is the one people mean.
@@ -150,7 +159,8 @@ def build(slug, name, zone, ids):
         t = e["tags"]
         if not t.get("place") or t["name"] in SKIP: continue
         at = [round(e["lon"], 4), round(e["lat"], 4)]
-        if t["name"] not in areas or around(at) > around(areas[t["name"]]): areas[t["name"]] = at
+        if t["name"] not in areas or around(at) > around(areas[t["name"]]): areas[t["name"]] = at; calls[t["name"]] = t
+    calls = {n: also(t, areas) for n, t in calls.items()}
     for e in raw:
         t = e["tags"]; label = t.get("name"); c = e.get("center", e)
         if t.get("place") or not label or CHAIN.search(label) or "brand:wikidata" in t: continue
@@ -161,7 +171,8 @@ def build(slug, name, zone, ids):
         p = {"id": e["type"][0] + str(e["id"]), "name": label, "kind": kind, "at": [round(c["lon"], 5), round(c["lat"], 5)]}
         site = t.get("website") or t.get("contact:website") or ""
         if re.match(r"https?://", site) and p["id"] not in BLOCKED: p["site"] = site
-        if t.get("opening_hours"): p |= {"hours": t["opening_hours"], **age(e)}
+        # A cafe or a bar may never close. A library or a gallery that says so is a mistake on the map, or means its window.
+        if t.get("opening_hours") and not (t["opening_hours"] == "24/7" and kind not in ("cafe", "bar")): p |= {"hours": t["opening_hours"], **age(e)}
         if street := " ".join(x for x in (t.get("addr:housenumber"), t.get("addr:street")) if x): p["street"] = street
         if kind in ("museum", "gallery") and t.get("fee") in ("yes", "no"): p["fee"] = t["fee"]
         if t.get("outdoor_seating", "no") != "no": p["out"] = 1
@@ -179,7 +190,7 @@ def build(slug, name, zone, ids):
     for k, before in was.items():
         if abs(n[k] - before) > max(3, before * .05): raise SystemExit(f"{slug}: {before} of {k} became {n[k]}. Look at why, then delete {f} to go on.")
     where = boroughs(raw, areas) if slug == "nyc" else {}
-    f.write_text(json.dumps({"areas": [[n, *a, *([where[n]] if where else [])] for n, a in sorted(areas.items())], "places": sorted(out, key=lambda p: p["name"].lower())}, ensure_ascii=False, separators=(",", ":")))
+    f.write_text(json.dumps({"areas": [[n, *a, *([where.get(n, "")] if where or calls[n] else []), *([calls[n]] if calls[n] else [])] for n, a in sorted(areas.items())], "places": sorted(out, key=lambda p: p["name"].lower())}, ensure_ascii=False, separators=(",", ":")))
     around_here(slug, ids, out, raw)
     xs, ys = sorted(p["at"][0] for p in out), sorted(p["at"][1] for p in out); k = len(out) // 100   # the frame ignores the farthest 1% on each side
     print(f"{slug:8} {len(out):5} places {dict(n)} | {len(areas)} areas, {sum('area' in p for p in out) / len(out):.0%} placed | hours {sum('hours' in p for p in out) / len(out):.0%} | {f.stat().st_size // 1024} KB")

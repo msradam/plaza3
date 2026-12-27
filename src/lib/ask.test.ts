@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import raw from './words.json' with { type: 'json' };
-import { ask, meant, slip } from './ask.ts';
+import { ask, meant, slip, unknown } from './ask.ts';
 import { CITIES } from './city.ts';
 import type { Area } from './data.ts';
 import { CALM, lean, settle, type Words } from './mood.ts';
@@ -18,7 +18,10 @@ test('kinds of place are named, or refused', () => {
 		['board games and laughing', 'game', ''], ['coffee near a bookshop', 'book,cafe', ''], ['un café', 'cafe', ''], ['steak', '', ''], ['a corner for my book', '', ''],
 		['not a cafe', '', 'cafe'], ['Not a café, a library', 'library', 'cafe'], ['I don’t want to go to a cafe', '', 'cafe'], ["dont want coffee", '', 'cafe'], ['nothing with games', '', 'game'],
 		['no games but a library', 'library', 'game'], ['anywhere but a cafe', '', 'cafe'], ['books instead of coffee', 'book', 'cafe'], ['coffee, not at a cafe', '', 'cafe'],
-		['not sure, maybe a library', 'library', ''], ['cant find a good library', 'library', ''], ['I don’t mind a cafe', 'cafe', ''], ['a libary with cofee', 'library,cafe', '']
+		['not sure, maybe a library', 'library', ''], ['cant find a good library', 'library', ''], ['I don’t mind a cafe', 'cafe', ''], ['a libary with cofee', 'library,cafe', ''],
+		['no cafes, bars or museums', '', 'cafe,bar,museum'], ['not a cafe, bar or library', '', 'library,cafe,bar'], ['I don’t want a museum, gallery or library', '', 'library,museum,gallery'], ['not a cafe, a bar, or a library', '', 'library,cafe,bar'], ['not a cafe, or a bar', '', 'cafe,bar'],
+		['not a cafe, a library or a bookstore', 'library,book', 'cafe'], ['not a cafe, or maybe a library', 'library', 'cafe'], ['no coffee, somewhere with books or records', 'book,music', 'cafe'], ['no bars, but a cafe or a library', 'library,cafe', 'bar'],
+		['a game cafe', 'game', ''], ['a board game cafe', 'game', ''], ['not a game cafe', '', 'game'], ['games and a cafe', 'game,cafe', ''], ['an art gallery', 'gallery', ''], ['an art museum', 'museum', ''], ['a coffeeshop', 'cafe', '']
 	]) assert.deepEqual(kinds(text), [yes, no].map((k) => k), text);
 });
 test('neighborhoods are found inside ordinary sentences', () => {
@@ -80,4 +83,13 @@ test('a slip of the finger is forgiven, another word is not', () => {
 	for (const [a, b] of [['libary', 'library'], ['freinds', 'friends'], ['cofffee', 'coffee']]) assert.ok(slip(a, b), a);
 	for (const [a, b] of [['lonely', 'lovely'], ['cat', 'act'], ['quiet', 'quiet'], ['blushing', 'flushing']]) assert.ok(!slip(a, b), a);
 	assert.equal(meant('abcdef', ['abcde', 'abcdeef', 'abcdeg']), 'abcdeef');
+});
+test('neighborhoods go by the names people use', () => {
+	for (const [city, text, name] of [['sf', 'a cafe in the Castro', 'Castro District'], ['sf', 'soma', 'South of Market'], ['sf', 'coffee in the Marina', 'Marina District'], ['sf', 'a marina with boats', ''], ['sf', 'books in the haight', 'Haight-Ashbury'], ['nyc', 'a bar in the LES', 'Lower East Side'], ['nyc', 'bed-stuy coffee', 'Bedford-Stuyvesant'], ['philly', 'a cafe near Rittenhouse', 'Rittenhouse Square'], ['boston', 'southie', 'South Boston'], ['seattle', 'capitol hill', 'Capitol Hill']])
+		assert.deepEqual(near(text, city), name ? [name] : [], text);
+	assert.deepEqual(ask('not in Harlem, SoHo or Chelsea', areas.nyc).avoid, ['Harlem', 'SoHo', 'Chelsea']);
+});
+test('a place we do not know is named, and nothing else is', () => {
+	const lost = (text: string, city = 'New York', slug = 'nyc') => unknown(text, ask(text, areas[slug]), city);
+	for (const [text, name] of [['cafe in Boston', 'Boston'], ['coffee near the Golden Gate', 'Golden Gate'], ['a cafe in New York', ''], ['coffee in Harlem', ''], ['coffee in peace', ''], ['books in Brooklyn', ''], ['COFFEE IN PEACE', ''], ['somewhere open in January', ''], ['', '']]) assert.equal(lost(text), name, text);
 });

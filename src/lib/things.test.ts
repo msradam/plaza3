@@ -83,3 +83,15 @@ test('board games are found where they are played, not where they are sold', () 
 	assert.equal(got.name, 'thing-games');
 	assert.equal(reason(got, { ...city, kinds: ['game'] }), 'We have no game cafes in New York. Here is a cafe instead. People have mentioned games to play.');
 });
+test('what is said to be missing is really missing', () => {
+	const noon = new Date('2027-01-11T14:00:00-05:00'), at = (id: string, kind: Place['kind'], has?: string[]) => ({ id, name: id, kind, at: [-74, 40.7], hours: '10:00-23:00', has }) as Place;
+	const say = (places: Place[], words: string, not: string[] = []) => { const wants = { ...ask(words), not, random: () => 0.5 }; return reason(deal(places, noon, wants)!, { ...wants, city: 'New York', has: new Set(places.map((p) => p.kind)) }); };
+	const cat = at('cat', 'cafe', ['cat']), fire = at('fire', 'cafe', ['fire']), pool = at('pool', 'bar', ['pool']), plain = at('plain', 'cafe');
+	assert.equal(say([cat, plain], 'a cat'), 'People have mentioned a cat.');
+	assert.equal(say([cat, plain], 'a cat', ['cat']), 'You have seen the places with a cat open right now.');
+	assert.match(say([cat, fire, plain], 'a cat and a fireplace'), /^We found nowhere open right now with .*a cat.* together\. People have mentioned a (?:cat|fireplace)\.$/);
+	assert.equal(say([cat, plain], 'a cat and a fireplace'), 'We found nowhere with a fireplace open right now. People have mentioned a cat.');
+	assert.equal(say([pool, plain], 'a pool table'), 'This early we only know of bars with a pool table. Ask for a bar if that is fine.');
+	assert.equal(say([pool, plain], 'a bar with a pool table'), 'A bar. People have mentioned a pool table.');
+	assert.equal(say([plain], 'a pool table'), 'We found nowhere with a pool table open right now.');
+});

@@ -1,6 +1,6 @@
 /**
  * A simulated week in all seven cities: every neighborhood, and a set of plain requests, at four times on each day.
- * Counts what must never happen and prints how close and how long the picks were.
+ * Counts what must never happen and prints how close and how long the picks were. CITY=sf does one city, so that seven can run at once.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -14,7 +14,7 @@ import { holds } from '../src/lib/things.ts';
 import { trying } from '../src/lib/tries.ts';
 import { deal, miles, reason } from '../src/lib/ui.ts';
 
-const ASKED = ['', 'coffee', 'a library', 'chess', 'not a cafe', 'I dont want a cafe', 'books, no coffee', 'anywhere but a library', 'a bar', 'a museum', 'records', 'sober', 'a fireplace', 'a bar with a pool table', 'no cats', 'coffee outside', 'a wheelchair accessible library'];
+const ASKED = ['', 'coffee', 'a library', 'chess', 'not a cafe', 'I dont want a cafe', 'books, no coffee', 'anywhere but a library', 'a bar', 'a museum', 'records', 'sober', 'a fireplace', 'a bar with a pool table', 'no cats', 'coffee outside', 'a wheelchair accessible library', 'no cafes, bars or museums', 'a pool table', 'a cat and a fireplace', 'an art gallery'];
 const KIND: Record<Kind, RegExp> = { book: /bookstore/, cafe: /cafe(?<!game cafe)/, library: /librar/, game: /game cafe/, bar: /\bbars?\b/, museum: /museum/, gallery: /galler/, music: /record store/, chess: /chess/ };
 let seed = 1;
 const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -23,7 +23,7 @@ const middle = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1];
 
 test('a simulated week in seven cities', () => {
 	const count = { deals: 0, 'refused kinds dealt': 0, 'refused things dealt': 0, 'things named that nobody mentioned': 0, 'things said to be nowhere that were near': 0, 'suggestions that do not suit the place': 0, 'too far when one was near': 0, 'closing soon when another stayed open': 0, 'too short to go': 0, 'bars before five that nobody asked for': 0, 'chess tables, which have no hours': 0, 'reasons naming something unused': 0 };
-	for (const { slug, name: city } of CITIES) {
+	for (const { slug, name: city } of CITIES.filter((c) => !process.env.CITY || c.slug === process.env.CITY)) {
 		visit(slug);
 		const { areas, places } = read(slug) as { areas: Area[]; places: Place[] }, moods = read(`${slug}-moods`) as Moods;
 		const order = suited(places.map((p) => p.id), only('playful_mood'), moods), better = new Set(order.slice(0, Math.ceil(order.length / 2))), has = new Set(places.map((p) => p.kind));
@@ -44,7 +44,7 @@ test('a simulated week in seven cities', () => {
 				if (wants.refused.includes(place.kind)) count['refused kinds dealt']++;
 				if (wants.without.some((k) => holds(place, k))) count['refused things dealt']++;
 				if (got.things.some((k) => !holds(place, k)) || got.lacking.some((k) => holds(place, k))) count['things named that nobody mentioned']++;
-				if (got.lacking.length && could.some((x) => (!wants.kinds.length || wants.kinds.includes(x.p.kind)) && wants.things.every((k) => holds(x.p, k)))) count['things said to be nowhere that were near']++;
+				if (got.lacking.length && could.some((x) => (!wants.kinds.length || wants.kinds.includes(x.p.kind)) && wants.things.every((k) => holds(x.p, k))) || got.nowhere.some((k) => could.some((x) => (!wants.kinds.length || wants.kinds.includes(x.p.kind)) && holds(x.p, k)))) count['things said to be nowhere that were near']++;
 				if (!trying(got.name, place)) count['suggestions that do not suit the place']++;
 				if (day && place.kind === 'bar') count['bars before five that nobody asked for']++;
 				if (place.kind === 'chess') count['chess tables, which have no hours']++;
@@ -52,7 +52,7 @@ test('a simulated week in seven cities', () => {
 				if (away > 1 && same.length) count['too far when one was near']++;
 				if (left < 90 && same.some((x) => x.left >= 90)) count['closing soon when another stayed open']++;
 				// What the words claim, checked against the place and not against what the dealer said about itself.
-				const says = reason(got, { ...wants, mood, city, has }), [claim] = says.replace(/^(?:We have no|We found no|You have seen the) .*?\. (?=Here is)/, '').split('. ');
+				const says = reason(got, { ...wants, mood, city, has }), [claim] = says.replace(/^This early .*? is fine\. ?/, '').replace(/^(?:We have no|We found no|You have seen the) .*?\. (?=Here is)/, '').split('. ');
 				const kinds = (Object.keys(KIND) as Kind[]).filter((k) => KIND[k].test(claim)), miss = /^We (?!found (?:nowhere|no [\w ]+?) with )/.test(says);
 				const wrong = (claim.startsWith('Not') ? kinds.includes(place.kind) || kinds.some((k) => !wants.refused.includes(k)) : kinds.length > 0 && kinds.join() !== place.kind)
 					|| (kinds.length > 0 && !area && !wants.kinds.length && !wants.refused.length)
@@ -66,6 +66,6 @@ test('a simulated week in seven cities', () => {
 		console.log(`${slug.padEnd(8)} middle distance from a named neighborhood ${middle(far).toFixed(2)} miles, middle time left ${(middle(stay) / 60).toFixed(1)} hours, closing within 90 minutes ${((100 * stay.filter((s) => s < 90).length) / stay.length).toFixed(0)}%`);
 	}
 	console.log(count);
-	assert.ok(count.deals > 20_000);
+	assert.ok(count.deals > (process.env.CITY ? 1500 : 20_000));
 	for (const [what, n] of Object.entries(count)) if (what !== 'deals') assert.equal(n, 0, what);
 });

@@ -11,8 +11,8 @@ type Thing = {
 export const THINGS: Record<string, Thing> = {
 	cat: { says: 'a cat', wish: /\b(?:cats?|kitt(?:y|ies|ens?))\b/, try: 'Say hello to the cat, if it’s in today.', ask: 'meet the cat' },
 	dogs: { says: 'dogs being welcome', wish: /\b(?:dogs?|pups?|pupp(?:y|ies))\b/, try: 'Count the dogs. Zero counts, too.', ask: 'count any dogs' },
-	yard: { says: 'a patio or garden', wish: /\b(?:patios?|back ?yards?|court ?yards?|gardens?|outdoors?|al fresco|(?:sit|sitting|seats?|seating|tables?|somewhere|be|go|read|work|drinks?|coffee) outside)\b/, try: 'Find the outdoor seat with the best light.', ask: 'find the good seat outside' },
-	roof: { says: 'a rooftop', wish: /\broof ?(?:tops?|deck)?\b/, try: 'Go up, and pick a favorite roof from there.', ask: 'pick a favorite roof' },
+	yard: { says: 'a patio or garden', wish: /\b(?:patios?|back ?yards?|court ?yards?|gardens?|outdoors?|al fresco|(?:sit|sitting|seats?|seating|tables?|somewhere|be|go|read|work|drinks?|coffee) outside)\b/, try: 'Find the patio or garden. A peek counts, too.', ask: 'find the patio or garden' },
+	roof: { says: 'a rooftop', wish: /\broof ?(?:tops?|deck)?\b/, try: 'Go up, if it’s open, and pick a favorite roof.', ask: 'pick a favorite roof' },
 	fire: { says: 'a fireplace', wish: /\b(?:fire ?places?|fire ?pits?|(?:by|near) (?:a|the) fire)\b/, try: 'Sit near the fire, if it’s lit.', ask: 'find the fire' },
 	games: { says: 'games to play', try: 'Pick the game with the best-looking box.', ask: 'pick a game', not: ['game'] },
 	pool: { says: 'a pool table', wish: /\b(?:pool table|billiards?|(?:play|shoot) (?:some )?pool)\b/, try: 'Play one game of pool, or just watch one.', ask: 'see a game of pool' },
