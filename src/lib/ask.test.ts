@@ -126,3 +126,25 @@ test('a refusal ends where people end it, with or without a comma', () => {
 		['not a cafe with dogs', '|cafe||dogs||'], ['nowhere with dogs', '|||dogs||'], ['no bars pls im sober', '|bar||||'], ['i no want bar, i want museum', 'museum|bar||||'], ['not in harlem or chelsea', '|||||Harlem,Chelsea'], ['no bars i mean it', '|bar||||'], ['a cafe, never mind the noise', 'cafe|||||'], ['a cafe actually no bars', 'cafe|bar||||'], ['no wait times, a museum', 'museum|||||'], ['cant stand bars', '|bar||||'], ['no coffee shops', '|cafe||||'], ['not a wine bar', '|bar||||'], ['not really a bar person', '|bar||||'], ['cafe please not the one with dogs', 'cafe|||dogs||'], ['no bar / cafe', '|cafe,bar||||'], ['never too late for a bar', 'bar|||||'], ['no worries a cafe is fine', 'cafe|||||']
 	]) assert.equal(all(text, city), want, text);
 });
+test('neighborhoods are read the way people name them, and what was refused stays refused', () => {
+	const all = (text: string, city = 'nyc') => { const a = ask(text, areas[city]); return [a.kinds, a.refused, a.things, a.without, a.areas.map((x) => x[0]), a.avoid].map((x) => x.join()).join('|'); };
+	for (const [text, want, city] of [
+		// Names that are ordinary words.
+		['mission coffee', 'cafe||||Mission|', 'sf'], ['loop coffee', 'cafe||||The Loop|', 'chicago'], ['old city bar', 'bar||||Old City|', 'philly'], ['an old town bar', 'bar|||||', 'chicago'], ['the Mission tonight', '||||Mission|', 'sf'], ['Old City or Fishtown', '||||Old City,Fishtown|', 'philly'],
+		['a bar, no Mission', 'bar|||||Mission', 'sf'], ['avoid the Loop', '|||||The Loop', 'chicago'], ['skip the Marina', '|||||Marina District', 'sf'], ['drinks at sunset', 'bar|||||', 'sf'], ['sunset drinks', 'bar|||||', 'sf'], ['coffee in the sunset', 'cafe||||Sunset District|', 'sf'],
+		['a cozy old place', '|||||'], ['jamaican food', '|||||'], ['I want to sing a ballad', '|||||', 'seattle'], ['meeting my friend chelsea', '|||||'],
+		// Out of somewhere, and names inside of longer ones.
+		['far from Midtown', '|||||Midtown'], ['not far from Midtown', '||||Midtown|'], ['get me out of Midtown', '|||||Midtown'], ['don’t send me to harlem', '|||||Harlem'], ['coffee in West Hollywood', 'cafe|||||', 'la'], ['Spanish Harlem', '||||East Harlem|'], ['Downtown Brooklyn', '||||Downtown Brooklyn|'], ['lower queen anne', '||||Uptown|', 'seattle'],
+		// Refusals without a "not", and none where nobody made one.
+		['bored of bars', '|bar||||'], ['too many bars lately', '|bar||||'], ['done with museums', '|museum||||'], ['done with work coffee please', 'cafe|||||'], ['I’d rather a bar than a cafe', 'bar|cafe||||'], ['I’d rather read than drink', '|bar||||'], ['dog free cafe', 'cafe|||dogs||'], ['alcohol-free please', '|bar||||'],
+		['doesn’t have to be a bar', '|||||'], ['not opposed to a bar', 'bar|||||'], ['I have no one to drink with', '|||||'], ['I don’t hate museums', 'museum|||||'], ['I don’t drink coffee, tea please', 'cafe|||||'], ['I don’t care for bars', '|bar||||'], ['I do not have the energy for a bar', '|bar||||'],
+		['I don’t particularly want a bar', '|bar||||'], ['I do not at all want a bar', '|bar||||'], ['no thanks to bars', '|bar||||'], ['no bars museums galleries', '|bar,museum,gallery||||'], ['no dogs cats', '|||cat,dogs||'], ['no coffee bookstore pls', 'book|cafe||||'],
+		// A change of mind takes back only what it names.
+		['no bars, wait no museums either', '|bar,museum||||'], ['no bars or wait no cafes', '|cafe,bar||||'], ['no bars, i mean no cafes either', '|bar,cafe||||'], ['no dogs, make it a cafe with wifi', 'cafe||wifi|dogs||'], ['not in Harlem, I mean not in SoHo', '|||||Harlem,SoHo'], ['a bar wait no a cafe', 'cafe|||||'],
+		// Words that only look like a kind or a thing.
+		['a bar to watch the game', 'bar|||||'], ['hot dog', '|||||'], ['sushi bar', '|||||'], ['a bar near the library', 'bar|||||'], ['lunch before the museum', '|||||'], ['cafe with board games', 'game,cafe||games|||']
+	]) assert.equal(all(text, city), want, text);
+	const but = ask('a bar in williamsburg not brooklyn', areas.nyc);
+	assert.deepEqual([but.areas[0][0], but.avoid.includes('Williamsburg'), but.avoid.includes('Bushwick')], ['Williamsburg', false, true]);
+	assert.equal(unknown('coffee in west hollywood', ask('coffee in west hollywood', areas.la), 'Los Angeles'), 'West Hollywood');
+});

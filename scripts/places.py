@@ -81,7 +81,7 @@ def fetch(slug, ids, what=PLACES, into="osm"):
         f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(d)); time.sleep(3)
     return json.loads(f.read_text())["elements"]
 
-SKIP = {"Washington Square Village", "University Village", "Manhattan", "Brooklyn", "Queens", "The Bronx", "Staten Island"}   # housing blocks and boroughs, not what people call the area
+SKIP = {"Old Place", "The Hole", "Washington Square Village", "University Village", "Manhattan", "Brooklyn", "Queens", "The Bronx", "Staten Island"}   # housing blocks and boroughs, not what people call the area
 def km(a, b): return math.hypot((a[0] - b[0]) * 111.3 * math.cos(math.radians(a[1])), (a[1] - b[1]) * 110.6)
 
 TODAY = time.strftime("%Y-%m-%d")
@@ -113,7 +113,7 @@ assert details({"amenity": "bar", "level": "47"}, "bar") == {"floor": 1} and det
 
 # Something to look for outside, near a place. Nothing indoors, behind a gate or a ticket, sprayed on last week, or put up in memory of somebody.
 SOLEMN = re.compile(r"(?i)memorial|monument|holocaust|9/11|september 11|victims?|\bwar\b|veterans?|in memory|remembrance|fallen|ghost bike|slave|lynch|massacre|genocide|aids|firefighters?|police|soldiers?|martyr|titanic|cemetery|christ|jesus|virgin|\bour lady|\bsaint\b|\bst\.|confederate|columbus")
-PAID = re.compile(r"(?i)^(edge|one world observatory|summit one vanderbilt|top of the rock|top of the mark|cityscape lounge|hamon tower|central observatory|los angeles temple|foster's pavilion|statue of liberty|dolby family terrace|.*\blobby|free public stargazing|view terrace|kiesza.*|cobra kai.*|.*metro entrance)$")
+PAID = re.compile(r"(?i)^(edge|one world observatory|summit one vanderbilt|top of the rock|top of the mark|cityscape lounge|hamon tower|central observatory|los angeles temple|foster's pavilion|statue of liberty|dolby family terrace|.*\blobby|free public stargazing|view terrace|kiesza.*|civic fame|cobra kai.*|.*metro entrance)$")
 UNNAMED = re.compile(r"(?i)^(untitled.*|unknown.*|mural.*?\d*|statue|sculpture|fountain|clock|artwork|public art|art|(the )?little free library.*|lfl.*|free library.*|book ?box|.*charter.*|view ?point|overlook|[\W\d_]+)$")
 ART = {"mural": "mural", "sculpture": "sculpture", "statue": "statue", "mosaic": "mosaic", "installation": "installation", "relief": "relief", "bust": "bust", "stele": None, "graffiti": None}
 def sight(t):
@@ -138,16 +138,21 @@ def around_here(slug, ids, places, raw):
 # Postcodes say which borough a neighborhood is in. No other city here needs it.
 BOROUGH = {"100": "Manhattan", "101": "Manhattan", "102": "Manhattan", "103": "Staten Island", "104": "The Bronx", "112": "Brooklyn", "110": "Queens", "111": "Queens", "113": "Queens", "114": "Queens", "116": "Queens"}
 # What people say for these, where the map does not have it.
-LOCAL = {"Marina District": "Marina", "Sunset District": "Sunset", "Richmond District": "Richmond", "Bayview District": "Bayview", "Haight-Ashbury": "Haight", "Financial District": "FiDi", "Upper West Side": "UWS", "Upper East Side": "UES", "Jamaica Plain": "JP", "Northern Liberties": "NoLibs", "Capitol Hill": "Cap Hill", "University City": "U City", "Silver Lake": "Silverlake", "Fenway-Kenmore": "Fenway", "Lake View": "Lakeview"}
+LOCAL = {"Marina District": "Marina", "Sunset District": "Sunset", "Richmond District": "Richmond", "Bayview District": "Bayview", "Haight-Ashbury": "Haight", "Financial District": "FiDi", "Upper West Side": "UWS", "Upper East Side": "UES", "Jamaica Plain": "JP", "Northern Liberties": "NoLibs", "Capitol Hill": "Cap Hill", "University City": "U City", "Silver Lake": "Silverlake", "Fenway-Kenmore": "Fenway;Kenmore", "Lake View": "Lakeview",
+         "Flatiron District": "Flatiron", "Meatpacking District": "Meatpacking", "Koreatown": "K-Town", "Bedford-Stuyvesant": "Bedstuy", "East Harlem": "Spanish Harlem", "NoPa": "North of Panhandle", "Noe Valley": "Noe", "Bernal Heights": "Bernal", "Pacific Heights": "Pac Heights", "Hayes Valley": "Hayes",
+         "Fulton Market District": "Fulton Market", "Atwater Village": "Atwater", "Chinatown-International District": "International District", "Green Lake": "Greenlake", "Phinney Ridge": "Phinney", "Inman Square": "Inman", "West Mount Airy": "Mount Airy", "Passyunk Square": "Passyunk", "Washington Square West": "Wash West", "Graduate Hospital": "Grad Hospital"}
+# Better known by its short name.
+RENAME = {"North of Panhandle": "NoPa"}
 # The map puts the name of a long neighborhood at one end. This is where its other end is.
-ALSO_AT = {"nyc": [("Greenpoint", [-73.9545, 40.7352])], "seattle": [("Capitol Hill", [-122.3212, 47.6148]), ("Capitol Hill", [-122.3165, 47.6142]), ("Capitol Hill", [-122.3240, 47.6190])]}
+ALSO_AT = {"nyc": [("Greenpoint", [-73.9545, 40.7352]), ("Morningside Heights", [-73.9640, 40.8035]), ("Roosevelt Island", [-73.9560, 40.7555])], "sf": [("Mission", [-122.4219, 37.7695]), ("North Beach", [-122.4068, 37.7980])],
+           "boston": [("Fenway-Kenmore", [-71.0985, 42.3385])], "philly": [("Spruce Hill", [-75.2085, 39.9495])], "seattle": [("Wallingford", [-122.3335, 47.6480]), ("Georgetown", [-122.3215, 47.5475]), ("Capitol Hill", [-122.3212, 47.6148]), ("Capitol Hill", [-122.3165, 47.6142]), ("Capitol Hill", [-122.3240, 47.6190])]}
 # The other city on the Boston page, as its neighborhoods.
 CAMBRIDGE = {"Avon Hill", "Baldwin", "Cambridge Highlands", "Cambridgeport", "Central Square", "Coolidge Hill", "East Cambridge", "Harlow Square", "Harvard Square", "Huron Village", "Inman Square", "Larchwood", "MIT", "Mid-Cambridge", "Neighborhood Nine", "North Cambridge", "Old Cambridge", "Riverside", "Strawberry Hill", "The Port", "Wellington-Harrington", "West Cambridge"}
 # Names everybody uses that the map does not have as a neighborhood.
-MORE = {"boston": {"Harvard Square": [-71.1190, 42.3734]}, "seattle": {"Pioneer Square": [-122.3340, 47.6015]}}
+MORE = {"nyc": {"Downtown Brooklyn": [-73.9855, 40.6925]}, "boston": {"Harvard Square": [-71.1190, 42.3734]}, "seattle": {"Pioneer Square": [-122.3340, 47.6015]}}
 def also(t, areas):
     """Other names for a neighborhood, from the map: SoMa, Bed-Stuy, Southie. Not one that belongs to another neighborhood here."""
-    some = [x.strip().removeprefix("The ") for k in ("short_name", "alt_name", "loc_name") for x in t.get(k, "").split(";")] + [LOCAL.get(t["name"], "")]
+    some = [x.strip().removeprefix("The ") for k in ("short_name", "alt_name", "loc_name") for x in t.get(k, "").split(";")] + LOCAL.get(t["name"], "").split(";")
     return sorted({x for x in some if re.fullmatch(r"[A-Za-z' -]{2,24}", x) and "Historic" not in x and x not in areas and x.lower() != t["name"].lower()})
 
 def boroughs(raw, areas):
@@ -207,10 +212,12 @@ def build(slug, name, zone, ids):
     for e in raw:
         t = e["tags"]
         if not t.get("place") or t["name"] in SKIP: continue
+        t = t | {"name": RENAME.get(t["name"], t["name"])}
         at = [round(e["lon"], 4), round(e["lat"], 4)]
         if t["name"] not in areas or around(at) > around(areas[t["name"]]): areas[t["name"]] = at; calls[t["name"]] = t
     for n, at in MORE.get(slug, {}).items(): areas[n] = at; calls[n] = {"name": n}
     calls = {n: also(t, areas) for n, t in calls.items()}
+    if slug == "seattle": calls["Uptown"].append("Lower Queen Anne")
     for e in raw:
         t = e["tags"]; label = t.get("name"); c = e.get("center", e); pid = e["type"][0] + str(e["id"])
         if t.get("place") or not label or CHAIN.search(f"{label}\n{t.get('brand', '')}".replace("\u2019", "'")) or "brand:wikidata" in t or pid in LEFT_OUT: continue

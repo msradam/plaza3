@@ -10,8 +10,8 @@ type Thing = {
 };
 export const THINGS: Record<string, Thing> = {
 	cat: { says: 'a cat', wish: /\b(?:cats?|kitt(?:y|ies|ens?))\b/, try: 'Say hello to the cat, if it’s in today.', ask: 'meet the cat' },
-	dogs: { says: 'dogs being welcome', wish: /\b(?:dogs?|pups?|pupp(?:y|ies))\b/, try: 'Count the dogs. Zero counts, too.', ask: 'count any dogs' },
-	yard: { says: 'a patio or garden', wish: /\b(?:patios?|back ?yards?|court ?yards?|gardens?|outdoors?|al fresco|(?:sit|sitting|seats?|seating|tables?|somewhere|be|go|read|work|drinks?|coffee) outside|outside (?:seats?|seating|tables?))\b/, try: 'Find the patio or garden. A peek counts, too.', ask: 'find the patio or garden' },
+	dogs: { says: 'dogs being welcome', wish: /(?<!\bhot )\b(?:dogs?|pups?|pupp(?:y|ies))\b/, try: 'Count the dogs. Zero counts, too.', ask: 'count any dogs' },
+	yard: { says: 'a patio or garden', wish: /\b(?:patios?|back ?yards?|court ?yards?|(?<!\b(?:square|lefferts|carroll|kew|gramercy) )gardens?|outdoors?|al fresco|(?:sit|sitting|seats?|seating|tables?|somewhere|be|go|read|work|drinks?|coffee) outside|outside (?:seats?|seating|tables?))\b/, try: 'Find the patio or garden. A peek counts, too.', ask: 'find the patio or garden' },
 	roof: { says: 'a rooftop', wish: /\broof ?(?:tops?|deck)?\b/, try: 'Go up, if it’s open, and pick a favorite roof.', ask: 'pick a favorite roof' },
 	fire: { says: 'a fireplace', wish: /\b(?:fire ?places?|fire ?pits?|(?:by|near) (?:a|the) fire)\b/, try: 'Sit near the fire, if it’s lit.', ask: 'find the fire' },
 	games: { says: 'games to play', try: 'Pick the game with the best-looking box.', ask: 'pick a game', not: ['game'] },
@@ -50,7 +50,7 @@ export const WISHES = [...Object.values(THINGS), ...Object.values(MAPPED)].flatM
 /** The things a sentence asks for by name. Its words are already plain and in lower case. */
 export const wished = (words: string): string[] => [...Object.entries(THINGS), ...Object.entries(MAPPED)].flatMap(([k, t]) => (k !== 'out' && t.wish?.test(words) ? [k] : []));
 /** Whether anybody, or the map, says that a place has it. Seats outside do for a patio. */
-export const holds = (p: Pick<Place, 'has' | 'out' | 'wifi' | 'chair' | 'fee'>, thing: string): boolean => (thing === 'chair' ? p.chair === 'yes' : thing === 'wifi' ? !!p.wifi : thing === 'free' ? p.fee === 'no' : !!p.has?.includes(thing) || (thing === 'yard' && (!!p.out || !!p.has?.includes('roof'))));
+export const holds = (p: Pick<Place, 'has' | 'out' | 'wifi' | 'chair' | 'fee'> & { kind?: Place['kind'] }, thing: string): boolean => (thing === 'chair' ? p.chair === 'yes' : thing === 'wifi' ? !!p.wifi : thing === 'free' ? p.fee === 'no' : thing === 'games' && p.kind === 'game' ? true : !!p.has?.includes(thing) || (thing === 'yard' && (!!p.out || !!p.has?.includes('roof'))));
 
 const list = (some: string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(some);
 export const called = (things: string[]): string => list(things.map((k) => (THINGS[k] ?? MAPPED[k as keyof typeof MAPPED]).says));

@@ -324,7 +324,7 @@ export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused =
 	if (dated(one.place, now)) one = draw();
 	// A place we know little about gives way once to one that people have said something about.
 	else if (!one.place.has) { const next = draw(); if (next.place.has && !dated(next.place, now)) one = next; }
-	const here = things.filter((k) => holds(one.place, k)), play = games(one) ? ['games'] : [], lacking = things.filter((k) => !here.includes(k));
+	const here = things.filter((k) => holds(one.place, k)), play = games(one) && !here.includes('games') ? ['games'] : [], lacking = things.filter((k) => !here.includes(k));
 	const nowhere = lacking.filter((k) => !choose(likely.filter((x) => holds(x.place, k))));
 	return { place: one.place, name: pickTry(one.place, random(), got.mood ? mood : null, [...things, ...play]), things: [...here, ...play], lacking, nowhere, barred: dry && !kinds.length && nowhere.length > 0 && nowhere.every((k) => choose(open.filter((x) => x.place.kind === 'bar' && holds(x.place, k)))), gone: lacking.length > 0 && !!choose(likely.filter((x) => held(x) === things.length)), kind: named(one), mood: got.mood, ...(centers.length && { area: one.area, far: one.far }), missing: named(one) ? [] : kinds, spent: !named(one) && !!choose(asked) };
 }
@@ -332,11 +332,13 @@ export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused =
 const ONE: Record<Kind, string> = { book: 'a bookstore', cafe: 'a cafe', library: 'a library', game: 'a game cafe', bar: 'a bar', museum: 'a museum', gallery: 'a gallery', music: 'a record store', chess: 'a chess table' }, MANY: Record<Kind, string> = { book: 'bookstores', cafe: 'cafes', library: 'libraries', game: 'game cafes', bar: 'bars', museum: 'museums', gallery: 'galleries', music: 'record stores', chess: 'chess tables' };
 const either = (some: string[]) => (some.length > 2 ? `${some.slice(0, -1).join(', ')} or ${some.at(-1)}` : some.join(' or '));
 /** A neighborhood the way people say it: "in the Mission", "near the Upper West Side", "in Harlem". */
-const the = (name: string) => (/^The /.test(name) ? `t${name.slice(1)}` : / (?:Side|District|Triangle)$|^(?:(?:East|West) Village|(?:South|West) Loop|(?:Outer )?Mission|Tenderloin|Gold Coast|(?:North|South|West) End)$/.test(name) ? `the ${name}` : name);
+const the = (name: string) => (/^The /.test(name) ? `t${name.slice(1)}` : / (?:Side|District|Triangle|Addition|Mile|Corridor|Yard|Bronx)$|^(?:Gayborhood|Seaport|Waterfront|(?:Inner|Outer) (?:Sunset|Richmond)|(?:East|West) Village|(?:South|West) Loop|(?:Outer )?Mission|Tenderloin|Gold Coast|(?:North|South|West) End)$/.test(name) ? `the ${name}` : name);
+/** "On the Upper West Side", "at MIT", "in Harlem". */
+const inside = (name: string) => `${name === 'MIT' ? 'at' : / (?:Side|Mile|Row)$|^(?:Waterfront|Staten Island|Roosevelt Island|City Island)$/.test(name) ? 'on' : 'in'} ${the(name)}`;
 /** Why this place, naming only what had a part in choosing it. Empty when nothing they said did. */
 export function reason({ place, kind, mood, area, far, missing, spent, things, lacking, nowhere, barred, gone }: Dealt, { kinds = [], refused = [], borough, mood: felt, city, has }: Pick<Want, 'kinds' | 'refused' | 'borough' | 'mood'> & { city: string; /** The kinds this city has at all. */ has: Set<Kind> }): string {
-	const by = area ? `near ${the(area)}` : far !== undefined ? 'near you' : borough ? `in ${the(borough.name)}` : 'right now';
-	const where = far === undefined ? (borough ? `in ${the(borough.name)}` : '') : far > 1 ? `${far.toFixed(1)} miles from ${area ? the(area) : 'you'}` : area ? `${place.area !== area ? 'near' : / Side$/.test(area) ? 'on' : 'in'} ${the(area)}` : far < 0.1 ? 'right by you' : `${far.toFixed(1)} miles from you`;
+	const by = area ? `near ${the(area)}` : far !== undefined ? 'near you' : borough ? inside(borough.name) : 'right now';
+	const where = far === undefined ? (borough ? inside(borough.name) : '') : far > 1 ? `${far.toFixed(1)} miles from ${area ? the(area) : 'you'}` : area ? place.area === area ? inside(area) : `near ${the(area)}` : far < 0.1 ? 'right by you' : `${far.toFixed(1)} miles from you`;
 	const none = missing.filter((k) => !has.has(k)), shut = missing.filter((k) => has.has(k)), names = (some: Kind[]) => either(some.map((k) => MANY[k]));
 	const no = kinds.length ? `no ${names(kinds)}` : 'nowhere', wanted = (some: string[]) => called(some).replace('dogs being welcome', 'a welcome for dogs'), both = wanted([...things, ...lacking]);
 	const short = gone ? `You have seen the ${kinds.length ? names(kinds) : 'places'} with ${both} open ${by}.`
@@ -347,7 +349,7 @@ export function reason({ place, kind, mood, area, far, missing, spent, things, l
 	const guess = mood && felt ? `${what ? 'Maybe good' : 'Something that may be good'} ${MOMENTS[felt].good}.` : '';
 	const main = [what, where].filter(Boolean).join(what.startsWith('Not') && where ? ', ' : ' ');
 	// A rooftop does for a patio, and it is people who mentioned it.
-	const seen = things.map((k) => (k === 'yard' && !place.out && !place.has?.includes(k) ? 'roof' : k)).filter((k) => place.has?.includes(k)), onMap = things.filter((k) => !place.has?.includes(k) && !(k === 'yard' && !place.out));
+	const seen = things.map((k) => (k === 'yard' && !place.out && !place.has?.includes(k) ? 'roof' : k)).filter((k) => place.has?.includes(k)), onMap = things.filter((k) => k !== 'games' && !place.has?.includes(k) && !(k === 'yard' && !place.out));
 	const there = [seen.length && `People have mentioned ${called(seen)}.`, onMap.length && `The map lists ${called(onMap.map((k) => (k === 'yard' ? 'out' : k)))}.`];
 	return [...sorry, main && `${main[0].toUpperCase()}${main.slice(1)}${missing.length ? ' instead' : ''}.`, ...there, guess].filter(Boolean).join(' ');
 }

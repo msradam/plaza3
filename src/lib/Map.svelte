@@ -225,11 +225,11 @@
 	$effect(() => {
 		const turned = wide !== was;
 		was = wide;
-		if (!map || !show?.length || (turned && !untrack(() => picked))) return;
-		// Coming back from a place, the map already stands where these were shown, or where it was moved to since.
-		const same = fresh && left?.show === JSON.stringify(show);
+		if (!map) return;
+		const first = fresh;
 		fresh = false;
-		if (same) return;
+		// Coming back from a place, the map already stands where these were shown, or where it was moved to since.
+		if (!show?.length || (turned && !untrack(() => picked)) || (first && left?.show === JSON.stringify(show))) return;
 		const xs = show.map((p) => p[0]), ys = show.map((p) => p[1]);
 		// The library jumps instead of flying for anybody who asked for less motion.
 		map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: room(), maxZoom: 15.4, duration: 700 });

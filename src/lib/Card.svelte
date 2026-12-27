@@ -45,13 +45,15 @@
 	const open = $derived(openNow(place.hours, now));
 	const hours = $derived(open ? status!.replace('Open ', 'Open now, ') : open === false ? `Closed now. ${status!.replace('Closed now. ', '')}` : unsure(place.hours));
 	const address = $derived([place.street, place.area].filter(Boolean).join(', '));
-	let copied = $state(false);
+	/** Which card's link is on the clipboard. */
+	const link = $derived(`${place.id} ${text}`);
+	let copied = $state('');
 </script>
 
 <div class={['card', { pocket }]} style:background={paint}>
 	<div class="top">
 		<a class="pill white" href={pocket ? href : back} onclick={onback}>Back</a>
-		<button class="pill white" onclick={async () => (copied = await onshare())}>{copied ? 'Link copied' : 'Share'}</button>
+		<button class="pill white" onclick={async () => { const it = link; copied = (await onshare()) ? it : ''; }}>{copied === link ? 'Link copied' : 'Share'}</button>
 	</div>
 	<div class="say">
 		<div class="why">

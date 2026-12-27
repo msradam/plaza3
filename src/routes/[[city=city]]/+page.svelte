@@ -169,6 +169,9 @@
 		return kinds.length && !named.length ? [] : [...named, ...some.filter((p) => !kinds.includes(p.kind))].slice(0, 24);
 	});
 
+	/** Where the map stands for a mood. The minute hand changes what is open, and must not move the map somebody has dragged. */
+	const lighted = $derived(mood && order ? untrack(() => fits.map((p) => p.at)) : null);
+
 	const threads = $derived(pairs(local));
 	const pair = $derived(threads.find((t) => t.id === picked));
 	const near = $derived(me ? nearest(places.values(), me, now) : null);
@@ -225,6 +228,7 @@
 		if (type === 'link' && view === 'home' && from.url.pathname === ROOT && !['leave', 'story', 'place', 'view', 'go'].some((k) => from.url.searchParams.has(k))) {
 			await loadMoods().catch(() => {});
 			await tick();
+			if (location.href !== target.url.href) return;
 			said = [mood && fits.length && 'Open places that may suit this', shown.length && `${shown.length} ${shown.length === 1 ? 'note' : 'notes'}`].filter(Boolean).join(', ') || 'No notes like this yet';
 			return;
 		}
@@ -291,7 +295,8 @@
 	}
 	async function needMoods() {
 		moods = await loadMoods();
-		if (!moods && !trouble.includes(NO_MOODS)) trouble.push(NO_MOODS);
+		if (moods) trouble = trouble.filter((t) => t !== NO_MOODS);
+		else if (!trouble.includes(NO_MOODS)) trouble.push(NO_MOODS);
 	}
 	/** A second tap right where the last one was belongs to that one, even when the page has changed and put another button there. */
 	let last: { t: number; x: number; y: number; on: Element | null } = { t: -Infinity, x: 0, y: 0, on: null };
@@ -599,7 +604,7 @@
 		</div>
 		<MapView
 			{places} {areas} stories={all} {now} pairs={threads} {picked} lit={mood ? fits.map((p) => p.id) : []} glow={mood ? MOOD_LOOK[mood].paint : undefined}
-			show={show ?? (mood && fits.length ? fits.map((p) => p.at) : null)} onpick={(id) => goto(`${ROOT}?place=${id}`)} panel={strings} onpair={follow}
+			show={show ?? lighted} onpick={(id) => goto(`${ROOT}?place=${id}`)} panel={strings} onpair={follow}
 		/>
 		{#if !trouble.includes(NO_NOTES)}<section class="strings" aria-label="Strings" bind:this={strings}>
 			{#if pair}
