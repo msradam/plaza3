@@ -95,7 +95,7 @@ Real phones and screen readers have not been tested yet, and WebKit is close to 
 The eight moods come from a study of third places by Langlais and Vaux (2022). Two different things read them, and only the first one runs on the site.
 
 1. **What you type** is read in your browser with a list of 3,000 words. It is counting, not a neural network.
-2. **What suits a place** was worked out once, offline. We trained an open 0.8B model ([Intern-Decision-0.8B](https://huggingface.co/internlm/Intern-Decision-0.8B)) on public place reviews from 2021. Gemma 4 31B and Muse Glimmer 1.5 30B, two larger open models, scored 11,125 reviews, and the small model learned from their average. It then read at least ten reviews for each of 2,426 places in the seven cities. The site holds only the averages, 100 KB in all.
+2. **What suits a place** was worked out once, offline. We trained an open 0.8B model ([Intern-Decision-0.8B](https://huggingface.co/internlm/Intern-Decision-0.8B)) on public place reviews from 2021. Gemma 4 31B and Muse Glimmer 1.5 30B, two larger open models, scored 11,125 reviews, and the small model learned from their average. It then read at least ten reviews for each of 2,424 places in the seven cities. The site holds only the averages, 100 KB in all.
 
 This table compares each method with the average of the two larger models, on places none of them had seen in training. A 1.00 would be the same ranking.
 
@@ -123,14 +123,14 @@ The same script keeps what a place is when the map is more exact ("Tiki bar", "C
 
 ## Limits
 
-- Seven cities and 8,302 places: 4,420 cafés, 2,047 bars and pubs, 644 libraries, 397 bookshops, 262 galleries, 252 museums, 186 spots with outdoor chess tables, 84 record shops and 10 game cafés, 7 of them in New York.
+- Seven cities and 8,294 places: 4,412 cafés, 2,047 bars and pubs, 644 libraries, 397 bookshops, 262 galleries, 252 museums, 186 spots with outdoor chess tables, 84 record shops and 10 game cafés, 7 of them in New York.
 
   | City | Places | With hours | With moods | With things people mentioned |
   | --- | --- | --- | --- | --- |
-  | New York | 3,594 | 2,493 | 825 | 610 |
-  | Seattle | 1,085 | 937 | 319 | 268 |
+  | New York | 3,593 | 2,493 | 824 | 610 |
+  | Seattle | 1,082 | 937 | 319 | 268 |
   | Chicago | 963 | 551 | 330 | 203 |
-  | San Francisco | 921 | 609 | 365 | 182 |
+  | San Francisco | 917 | 609 | 364 | 182 |
   | Los Angeles | 805 | 438 | 296 | 145 |
   | Boston and Cambridge | 464 | 285 | 143 | 79 |
   | Philadelphia | 470 | 368 | 148 | 82 |
