@@ -19,7 +19,8 @@
 		busy: boolean;
 		/** The last one is true when the word list did not come, so nobody could read a mood. */
 		onread: (want: Lean | null, mood: Eight | null, deaf?: boolean) => void;
-		onsurprise: () => void;
+		/** True when they pressed the button for somewhere near them. */
+		onsurprise: (close: boolean) => void;
 	};
 	let { text = $bindable(), areas, mood, busy, onread, onsurprise }: Props = $props();
 
@@ -33,9 +34,10 @@
 	let pause: ReturnType<typeof setTimeout> | undefined;
 	/** True while the words are still being read, which takes a moment on a slow connection. */
 	let reading = $state(false);
-	let form = $state<HTMLFormElement>();
+	let form = $state<HTMLFormElement>(), nearby = $state<HTMLButtonElement>();
+	const press = $derived(text.trim() ? 'Find me a place' : 'Surprise me');
 	// app.html holds a press that came before this could hear it.
-	onMount(() => { document.documentElement.dataset.ready = ''; if (form?.dataset.waiting !== undefined) { delete form.dataset.waiting; form.requestSubmit(); } });
+	onMount(() => { document.documentElement.dataset.ready = ''; const held = form?.dataset.waiting; if (held !== undefined) { delete form!.dataset.waiting; form!.requestSubmit(held ? nearby : null); } });
 	onDestroy(() => { clearTimeout(pause); clearTimeout(wait); });
 	const { paint, drawing } = $derived(mood ? MOOD_LOOK[mood] : { paint: '#ff6a45', drawing: 'seats' as const });
 
@@ -60,10 +62,11 @@
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
 		if (busy || reading) return;
+		const close = !!nearby && e.submitter === nearby;
 		reading = true;
 		if (text !== done) await read();
 		reading = false;
-		onsurprise();
+		onsurprise(close);
 	}
 	function swap(to: Eight) {
 		other = calm.mood;
@@ -90,7 +93,10 @@
 			<p role="status" class={{ puzzled: !mood }}>{#if text.trim() && mood}<span class="sr">Sounds like: </span>{MOMENTS[mood].wants}{:else if puzzled && puzzled === text}Not sure what that means, but we’ll find you somewhere.{/if}</p>
 			{#if text.trim() && other}<button type="button" class="link" onclick={() => swap(other!)}>or {MOMENTS[other].wants.toLowerCase()}?</button>{/if}
 		</div>
-		<button class="pill" aria-disabled={busy || reading}>{busy || reading ? 'Finding a place' : text.trim() ? 'Find me a place' : 'Surprise me'}</button>
+		<div class="go">
+			<button class="pill" aria-disabled={busy || reading}>{busy || reading ? 'Finding a place' : press}</button>
+			<button class="pill white" data-near aria-label="{press} nearby" aria-disabled={busy || reading} bind:this={nearby}>Nearby</button>
+		</div>
 		<p id="wish-note">What you type stays on this device.</p>
 		<noscript><p class="plain">Without JavaScript we cannot read it, so any place may come up.</p></noscript>
 	</div>
@@ -107,7 +113,10 @@
 	.mood { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; min-height: 44px; }
 	.puzzled { font-weight: 600; }
 	.mood p:not(:empty, .puzzled) { padding: 8px 16px; border-radius: 99px; background: #fff; font-weight: 700; }
-	.pill { width: 100%; min-height: 58px; font-size: 20px; }
+	.go { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+	.pill { min-height: 58px; font-size: 20px; }
+	/* Only the page can ask the device where it is. */
+	@media (scripting: none) { .go { grid-template-columns: 1fr; } [data-near] { display: none; } }
 	#wish-note, .plain { font-size: 15px; font-weight: 550; text-align: center; }
 	@media (max-width: 599px) {
 		.wish { min-height: 420px; padding: 18px 18px 14px; border-radius: 30px; }

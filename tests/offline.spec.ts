@@ -4,7 +4,7 @@ const ready = (page: import('@playwright/test').Page) => page.evaluate(async () 
 test('a plan opens with the network cut, and nothing else is kept', async ({ page, context }) => {
 	await open(page);
 	await ready(page);
-	await page.locator('form.wish button.pill').click();
+	await page.locator('form.wish button.pill:not(.white)').click();
 	await page.waitForURL(/go=/);
 	const what = await page.locator('.card h1').innerText(), where = await page.locator('.step h2').innerText();
 	await look(page);

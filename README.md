@@ -11,6 +11,7 @@ No account, no ratings, no tracking.
 ## What it does
 
 - **Surprise me** only picks places whose opening hours we can read and that stay open for at least 45 minutes more, or 90 when there is a choice. Holidays and unclear hours count as unknown, so those places are never picked.
+- **Nearby** does the same from where you are standing, usually within a mile. The device is asked where it is only when you press it, and the answer stays in the page.
 - **What are you in the mood for?** The cover repaints itself as you type, and open places that fit light up in a list and on the map. It knows this city's neighborhoods, so "coffee in Harlem" stays within a mile of Harlem when it can, and "not a cafe" never gives a cafe. The card then says only what had a part in the choice.
 - **Bars** say that they may be 21 and over, and before five in the afternoon nobody is sent to one without asking. **Museums** say that entry may cost money, unless the map knows. **Outdoor chess tables** are only on the map, since nobody lists their hours.
 - **Seven cities**, each at its own address, such as `/la`. Opening hours follow that city's clock. A link to a place opens in the right city, and Near me says when you are closer to another one.

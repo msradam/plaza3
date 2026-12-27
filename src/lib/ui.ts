@@ -338,7 +338,7 @@ const inside = (name: string) => `${name === 'MIT' ? 'at' : / (?:Side|Mile|Row)$
 /** Why this place, naming only what had a part in choosing it. Empty when nothing they said did. */
 export function reason({ place, kind, mood, area, far, missing, spent, things, lacking, nowhere, barred, gone }: Dealt, { kinds = [], refused = [], borough, mood: felt, city, has }: Pick<Want, 'kinds' | 'refused' | 'borough' | 'mood'> & { city: string; /** The kinds this city has at all. */ has: Set<Kind> }): string {
 	const by = area ? `near ${the(area)}` : far !== undefined ? 'near you' : borough ? inside(borough.name) : 'right now';
-	const where = far === undefined ? (borough ? inside(borough.name) : '') : far > 1 ? `${far.toFixed(1)} miles from ${area ? the(area) : 'you'}` : area ? place.area === area ? inside(area) : `near ${the(area)}` : far < 0.1 ? 'right by you' : `${far.toFixed(1)} miles from you`;
+	const where = far === undefined ? (borough ? inside(borough.name) : '') : far > 1 ? `${far.toFixed(1)} miles from ${area ? the(area) : 'you'}` : area ? place.area === area ? inside(area) : `near ${the(area)}` : far < 0.1 ? 'right by you' : `about ${Math.round(far * WALK)} minutes from you on foot`;
 	const none = missing.filter((k) => !has.has(k)), shut = missing.filter((k) => has.has(k)), names = (some: Kind[]) => either(some.map((k) => MANY[k]));
 	const no = kinds.length ? `no ${names(kinds)}` : 'nowhere', wanted = (some: string[]) => called(some).replace('dogs being welcome', 'a welcome for dogs'), both = wanted([...things, ...lacking]);
 	const short = gone ? `You have seen the ${kinds.length ? names(kinds) : 'places'} with ${both} open ${by}.`

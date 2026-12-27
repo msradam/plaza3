@@ -321,9 +321,12 @@
 		if (first && on && on !== first && on.textContent !== first.textContent) { e.preventDefault(); e.stopPropagation(); }
 		last = { t: e.timeStamp, x: e.clientX, y: e.clientY, on: first ?? on };
 	}
+	/** True after "Nearby", so "Try another place" stays near them too. */
+	let close = false;
 	/** Deals a place that is surely open, and something small to try there. Nothing about it is sent anywhere. */
-	async function surprise() {
+	async function surprise(how = close) {
 		if (dealing) return;
+		close = how;
 		dealing = true;
 		// What to look for on the way, fetched now so that it is there when the card is.
 		import('#lib/Nearby.svelte').then((m) => m.warm(), () => {});
@@ -337,13 +340,13 @@
 				document.querySelector('.trouble')?.scrollIntoView({ block: 'center' });
 				return;
 			}
-			// The device is asked where it is only when they wrote that they want somewhere near.
-			const near = asks.near && !asks.areas.length && !asks.borough;
+			// The device is asked where it is only when they pressed Nearby, or wrote that they want somewhere near.
+			const near = close || (asks.near && !asks.areas.length && !asks.borough);
 			if (near && !me) await locate();
-			const from = away || asks.borough ? null : me, wants = { ...asks, mood, order, from };
+			const from = away || (asks.borough && !close) ? null : me, wants = { ...asks, mood, order, from, ...(close && from && { areas: [], borough: undefined }) };
 			const found = deal(places.values(), new Date(), { ...wants, not: dealt });
 			const strange = reader?.unknown(wish, asks, CITY.name), plain = !!reader?.plainly(asks);
-			const lost = near && !from ? (me ? `You are not in ${CITY.name}, so this is from anywhere in it.` : `We do not know where you are, so this is from all of ${CITY.name}.`) : strange ? `We only know neighborhoods, and not “${strange}”, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain ? 'Not sure what that means, but here is somewhere.' : '';
+			const lost = near && !from ? (me ? `You are not in ${CITY.name}, so this is from anywhere in it.` : `We do not know where you are, so this is from all of ${CITY.name}.`) : strange && !(close && from) ? `We only know neighborhoods, and not “${strange}”, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain ? 'Not sure what that means, but here is somewhere.' : '';
 			const says = found ? [lost, reason(found, { ...wants, city: CITY.name, has: new Set([...places.values()].map((p) => p.kind)) })].filter(Boolean).join(' ') : '';
 			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined } : null;
 			// The word list may have come since, so only the first card says it did not.
@@ -489,7 +492,7 @@
 					<h2 id="ask" tabindex="-1">No problem. Keep this plan or find another?</h2>
 					<div>
 						<button class="pill" onclick={enough}>Keep this plan</button>
-						<button class="pill white" onclick={surprise}>Try another place</button>
+						<button class="pill white" onclick={() => surprise()}>Try another place</button>
 					</div>
 				{/if}
 			</section>
@@ -606,7 +609,7 @@
 				<a class={['pill', { soft: closer }]} href="{ROOT}?view=map">Explore {CITY.name}</a>
 			{:else}
 				{#if nearRows.length && near!.sure}
-					<button class="pill" aria-disabled={dealing} onclick={surprise}>Surprise me nearby</button>
+					<button class="pill" aria-disabled={dealing} onclick={() => surprise(true)}>Surprise me nearby</button>
 					<Rows rows={nearRows} />
 					{#if near!.found.length > limit}<button class="pill soft" onclick={() => (limit += 20)}>Show more</button>{/if}
 				{:else}
@@ -651,7 +654,7 @@
 				{place} text={card.text} label={!card.story && because?.place === place.id ? because.says : card.label} by={card.by} seed={card.story ?? card.id}
 				tint={!card.story && because?.place === place.id ? because.paint : undefined} rolled={!card.story} pocket={at.has('card') && (!looked || plans.some((p) => p.id === card.id))} {now} kept={planKept}
 				planned={plans.some((p) => p.id === card.id)} town={card.story || dealt.includes(place.id) ? '' : town()} back={card.story ? `${ROOT}?story=${card.story}` : ROOT} card={`${card.href}&card=1`} href={card.href}
-				onback={back} onplan={take} onfinish={() => finish(card.id)} onanother={surprise} onshare={() => share(card.href, `${card.text} ${place.name}`, place)}
+				onback={back} onplan={take} onfinish={() => finish(card.id)} onanother={() => surprise()} onshare={() => share(card.href, `${card.text} ${place.name}`, place)}
 			/>
 		{/key}
 	{:else if place && !lost}

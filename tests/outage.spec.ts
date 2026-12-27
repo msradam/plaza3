@@ -37,7 +37,7 @@ test('a word list that never comes does not hold the button', async ({ page }) =
 	await page.route(/immutable.*\.js/, async (r) => { const got = await r.fetch(), text = await got.text(); if (!/"spread"|spread:\[/.test(text)) await r.fulfill({ response: got, body: text }); });
 	await open(page);
 	await page.getByLabel(BOX).fill('I want to laugh');
-	await page.locator('form.wish button.pill').click();
+	await page.locator('form.wish button.pill:not(.white)').click();
 	await expect(page.getByText('The moods did not load, so this is a guess in the dark.')).toBeVisible({ timeout: 14_000 });
 });
 test('trying the map again with no connection keeps the page', async ({ page, context }) => {
@@ -60,6 +60,6 @@ test('without the map company the map says so and search still works', async ({ 
 	await page.waitForURL(/place=/);
 	await page.goto('/');
 	await expect(page.getByLabel(BOX)).toBeVisible();
-	await page.locator('form.wish button.pill').click();
+	await page.locator('form.wish button.pill:not(.white)').click();
 	await page.waitForURL(/go=[nwr]/);
 });

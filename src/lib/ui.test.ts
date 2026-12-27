@@ -234,7 +234,7 @@ test('a deal stays close, leaves time, and never gives what was refused', () => 
 	assert.equal(says(one, { kinds: ['cafe'], areas: [HARLEM], mood: 'playful_mood', order: ['in'] }), 'A cafe in Harlem. Maybe good for a laugh.');
 	assert.equal(says(one, { mood: 'playful_mood', order: ['x', 'y', 'z', 'in'] }), '', 'a place that suits a mood less than most is not said to suit it');
 	assert.equal(says(one, { kinds: ['game', 'library'] }), 'We have no game cafes in New York. We found no libraries open right now. Here is a cafe instead.');
-	assert.equal(says(one, { from: [-73.95, 40.81] }), 'A cafe 0.2 miles from you.');
+	assert.equal(says(one, { from: [-73.95, 40.81] }), 'A cafe about 5 minutes from you on foot.');
 	assert.equal(says([all[4], ...one], { areas: [HARLEM], refused: ['cafe'] }), 'Not a cafe, 1.4 miles from Harlem.');
 	assert.equal(says([all[4], ...one], { kinds: ['cafe'], not: ['in'] }), 'You have seen the cafes open right now. Here is a bookstore instead.');
 });

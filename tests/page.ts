@@ -21,7 +21,7 @@ export const look = (page: Page) => page.waitForTimeout(450);
 export async function wish(page: Page, words: string): Promise<string> {
 	const box = page.getByLabel(BOX);
 	await box.fill(words);
-	await page.locator('form.wish button.pill').click();
+	await page.locator('form.wish button.pill:not(.white)').click();
 	await page.waitForURL(/[?&]go=/);
 	await look(page);
 	return page.locator('.plan').innerText();

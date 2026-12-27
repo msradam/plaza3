@@ -7,7 +7,7 @@ test('nothing typed, and no location, leaves the browser', async ({ page, contex
 	await context.grantPermissions(['geolocation']);
 	await context.setGeolocation({ latitude: 40.72917, longitude: -73.98713 });
 	await open(page);
-	expect(await wish(page, 'zebra coffee near me')).toMatch(/^A cafe (right by you|0\.\d miles from you)/);
+	expect(await wish(page, 'zebra coffee near me')).toMatch(/^A cafe (right by you|about \d+ minutes from you on foot)/);
 	await page.getByRole('button', { name: 'Try another place' }).click();
 	await expect(page.locator('.step h2')).toBeVisible();
 	expect(sent.length).toBeGreaterThan(5);
@@ -29,7 +29,7 @@ test('the card says only what had a part in it', async ({ page }) => {
 	expect(await wish(page, 'laughing')).toBe('Something that may be good for a laugh.');
 	expect(await fits(page)).toBe(true);
 	await open(page);
-	await page.locator('form.wish button.pill').click();
+	await page.locator('form.wish button.pill:not(.white)').click();
 	await page.waitForURL(/go=/);
 	await expect(page.locator('.plan')).toHaveText('A little thing to try');
 });
@@ -47,6 +47,27 @@ test('somebody who keeps their location to themselves still gets a place', async
 	await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (_, no) => no?.({ code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError); });
 	await open(page);
 	expect(await wish(page, 'a library nearby')).toBe('We do not know where you are, so this is from all of New York. A library.');
+});
+test('Nearby starts from where they are, whatever neighborhood is typed, and stays there', async ({ page, context }) => {
+	await context.grantPermissions(['geolocation']);
+	await context.setGeolocation({ latitude: 40.72917, longitude: -73.98713 });
+	await open(page);
+	await page.getByLabel(BOX).fill('coffee in Harlem');
+	const nearby = page.getByRole('button', { name: 'Find me a place nearby' });
+	expect(await fits(page)).toBe(true);
+	await nearby.click();
+	await expect(page.locator('.plan')).toHaveText(/^A cafe (right by you|about \d+ minutes from you on foot)\./);
+	await look(page);
+	const was = page.url();
+	await page.getByRole('button', { name: 'Try another place' }).click();
+	await expect(page).not.toHaveURL(was);
+	await expect(page.locator('.plan')).toHaveText(/ (right by you|from you on foot)\./);
+});
+test('Nearby says so when it is not told where they are', async ({ page }) => {
+	await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (_, no) => no?.({ code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError); });
+	await open(page);
+	await page.getByRole('button', { name: 'Surprise me nearby' }).click();
+	await expect(page.locator('.plan')).toHaveText('We do not know where you are, so this is from all of New York.');
 });
 test('a plan is kept, asked about once, and answered', async ({ page }) => {
 	await open(page);
@@ -126,7 +147,7 @@ test('a note that was taken down is gone', async ({ page }) => {
 test('without scripts the button still deals a place', async ({ browser }) => {
 	const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
 	await page.goto('/');
-	await page.locator('form.wish button.pill').click();
+	await page.locator('form.wish button.pill:not(.white)').click();
 	// The server goes by the real time, and late at night nothing may be open.
 	await expect(page).toHaveURL(/\?go=(none|[nwr]\d+&try=\w+-\w+)$/);
 	await page.context().close();
@@ -181,7 +202,7 @@ test('what is said out loud about a finished plan stays long enough to hear', as
 test('a double tap makes no plan, and a reload keeps what was asked for', async ({ page }) => {
 	await open(page);
 	await page.getByLabel(BOX).fill('a bookshop in Brooklyn');
-	const at = (await page.locator('form.wish button.pill').boundingBox())!;
+	const at = (await page.locator('form.wish button.pill:not(.white)').boundingBox())!;
 	for (let i = 0; i < 3; i++) { await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2); await page.waitForTimeout(120); }
 	await expect(page.locator('.plan')).toContainText('in Brooklyn');
 	expect(page.url()).toContain('go=');
@@ -193,8 +214,8 @@ test('words typed before the scripts arrive are still read', async ({ page }) =>
 	await page.route('**/*.js', async (r) => { await new Promise((done) => setTimeout(done, 1500)); await r.continue(); });
 	await page.goto('/', { waitUntil: 'commit' });
 	await page.getByLabel(BOX).fill('a record shop');
-	await page.locator('form.wish button.pill').click();
-	await expect(page.locator('form.wish button.pill')).toHaveText('Finding a place');
+	await page.locator('form.wish button.pill:not(.white)').click();
+	await expect(page.locator('form.wish button.pill:not(.white)')).toHaveText('Finding a place');
 	await page.waitForURL(/[?&]go=/, { timeout: 20_000 });
 	expect(await kind(page)).toBe('Record store');
 });
@@ -222,6 +243,6 @@ test('a holiday is named when nothing can be picked', async ({ page }) => {
 	const places = page.waitForResponse(/\/places\/nyc\.json$/);
 	await page.goto('/');
 	await places;
-	await page.getByRole('button', { name: 'Surprise me' }).click();
+	await page.getByRole('button', { name: 'Surprise me', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'It’s a holiday, so we can’t be sure what is open.' })).toBeVisible();
 });
