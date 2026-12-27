@@ -127,15 +127,15 @@ The same script keeps what a place is when the map is more exact ("Tiki bar", "C
 
   | City | Places | With hours | With moods | With things people mentioned |
   | --- | --- | --- | --- | --- |
-  | New York | 3,437 | 2,392 | 800 | 596 |
+  | New York | 3,437 | 2,391 | 800 | 596 |
   | Seattle | 1,035 | 891 | 302 | 261 |
   | Chicago | 909 | 524 | 311 | 199 |
-  | San Francisco | 870 | 581 | 353 | 177 |
+  | San Francisco | 870 | 580 | 353 | 177 |
   | Los Angeles | 750 | 410 | 280 | 143 |
   | Boston and Cambridge | 386 | 265 | 129 | 74 |
   | Philadelphia | 445 | 345 | 137 | 79 |
 
-- 5,408 places list opening hours, and the site can read 5,236 of them. The rest are on the map but are never picked by Surprise me.
+- 5,406 places list opening hours, and the site can read 5,234 of them. The rest are on the map but are never picked by Surprise me.
 - Late at night few places are open, so the same one can come up again.
 - Hours and places come from OpenStreetMap and can be out of date. For 35% of the places with hours, nobody has touched the map entry or checked the hours for two years. The card says so, and those places come up less often.
 - Places without moods still turn up in Surprise me. Moods come from reviews written up to 2021, so newer places have none. Bars, museums, galleries, record shops and chess tables have none yet either, because no reviews of them have been scored.

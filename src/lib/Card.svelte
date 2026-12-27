@@ -71,7 +71,7 @@
 		{#if heads(place)}<p>{heads(place)}</p>{/if}
 		{#if mentioned(place)}<p class="told">{mentioned(place)}</p>{/if}
 		{#if pocket}
-			<a class={['pill', { soft: open === false }]} href={directions(place)} target="_blank" rel="noopener" onclick={onplan}>Open directions</a>
+			<a class={['pill', { soft: open === false }]} href={directions(place)} target="_blank" rel="noopener" onclick={() => { if (!planned) onplan(); }}>Open directions</a>
 			<a class="pill soft" href={ROOT}>Back to plaza³</a>
 			<p class="easy">You can change your mind.</p>
 			<div role="status">{#if planned}<p class="quiet">{kept ? 'This device keeps the plan until you finish with it.' : 'This browser cannot keep the plan after you leave.'}</p>{/if}</div>

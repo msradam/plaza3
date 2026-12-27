@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import raw from './words.json' with { type: 'json' };
-import { CALM, lean, only, settle, suited, type Lean, type Words } from './mood.ts';
+import { lean } from './read.ts';
+import { CALM, only, settle, suited, type Lean, type Words } from './mood.ts';
 
 const words = raw as unknown as Words;
 const at = (much: Partial<Lean>): Lean => ({ ...only('equalizer'), equalizer: 0, ...much });

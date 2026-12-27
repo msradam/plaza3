@@ -17,7 +17,7 @@ export type Asked = {
 };
 
 const KIND: Record<Exclude<Kind, 'chess'>, RegExp> = {
-	game: /\b(?:board ?games?|(?<!\b(?:watch|watching|catch|see|seeing) (?:the |a |some )?(?:\w+ )?)(?<!\b(?:football|basketball|baseball|soccer|hockey|ball) )games?(?! of pool)|gaming|chess|checkers|dice|puzzles?)\b/,
+	game: /\b(?:board ?games?|(?<!\bthe (?:big )?(?=game(?!s| (?:cafe|bar|shop|store|place|room|night))))(?<!\b(?:watch|watching|catch|see|seeing) (?:the |a |some )?(?:\w+ )?)(?<!\b(?:football|basketball|baseball|soccer|hockey|ball) )games?(?! of pool)|gaming|chess|checkers|dice|puzzles?)\b/,
 	library: /\blibrar(?:y|ies)\b/,
 	book: /\b(?:books|book ?(?:shops?|stores?))\b/,
 	cafe: /\b(?:coff?ee(?:shops?|houses?)?|cafes?|espresso|latte|cappuccino|tea)\b/,
@@ -28,13 +28,14 @@ const KIND: Record<Exclude<Kind, 'chess'>, RegExp> = {
 };
 const LONG_KINDS = ['library', 'libraries', 'bookstore', 'bookstores', 'bookshop', 'bookshops', 'coffee', 'espresso', 'cappuccino', 'cocktail', 'cocktails', 'museum', 'museums', 'gallery', 'galleries', 'exhibition'];
 
-const NOT = /^(?:no|not|dnt|nowhere|nothing|nobody|none|nor|neither|never|without|less|avoid|skip|except|besides|hate|cannot|(?:do|does|did|is|are|was|were|ca|wo|would|could|should|have|has|had|ai|need)nt)$/;
+const NOT = /^(?:no|not|dnt|nowhere|nothing|nobody|none|nor|neither|never|without|less|avoid|skip|except|besides|hate|cannot|kein(?:e[nmrs]?)?|nicht|ohne|sans|pas|ning[uú]na?|nada|(?:do|does|did|is|are|was|were|ca|wo|would|could|should|have|has|had|ai|need)nt)$/;
 /** Phrases with a "not" in them that refuse nothing. */
 const IDLE = /\b(?:not (?:sure|just|only|(?:(?:too|very|that|so) )?far(?: away)?|picky|fussy|opposed to|against)|(?:dont|do not) (?:know|mind|hate|care(?! for)|have(?! (?:the |any |much )?(?:energy|time|patience|interest)))|no ?(?:one|body|friends) to(?: \w+){1,3} with|(?:cant|cannot|can not) (?:find|wait|decide|think)|no (?:matter|idea|rush|hurry|plans?|preference)|never been(?! (?:an?|much|into|big)\b)|nowhere (?:to|else)|why not|(?:wouldnt|would not|wont) (?:mind|say no)|not from (?:here|around here|town|the area)|(?<!\bi )(?:are|is|do|does|did|was|were|ca|wo|would|could|should|have|has)nt (?:there|you(?! dare)|we|they|i|it)|(?:havent|have not|hasnt) (?:been|seen|visited|tried|had(?! (?:\w+ )?luck)|gone)|nothing (?:too )?(?:fancy|special|serious|crazy|big)|(?:my|our) (?:\w+ )?\w+ (?:just |recently )?(?:died|passed away)|(?:miss|lost) (?:my|our) (?:cat|dog|kitten|puppy))\b/g;
-/** "It doesn't have to be a bar" neither asks for one nor refuses one. */
-const EITHER = new RegExp(`\\b(?:doesnt|does not|dont|do not|neednt|need not) (?:(?:have|need) to )?be an? (?:\\w+ )?(?:${Object.values(KIND).map((k) => k.source).join('|')})(?:(?: ?,)? ?(?:n?or|and)? (?:an? )?(?:${Object.values(KIND).map((k) => k.source).join('|')}))*`, 'g');
-/** "A bar near the library" is a bar. */
-const LANDMARK = /\b(?:near|by|beside|behind|next to|close to|across from|around the corner from|before|after) the (?:public |local |art |science )?(?:museum|library|gallery|book ?(?:shop|store)|cafe|coffee ?shop|bar|pub)\b/g;
+const KINDS = Object.values(KIND).map((k) => k.source).join('|');
+/** "It doesn't have to be a bar" neither asks for one nor refuses one. The list goes on only up to its "or". */
+const EITHER = new RegExp(`\\b(?:doesnt|does not|dont|do not|neednt|need not) (?:(?:have|need) to )?be an? (?:\\w+ )?(?:${KINDS})(?:(?: ?, (?:an? )?(?:${KINDS}))*(?: ?,)? n?or (?:an? )?(?:${KINDS}))?`, 'g');
+/** "A bar near the library" is a bar, and so is "a bar near the Whitney Museum". */
+const LANDMARK = /\b(near|by|beside|behind|next to|close to|across from|around the corner from|before|after) the (?:(?:public|local|art|science|main) |((?:(?!(?:an?|and|or|with|for|in|on|at|of)\b)\w+ ){1,2}))?(?:museum|library|gallery|book ?(?:shop|store)|cafe|coffee ?shop|bar|pub)\b/g;
 /** Phrases that refuse what follows without a "not" in them. */
 const RATHER = /\b(?:(?:anything|anywhere|everything|somewhere) but|(?:instead|sick|tired) of|(?:bored|sick|tired|done|fed up) (?:of|with)(?= (?:all |the |these |those )*(?:bars?|pubs?|drinking|cafes?|coffee|museums?|galler|librar|books|game))|too (?:many|much) (?=bars|pubs|drinking|beer|wine|cafes|coffee|museums|galleries)|no (?:thanks|thank you) to|(?:rather|other) than|(?:allergic to|(?:afraid|scared|terrified|frightened) of)(?= (?:the |my |any |big )?(?:cat|dog|kitt|pup)))\b/g;
 /** Somebody who says so wants no bar. The comma ends what is refused there. */
@@ -48,10 +49,12 @@ const HERE = 'zznearzz';
 
 /** Neighborhoods whose names are ordinary words. "A mission" and "a lake view" are not places, but "in the Mission" is. */
 const ORDINARY = new Set(['admiral', 'carpenter', 'cascade', 'clearing', 'corona', 'excelsior', 'fishers', 'high point', 'highland', 'hillside', 'lake view', 'loop', 'magnolia', 'marina', 'meridian', 'mission', 'nomad', 'ocean view', 'old city', 'old town', 'palms', 'poplar', 'riverside', 'south shore', 'sunset', 'the flats', 'the loop', 'the port', 'utopia']);
+/** "A Mission cafe" is in the Mission. */
+const ROOM = '(?:(?:wine|dive|cocktail|sports|jazz|coffee|art|book|record) )?(?:cafe|coffee|bar|pub|library|museum|gallery|book ?(?:shop|store)|(?:shop|store)\\b)';
 /** What stands before a neighborhood that somebody wants to be out of. */
 const AWAY = /(?:^| )(?:outside(?: of)?|far(?: away)? from|away from|out of|escape|escaping|leave|leaving)(?: the)?$/;
 /** Words that look like a slip for a neighborhood, and neighborhoods that are people's names, too. */
-const WORDS = new Set(['jamaican', 'ballad']), FRIEND = /^(?:friend|sister|brother|cousin|boyfriend|girlfriend|wife|husband|partner|named|called)$/, PERSON = new Set(['austin', 'chelsea', 'clinton', 'hayes', 'logan', 'sheridan', 'sutton']);
+const WORDS = new Set(['jamaican', 'ballad']), FRIEND = /^(?:friend|sister|brother|cousin|boyfriend|girlfriend|wife|husband|partner|named|called)$/, PERSON = new Set('austin baldwin beverly bryant chelsea clifton clinton crawford douglas florence graham hayes jefferson logan melrose noe ravenna sheridan stanton sutton travis whitman'.split(' '));
 const TO = new Set(['in', 'near', 'around', 'at', 'by', 'to', 'from', 'within', 'into']);
 
 /** "Not in Harlem" and "I don't want to go to Harlem" refuse Harlem. "Not a cafe in Harlem" does not. */
@@ -88,7 +91,6 @@ const GOES_ON = new RegExp(`^(?:${BARE}(?: , ${BARE})*(?: ,)? |${ITEM}(?: , ${IT
 const goesOn = (after: string[]) => { const end = after.findIndex((w) => (w !== ',' && !isWord(w)) || w === 'but' || (w !== 'nor' && NOT.test(w))); return GOES_ON.test(after.slice(0, end < 0 ? undefined : end).join(' ')); };
 
 /** What a refusal is about: a kind of place or a thing in it. */
-const KINDS = Object.values(KIND).map((k) => k.source).join('|');
 const OBJECT = new RegExp(`^(?:(?:wine|beer|cocktails?|sports|dive|art|(?:board ?)?games?|coffee|tea|books?|records?|music|jazz|comics?|cats?|dogs?|karaoke|piano) (?:bars?|cafes?|shops?|stores?|houses?|museums?|galler(?:y|ies)|clubs?|rooms?)\\b|${KINDS}|${WISHES})`), A_KIND = new RegExp(`^(?:${KINDS})`), LISTED = new RegExp(`^(?:(?:${KINDS}) )+n?or\\b`);
 /** A refusal ends once it has said what it is about, unless one of these comes next: "no bars or cafes", "not a bar that is loud", "no cafes bars or museums". */
 const GOES = new Set(['or', 'nor', 'with', 'that', 'which', 'because', 'cuz', 'too', 'person', 'people', 'guy', 'girl', 'gal', 'fan', 'lover', 'type']);
@@ -97,7 +99,9 @@ const PLURALS = /^(?:(?:bars|pubs|cafes|coffee ?shops|museums|galleries|librarie
 const stillNo = (after: string[]) => !isWord(after[0]) || GOES.has(after[0]) || (after[0] === 'and' && !/^(?:an?|the|some|i|want|need)$/.test(after[1] ?? '')) || LISTED.test(after.join(' ')) || PLURALS.test(after.join(' '));
 /** These end one anywhere, and these once it has said something: "I do not speak good English want coffee". */
 const ENDS = new Set(['just', 'only', 'maybe', 'perhaps', 'pls', 'plz', 'please', 'thanks', 'though', 'so']), ASKS = new Set(['want', 'wanna', 'need', 'id', 'give', 'show', 'find', 'lets', 'looking', 'with']);
-const SOFT = new Set(['a', 'an', 'any', 'the', 'to', 'i', 'im', 'really', 'even', 'actually', 'think', 'know', 'feel', 'feeling', 'like', 'ever', 'in', 'at', 'for', 'of', 'mood', 'go', 'going', 'want', 'wanna', 'need', 'looking', 'me', 'give', 'show', 'find', 'be', 'place', 'places', 'somewhere', 'anywhere', 'spot', 'you', 'dare', 'all', 'send', 'take', 'bring', 'us']);
+const SOFT = new Set(['a', 'an', 'any', 'the', 'to', 'i', 'im', 'really', 'even', 'actually', 'think', 'know', 'feel', 'feeling', 'like', 'ever', 'in', 'at', 'for', 'of', 'mood', 'go', 'going', 'want', 'wanna', 'need', 'looking', 'me', 'give', 'show', 'find', 'be', 'place', 'places', 'somewhere', 'anywhere', 'spot', 'you', 'dare', 'all', 'have', 'send', 'take', 'bring', 'us']);
+/** The other words that end so say how somebody wants a thing: "I don't truly want a museum". */
+const LY = /^(?:(?:un)?(?:friend|love|home|live|sight)ly|lonely|family|early|silly|ugly|chilly|smelly|elderly|costly|deadly|daily|weekly|jolly|jelly|bubbly|holy|heavenly|curly|hilly|cuddly|wobbly|orderly|oily|melancholy|only)$/;
 const DEGREE = new Set(['too', 'very', 'so', 'super', 'overly', 'really', 'that']);
 
 /** "Not a loud bar" and "no art museums" refuse some bars and museums, not all of them. */
@@ -116,7 +120,7 @@ export function unknown(text: string, { areas, avoid, borough }: Asked, city: st
 
 export function ask(text: string, areas: Area[] = []): Asked {
 	// A capital says that "the Mission" is a name.
-	const names = text === text.toUpperCase() ? new Set<string>() : new Set([...ORDINARY].filter((n) => n !== 'sunset' && new RegExp(`${n.includes(' ') ? '' : '(?<=\\S )(?<!\\b(?:[Aa]n?|my|your) )'}\\b${n.replace(/\b\w/g, (c) => c.toUpperCase())}\\b`).test(text)));
+	const names = text === text.toUpperCase() ? new Set<string>() : new Set([...ORDINARY].filter((n) => n !== 'sunset' && new RegExp(`${n.includes(' ') ? '' : `(?<=\\S )(?:(?<!\\b(?:[Aa]n?|my|your) )|(?=\\w+ ${ROOM}))`}\\b${n.replace(/\b\w/g, (c) => c.toUpperCase())}\\b`).test(text)));
 	const parts = plain(text).replace(/\bbk\b/g, 'brooklyn').split(INSTEAD).filter((x) => x.trim());
 	// What they said no to stays so, unless they go on to ask for it.
 	const keep = (was: string[], now: string[], asked: string[]) => [...new Set([...was.filter((x) => !asked.includes(x)), ...now])];
@@ -132,7 +136,7 @@ export function ask(text: string, areas: Area[] = []): Asked {
 }
 /** Reads one go at it. */
 function read(text: string, areas: Area[], capital = new Set<string>()): Asked {
-	const all = split(plain(text).replace(EITHER, ' ').replace(/\b(?:not|isnt|nt) (?:(?:too|very|that|so) )?far(?: away)? from\b/g, 'near').replace(IDLE, ' ').replace(SOBER, ' without alcohol , ').replace(/\b(dog|cat|kid|child|pet)s?[ -]free\b/g, ' without $1s , ').replace(/\brather (?!than\b)([^.,;]+?) than\b/g, '$1 without ').replace(RATHER, ' without ').replace(LANDMARK, ' ').replace(NEAR, ` ${HERE} `));
+	const all = split(plain(text).replace(EITHER, ' ').replace(/\b(?:not|isnt|nt) (?:(?:too|very|that|so) )?far(?: away)? from\b/g, 'near').replace(IDLE, ' ').replace(SOBER, ' without alcohol , ').replace(/\b(dog|cat|kid|child|pet)s?[ -]free\b/g, ' without $1s , ').replace(/\brather (?!than\b)([^.,;]+?) than\b/g, '$1 without ').replace(RATHER, ' without ').replace(LANDMARK, (it, near, called = '', at, whole) => (!called ? ' ' : !new RegExp(KINDS).test(whole.slice(0, at) + '|' + whole.slice(at + it.length)) ? it : ` ${near} the ${called}`)).replace(NEAR, ` ${HERE} `));
 	const names = areas.flatMap((area) => [area[0], ...(area[4] ?? [])].map((name) => ({ area, parts: split(name).filter(isWord) }))), boroughs = new Set(areas.flatMap((a) => a[3] || []));
 	const found: Asked = { kinds: [], refused: [], areas: [], avoid: [], borough: null, near: false, things: [], without: [], rest: [] };
 	/** The neighborhoods of a borough they said no to. */
@@ -144,8 +148,12 @@ function read(text: string, areas: Area[], capital = new Set<string>()): Asked {
 	let past = false, thing = false, degree = -1, last = -1;
 	const fixed = all.map((w) => meant(w, LONG_KINDS)), after = (i: number) => fixed.slice(i + 1);
 	const end = () => { no = false; stop(); };
+	/** Whether a refusal was still open and empty at each word. "I don't want to leave Harlem" is about leaving, and "not crowded, away from Harlem" is not. */
+	const open: boolean[] = [];
+	const refuses = (i: number) => { const before = all.slice(0, i).join(' '), away = AWAY.exec(before); return away ? !open[before.slice(0, away.index).split(' ').filter(Boolean).length] : no && whole; };
 	for (let i = 0; i < all.length; i++) {
 		const word = all[i];
+		open[i] = no && whole;
 		if (no && word === ',' && goesOn(all.slice(i + 1)) && !(thing && A_KIND.test(after(i).join(' ')))) { stop(); continue; }
 		if (!isWord(word) || word === 'but') { no = false; stop(); continue; }
 		if (NOT.test(word)) { no = whole = true; past = thing = false; degree = DEGREE.has(all[i + 1]) && !/^(?:an?|the|into|in|like|want)$/.test(all[i + 2] ?? '') ? i + 2 : -1; stop(); continue; }
@@ -166,7 +174,7 @@ function read(text: string, areas: Area[], capital = new Set<string>()): Asked {
 			best = n;
 		}
 		if (best) {
-			if ((no && whole) || (!no && AWAY.test(all.slice(0, i).join(' ')))) found.avoid.push(best.area[0]);
+			if (refuses(i)) found.avoid.push(best.area[0]);
 			else if (!found.areas.includes(best.area)) found.areas.push(best.area);
 			i += best.parts.length - 1;
 			stop();
@@ -176,7 +184,7 @@ function read(text: string, areas: Area[], capital = new Set<string>()): Asked {
 		const borough = [...boroughs].find((b) => split(b).filter((p) => p !== 'the').every((p, k) => all[i + k] === p));
 		if (borough) {
 			const its = areas.filter((a) => a[3] === borough).map((a) => a[0]);
-			if ((no && whole) || (!no && AWAY.test(all.slice(0, i).join(' ')))) out.push(...its);
+			if (refuses(i)) out.push(...its);
 			else found.borough = { name: borough, areas: its };
 			if (borough.includes(' ') && !borough.startsWith('The ')) i++;
 			stop();
@@ -196,7 +204,7 @@ function read(text: string, areas: Area[], capital = new Set<string>()): Asked {
 			thing = !A_KIND.test(object.join(' '));
 			if (!stillNo(after(i)) || (thing && after(i)[0] === 'with')) end();
 		} else if (no) {
-			past ||= !SOFT.has(word) && !/^(?:particular|usual|current|normal|personal|especial|special|necessari|exact|general|honest|typical|absolute|definite|total)ly$/.test(word);
+			past ||= !SOFT.has(word) && !(/^(?:care|energy|time|patience|interest)$/.test(word) && /^(?:with|for|to|in)$/.test(all[i + 1])) && !(/.ly$/.test(word) && !LY.test(word));
 			if (i === degree) { if (/^(?:or|and)$/.test(all[i + 1] ?? '')) degree = i + 2; else if (isWord(all[i + 1])) end(); }
 		}
 	}

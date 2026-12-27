@@ -37,6 +37,8 @@
 		else onpick(place!.id);
 	}
 	function onkeydown(e: KeyboardEvent) {
+		// Safari says 229 for the Enter that accepts a word on a Japanese or Chinese keyboard.
+		if (e.isComposing || e.keyCode === 229) return;
 		if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
 			e.preventDefault();
 			open = true;

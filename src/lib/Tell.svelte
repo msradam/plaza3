@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { CITY, ROOT } from './city.ts';
 	import { tick, untrack } from 'svelte';
-	import { leave, type Area, type Part, type Place, type Story } from './data.ts';
+	import { leave, within, type Area, type Part, type Place, type Story } from './data.ts';
 	import { worrying } from './hints.ts';
-	import { CALM, lean, loadWords, settle } from './mood.ts';
+	import { CALM, listen, loadReader, loadWords, settle } from './mood.ts';
 	import type { Moment } from './moments.ts';
 	import { hasContact, headline, PARTS, sentences, WEEK, type Draft, type Mine } from './ui.ts';
 	import Art from './Art.svelte';
@@ -67,8 +67,8 @@
 	/** Files the note under a mood without asking. Following another note means the same kind of thing happened. The guess is made here, in the page. */
 	async function mood(): Promise<Moment> {
 		if (first) return first.moment;
-		const words = await loadWords().catch(() => null);
-		return (words && settle(CALM, lean(body, words)).mood) ?? 'other';
+		const got = await within(8000, Promise.all([loadWords(), loadReader()]).catch(() => null));
+		return (got && settle(CALM, got[1].lean(body, got[0])).mood) ?? 'other';
 	}
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
@@ -78,7 +78,10 @@
 		if (startWrong) more = true;
 		await tick();
 		if (whereWrong || bodyWrong || startWrong) {
-			form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+			const wrong = form?.querySelector<HTMLElement>('[aria-invalid="true"]');
+			wrong?.focus();
+			// Safari does not bring it into view by itself on a very small screen.
+			wrong?.scrollIntoView({ block: 'center' });
 			return;
 		}
 		saving = true;
@@ -127,9 +130,9 @@
 			</div>
 			<div>
 				<label class="label" for="what">What happened? One or two sentences is plenty.</label>
-				<textarea id="what" class="field" rows="4" dir="auto" bind:value={draft.body} onfocus={() => loadWords().catch(() => {})} placeholder="I tried it, and..." aria-invalid={!!bodyWrong} aria-describedby="what-help"></textarea>
+				<textarea id="what" class="field" rows="4" dir="auto" bind:value={draft.body} onfocus={listen} placeholder="I tried it, and..." aria-invalid={!!bodyWrong} aria-describedby="what-help"></textarea>
 				<p id="what-help" class={{ wrong: bodyWrong }} aria-live="polite">
-					{bodyWrong || (count >= MAX - 60 ? `${MAX - count} character${MAX - count === 1 ? '' : 's'} left` : '')}
+					{#key bodyWrong}<span>{bodyWrong || (count >= MAX - 60 ? `${MAX - count} character${MAX - count === 1 ? '' : 's'} left` : '')}</span>{/key}
 				</p>
 			</div>
 			{#if lines.length > 1}

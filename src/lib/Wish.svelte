@@ -3,9 +3,8 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { prefersReducedMotion } from 'svelte/motion';
-	import { CALM, lean, loadWords, only, settle, type Lean } from './mood.ts';
+	import { CALM, listen, loadReader, loadWords, only, settle, type Lean } from './mood.ts';
 	import { MOMENTS, type Eight } from './moments.ts';
-	import { ask, plainly } from './ask.ts';
 	import { within, type Area } from './data.ts';
 	import { MOOD_LOOK } from './ui.ts';
 	import Art from './Art.svelte';
@@ -44,19 +43,19 @@
 	async function read() {
 		clearTimeout(pause);
 		const asked = text;
-		const words = await within(8000, loadWords().catch(() => null));
+		const [words, reader] = await Promise.all([within(8000, loadWords().catch(() => null)), within(8000, loadReader().catch(() => null))]);
 		if (asked !== text) return;
 		// Without the list, the next press tries again.
-		if (words) done = asked;
-		const now = words && lean(asked, words, areas);
+		if (words && reader) done = asked;
+		const now = words && reader && reader.lean(asked, words, areas);
 		// A cleared box is a fresh start, not a mood that lingers.
 		calm = settle(asked.trim() ? calm : CALM, now);
 		const near = now && calm.mood ? (Object.entries(now) as [Eight, number][]).filter(([m]) => m !== calm.mood).sort((a, b) => b[1] - a[1])[0] : null;
 		other = near && near[1] > 0.35 && near[1] > 0.75 * now![calm.mood!] ? near[0] : null;
-		onread(calm.mood ? now : null, calm.mood, !words);
+		onread(calm.mood ? now : null, calm.mood, !words || !reader);
 		clearTimeout(wait);
 		puzzled = '';
-		if (words && asked.trim().length > 2 && !calm.mood && !plainly(ask(asked, areas))) wait = setTimeout(() => (puzzled = asked), 700);
+		if (words && reader && asked.trim().length > 2 && !calm.mood && !reader.plainly(reader.ask(asked, areas))) wait = setTimeout(() => (puzzled = asked), 700);
 	}
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
@@ -79,9 +78,9 @@
 	<label for="wish">What are you in the mood for?</label>
 	<textarea
 		id="wish" rows="2" maxlength="120" dir="auto" autocomplete="off" placeholder="Somewhere quiet, but not lonely" aria-describedby="wish-note" bind:value={text}
-		onfocus={() => loadWords().catch(() => {})}
+		onfocus={listen}
 		oninput={() => { clearTimeout(pause); pause = setTimeout(read, 120); }}
-		onkeydown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
+		onkeydown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
 	></textarea>
 	<div class="art">
 		{#key drawing}<div in:fade={{ duration: prefersReducedMotion.current ? 0 : 220 }}><Art {drawing} /></div>{/key}

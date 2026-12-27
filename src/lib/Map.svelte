@@ -135,8 +135,10 @@
 		};
 	};
 
+	/** An open string hides the search box on a short screen, so that there is room for both its ends. */
+	const top = () => (panel?.querySelector('h2') && innerHeight < 800 ? 48 : 205);
 	/** Leaves the search box and the panel at the bottom clear of anything that matters. */
-	const room = () => (focus ? 50 : box.clientWidth < 700 ? { top: 205, bottom: Math.min(panel ? box.getBoundingClientRect().bottom - panel.getBoundingClientRect().top + 34 : 150, box.clientHeight - 280), left: 36, right: 36 } : { top: 60, bottom: 60, left: 370, right: 60 });
+	const room = () => (focus ? 50 : box.clientWidth < 700 ? { top: top(), bottom: Math.min(panel ? box.getBoundingClientRect().bottom - panel.getBoundingClientRect().top + 34 : 150, box.clientHeight - top() - 75), left: 36, right: 36 } : { top: 60, bottom: 60, left: 370, right: 60 });
 	/** The part of the city the cups are in, or all of it before there are a few. */
 	function bounds(): typeof CITY.frame {
 		const at = (focus ?? cups.map((c) => c.place)).map((p) => p.at);

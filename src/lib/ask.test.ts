@@ -5,7 +5,8 @@ import raw from './words.json' with { type: 'json' };
 import { ask, meant, slip, unknown } from './ask.ts';
 import { CITIES } from './city.ts';
 import type { Area } from './data.ts';
-import { CALM, lean, settle, type Words } from './mood.ts';
+import { CALM, settle, type Words } from './mood.ts';
+import { lean } from './read.ts';
 
 const words = raw as unknown as Words;
 const areas = Object.fromEntries(CITIES.map((c) => [c.slug, JSON.parse(readFileSync(`static/places/${c.slug}.json`, 'utf8')).areas as Area[]]));
@@ -145,6 +146,12 @@ test('neighborhoods are read the way people name them, and what was refused stay
 		['a cafe near Harlem but not in Harlem', 'cafe||||Harlem|Harlem'], ['it doesn’t have to be a museum or a bar', '|||||'], ['doesn’t have to be a cafe or bar', '|||||'], ['a cafe, I don’t want to leave Harlem', 'cafe||||Harlem|'], ['without leaving Harlem', '||||Harlem|'], ['can’t leave Midtown', '||||Midtown|'], ['not very far from Midtown', '||||Midtown|'],
 		['I don’t have much time need a coffee', 'cafe|||||'], ['no energy need coffee', 'cafe|||||'], ['not feeling lonely want a bar', 'bar|||||'], ['not a family place want a bar', 'bar|||||'], ['I want a Corona', '|||||'], ['watch the Sunset', '|||||', 'sf'], ['on a Mission for coffee', 'cafe|||||', 'sf'],
 		['coffee not far from the loop', 'cafe||||The Loop|', 'chicago'], ['coffee not far from the mission', 'cafe||||Mission|', 'sf'], ['near the mission cafe', 'cafe||||Mission|', 'sf'], ['coffee with a friend soho', 'cafe||||SoHo|'], ['a big game cafe', 'game|||||'],
+		['somewhere not crowded away from Midtown', '|||||Midtown'], ['no crowds far from midtown', '|||||Midtown'], ['I don’t feel great get me out of midtown', '|||||Midtown'], ['I don’t want to go away from Midtown', '||||Midtown|'],
+		['I have no patience with bars', '|bar||||'], ['I don’t have the energy to find a bar', '|bar||||'], ['I don’t truly want a museum', '|museum||||'], ['I don’t have the time to find a museum', '|museum||||'],
+		['it doesn’t have to be a museum, coffee is fine too', 'cafe|||||'], ['it doesn’t have to be a bar, a cafe is fine', 'cafe|||||'], ['coffee near the main library', 'cafe|||||'], ['a bar near the whitney museum', 'bar|||||'], ['a bar near the harlem library', 'bar||||Harlem|'], ['a bar for the big game', 'bar|||||'], ['a bar showing the big game', 'bar|||||'],
+		['Ich möchte Leute treffen, aber keine Bar', '|bar||||'], ['kein Café', '|cafe||||'], ['Ich will nicht in eine Bar', '|bar||||'], ['pas de bar', '|bar||||'], ['ningún bar', '|bar||||'], ['nada de bar', '|bar||||'],
+		['I don’t need much I want a bar', 'bar|||||'],
+		['a Mission cafe', 'cafe||||Mission|', 'sf'], ['a Loop coffee shop', 'cafe||||The Loop|', 'chicago'],
 		// Words that only look like a kind or a thing.
 		['a bar to watch the game', 'bar|||||'], ['hot dog', '|||||'], ['sushi bar', '|||||'], ['a bar near the library', 'bar|||||'], ['lunch before the museum', '|||||'], ['cafe with board games', 'game,cafe||games|||']
 	]) assert.equal(all(text, city), want, text);

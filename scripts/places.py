@@ -59,7 +59,7 @@ assert plain("Th-Su 11:00-18:00; Jan 1 off, Jun 19 off, Dec 24-25 off") == "Th-S
 
 THINGS = json.loads(f.read_text()) if (f := ROOT / "scripts/things.json").exists() else {}   # what people have mentioned at each place, from classifier/things.py
 LEFT_OUT = {i for some in json.loads((ROOT / "scripts/left-out.json").read_text()).values() for i in some}   # looked at one by one: no rule here finds them, and they are no place to wander into
-WRONG_HOURS = {"n5457035870", "w439036343", "n13563215324", "n6925129153", "w1106481263", "n9439993879", "n13088669685", "n5567714035", "n1949982645", "n6030861392", "n4843833623", "n3985401493", "n2547241713", "n12047551069", "n2396891149", "w87325391", "n6680708848"}   # hours nobody could mean, such as a bakery open until three in the morning, a bar that never closes where the law says it must, a gallery open every day of the week, or a summer museum in winter
+WRONG_HOURS = {"n5457035870", "w439036343", "n13563215324", "n6925129153", "w1106481263", "n9439993879", "n13088669685", "n5567714035", "n1949982645", "n6030861392", "n4843833623", "n3985401493", "n2547241713", "n12047551069", "n2396891149", "w87325391", "n6680708848", "n4161865223", "n11918740847"}   # hours nobody could mean, such as a bakery open until three in the morning, a bar that never closes where the law says it must, a gallery open every day of the week, or a summer museum in winter
 BLOCKED = json.loads(f.read_text()) if (f := ROOT / "scripts/blocked-links.json").exists() else {}   # websites scripts/links.py found taken over or parked
 
 PLACES = '''nwr["shop"="books"](area.a);nwr["amenity"="cafe"](area.a);nwr["amenity"="library"](area.a);nwr["shop"="games"](area.a);
@@ -179,7 +179,7 @@ def kind_of(t):
 def chess(raw):
     """Outdoor chess tables, with the ones beside each other as one place. Few have a name, so they get a plain one."""
     groups = []
-    for e in sorted((e for e in raw if kind_of(e["tags"]) == "chess" and e["tags"].get("access") not in ("private", "no")), key=lambda e: (e["type"], e["id"])):
+    for e in sorted((e for e in raw if kind_of(e["tags"]) == "chess" and e["type"][0] + str(e["id"]) not in LEFT_OUT and e["tags"].get("access") not in ("private", "no")), key=lambda e: (e["type"], e["id"])):
         c = e.get("center", e); at = (c["lon"], c["lat"])
         group = next((g for g in groups if km(g[0][0], at) < .12), None)
         if group: group.append((at, e))

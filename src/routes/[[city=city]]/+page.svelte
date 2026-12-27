@@ -2,11 +2,10 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import { afterNavigate, goto, snapshot } from '$app/navigation';
 	import { page } from '$app/state';
-	import { ask as read, plainly, unknown } from '#lib/ask.ts';
-	import { NO_MOODS, NO_NOTES, loadMoods, loadPlaces, loadStories, type Area, type Place, type Story } from '#lib/data.ts';
+	import { NO_MOODS, NO_NOTES, loadMoods, loadPlaces, loadStories, within, type Area, type Place, type Story } from '#lib/data.ts';
 	import { CITY, cityAt, ROOT, rootOf, town } from '#lib/city.ts';
 	import Cities from '#lib/Cities.svelte';
-	import { only, suited, type Lean, type Moods } from '#lib/mood.ts';
+	import { loadReader, NOTHING, only, suited, type Lean, type Moods } from '#lib/mood.ts';
 	import { MOMENT_KEYS, MOMENTS, type Eight } from '#lib/moments.ts';
 	import { isHoliday, opening, openNow, unsure } from '#lib/opening.ts';
 	import { holds } from '#lib/things.ts';
@@ -147,7 +146,7 @@
 		const plan = reply?.plan ?? due(plans.filter((p) => places.has(p.place)), asOf.getTime()), p = plan && places.get(plan.place);
 		return plan && p && asking ? { plan, name: p.name, says: asking(plan.id, p.name) } : null;
 	});
-	$effect(() => { if (plans.length && !asking) import('#lib/asks.ts').then((m) => { asking = m.asking; }, () => { asking = (_, at) => `Did you make it to ${at}?`; }); });
+	$effect(() => { if (plans.length && !asking) within(700, import('#lib/asks.ts')).catch(() => null).then((m) => { asking = m?.asking ?? ((_, at) => `Did you make it to ${at}?`); }); });
 	const noteHref = (p: Plan) => (all.some((s) => s.id === p.story) ? `${ROOT}?story=${p.story}&place=${p.place}&leave=same` : `${ROOT}?place=${p.place}&leave=new`);
 	const going = $derived(plans.filter((p) => places.has(p.place)).sort((a, b) => b.at - a.at));
 
@@ -157,7 +156,9 @@
 	const mood = $derived(wish.trim() ? typed.mood : moment);
 	const want = $derived(wish.trim() ? typed.want : moment && only(moment));
 	$effect(() => { if (want && !moods) needMoods(); });
-	const asks = $derived(read(wish, areas));
+	let reader = $state.raw<Awaited<ReturnType<typeof loadReader>> | null>(null);
+	$effect(() => { if (wish.trim() && !reader) loadReader().then((r) => { reader = r; }, () => {}); });
+	const asks = $derived(reader ? reader.ask(wish, areas) : NOTHING);
 	/** Places by how well they suit the mood. */
 	const order = $derived(want && moods ? suited([...places.keys()], want, moods) : undefined);
 	/** Open ones for the list and the map: the kinds they named first, and nothing they said no to. */
@@ -220,6 +221,7 @@
 			draft = arrive($state.snapshot(draft), q.get('story'), q.get('place'), followed);
 			was = before !== draft.placeId ? before : null;
 		}
+		turned = performance.now();
 		if (type === 'enter' || !from) return;
 		steps += went.type === 'popstate' ? went.delta : replacing ? 0 : 1;
 		replacing = false;
@@ -306,16 +308,17 @@
 		if (document.activeElement === document.body) refocus(trouble.length ? '.trouble button' : 'main [data-focus]');
 	}
 	async function needMoods() {
-		moods = await loadMoods();
+		moods = await within(8000, loadMoods());
 		if (moods) trouble = trouble.filter((t) => t !== NO_MOODS);
 		else if (!trouble.includes(NO_MOODS)) trouble.push(NO_MOODS);
 	}
-	/** A second tap right where the last one was belongs to that one, even when the page has changed and put another button there. */
+	/** A second tap right where the last one was belongs to that one, even when the page has changed and put another button there. The next "Try another place" is the same button to them. */
+	let turned = -Infinity;
 	let last: { t: number; x: number; y: number; on: Element | null } = { t: -Infinity, x: 0, y: 0, on: null };
 	function twice(e: MouseEvent) {
 		const on = (e.target as Element).closest('a, button, summary');
-		const first = e.detail && e.timeStamp - last.t < 400 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 24 ? last.on : null;
-		if (first && on && on !== first) { e.preventDefault(); e.stopPropagation(); }
+		const first = e.detail && e.timeStamp - Math.max(last.t, turned) < 400 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 24 ? last.on : null;
+		if (first && on && on !== first && on.textContent !== first.textContent) { e.preventDefault(); e.stopPropagation(); }
 		last = { t: e.timeStamp, x: e.clientX, y: e.clientY, on: first ?? on };
 	}
 	/** Deals a place that is surely open, and something small to try there. Nothing about it is sent anywhere. */
@@ -327,6 +330,8 @@
 		try {
 			if (!areas.length) await load();
 			if (want && !moods) await needMoods();
+			// The box has waited for it already when it says that it could not read.
+			if (wish.trim() && !reader && !typed.deaf) reader = await within(8000, loadReader().catch(() => null));
 			if (!areas.length) {
 				await tick();
 				document.querySelector('.trouble')?.scrollIntoView({ block: 'center' });
@@ -337,10 +342,12 @@
 			if (near && !me) await locate();
 			const from = away || asks.borough ? null : me, wants = { ...asks, mood, order, from };
 			const found = deal(places.values(), new Date(), { ...wants, not: dealt });
-			const strange = unknown(wish, asks, CITY.name);
-			const lost = near && !from ? (me ? `You are not in ${CITY.name}, so this is from anywhere in it.` : `We do not know where you are, so this is from all of ${CITY.name}.`) : strange ? `We only know neighborhoods, and not “${strange}”, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plainly(asks)) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plainly(asks) ? 'Not sure what that means, but here is somewhere.' : '';
+			const strange = reader?.unknown(wish, asks, CITY.name), plain = !!reader?.plainly(asks);
+			const lost = near && !from ? (me ? `You are not in ${CITY.name}, so this is from anywhere in it.` : `We do not know where you are, so this is from all of ${CITY.name}.`) : strange ? `We only know neighborhoods, and not “${strange}”, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain ? 'Not sure what that means, but here is somewhere.' : '';
 			const says = found ? [lost, reason(found, { ...wants, city: CITY.name, has: new Set([...places.values()].map((p) => p.kind)) })].filter(Boolean).join(' ') : '';
 			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined } : null;
+			// The word list may have come since, so only the first card says it did not.
+			if (typed.deaf) typed = { ...typed, deaf: false };
 			// Only when something they said no to is what is open.
 			picky = !found && asks.refused.length > 0 && !!deal(places.values(), new Date(), { ...wants, refused: [], kinds: asks.refused });
 			shut = found ? '' : (asks.borough?.name.replace(/^The /, 'the ') ?? '');
@@ -486,7 +493,7 @@
 					</div>
 				{/if}
 			</section>
-		{:else if ahead}
+		{:else if ahead && asking}
 			<p class="going"><a href={planHref(ahead)}><b>Your little plan</b> {ahead.text} <span>{places.get(ahead.place)?.name}</span></a></p>
 		{/if}
 		<div class="hero">
@@ -508,7 +515,7 @@
 		</nav>
 		{#if mood && fits.length}
 			<section class="fits" aria-labelledby="fits">
-				<h2 id="fits">Open now, {MOMENTS[mood].good}</h2>
+				{#key mood}<h2 id="fits">Open now, {MOMENTS[mood].good}</h2>{/key}
 				<p class="quiet">Our best guess. <a href="/about#guess">How we guess</a></p>
 				<Rows rows={fits.slice(0, 4).map((p) => ({ id: p.id, href: `${ROOT}?place=${p.id}`, paint: MOOD_LOOK[mood].paint, kind: p.kind, title: p.name, more: [[about(p), opening(p.hours, now)].filter(Boolean).join('. ')] }))} />
 				<a class="pill soft" href="{ROOT}?view=map{moment ? `&moment=${moment}` : ''}">See them on the map</a>
@@ -638,12 +645,15 @@
 			<Tell {first} {areas} {places} was={was ? places.get(was)?.name : undefined} bind:draft {left} {kept} {now} storyHref={hrefOf} onback={back} {onleft} />
 		{/key}
 	{:else if view === 'card' && place && card}
-		<Card
-			{place} text={card.text} label={!card.story && because?.place === place.id ? because.says : card.label} by={card.by} seed={card.story ?? card.id}
-			tint={!card.story && because?.place === place.id ? because.paint : undefined} rolled={!card.story} pocket={at.has('card') && (!looked || plans.some((p) => p.id === card.id))} {now} kept={planKept}
-			planned={plans.some((p) => p.id === card.id)} town={card.story || dealt.includes(place.id) ? '' : town()} back={card.story ? `${ROOT}?story=${card.story}` : ROOT} card={`${card.href}&card=1`} href={card.href}
-			onback={back} onplan={take} onfinish={() => finish(card.id)} onanother={surprise} onshare={() => share(card.href, `${card.text} ${place.name}`, place)}
-		/>
+		<!-- A translator puts its own words in place of ours, and those stay until the whole card is drawn again. -->
+		{#key `${card.href} ${at.has('card')}`}
+			<Card
+				{place} text={card.text} label={!card.story && because?.place === place.id ? because.says : card.label} by={card.by} seed={card.story ?? card.id}
+				tint={!card.story && because?.place === place.id ? because.paint : undefined} rolled={!card.story} pocket={at.has('card') && (!looked || plans.some((p) => p.id === card.id))} {now} kept={planKept}
+				planned={plans.some((p) => p.id === card.id)} town={card.story || dealt.includes(place.id) ? '' : town()} back={card.story ? `${ROOT}?story=${card.story}` : ROOT} card={`${card.href}&card=1`} href={card.href}
+				onback={back} onplan={take} onfinish={() => finish(card.id)} onanother={surprise} onshare={() => share(card.href, `${card.text} ${place.name}`, place)}
+			/>
+		{/key}
 	{:else if place && !lost}
 		{#key place.id}
 			<PlacePage
@@ -728,6 +738,8 @@
 	.map > .trouble { position: absolute; z-index: 3; left: 16px; bottom: 40px; width: min(320px, calc(100% - 32px)); margin: 0; padding: 14px 16px; border-radius: 24px; background: #fff; }
 	.map { position: relative; height: calc(100svh - 84px); min-height: 380px; }
 	.find { position: absolute; z-index: 3; top: 16px; left: 16px; width: min(320px, calc(100% - 32px)); padding: 12px 14px 14px; border-radius: 24px; background: #fff; }
+	/* The map moves both ends of an open string clear of the panel, and on a short screen there is no room for the search box as well. Map.svelte knows these numbers. */
+	@media (max-width: 699px) and (max-height: 799px) { .map:has(.strings h2) .find { display: none; } }
 	footer { padding: 0 var(--edge) 28px; }
 	@media (max-width: 899px) { .hero { grid-template: none / minmax(0, 1fr); gap: 24px; } .hero > :global(.wish) { grid-area: auto; } .hero > .also { padding-bottom: 0; } }
 	@media (max-width: 1099px) { .blanks { grid-template-columns: 1fr 1fr; } .blanks div:first-child { grid-column: 1 / -1; } }

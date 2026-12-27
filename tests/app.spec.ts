@@ -1,5 +1,5 @@
 import { gzipSync } from 'node:zlib';
-import { BOX, expect, fits, kind, open, test, wish } from './page.ts';
+import { BOX, expect, fits, kind, look, open, test, wish } from './page.ts';
 
 test('nothing typed, and no location, leaves the browser', async ({ page, context }) => {
 	const sent: string[] = [];
@@ -63,6 +63,13 @@ test('a plan is kept, asked about once, and answered', async ({ page }) => {
 	await page.reload();
 	await expect(page.locator('#starters')).toBeVisible();
 	await expect(page.locator('.ask')).toHaveCount(0);
+	// Asking the way there once more does not start a finished one over.
+	const kept = () => page.evaluate(() => localStorage.getItem('third-plaza:plans'));
+	await page.goto(`${card}&card=1`);
+	const before = await kept();
+	await page.context().route(/google\.com/, (r) => r.abort());
+	await page.getByRole('link', { name: 'Open directions' }).click();
+	expect(await kept()).toBe(before);
 	// The same one taken again is a new plan, to be done and asked about once more.
 	await page.goto(card);
 	await page.getByRole('link', { name: 'Take this with me' }).click();
@@ -80,6 +87,37 @@ test('words that say nothing get a kind answer, and the city menu closes with Es
 	await page.keyboard.press('Escape');
 	await expect(page.locator('.cities[open]')).toHaveCount(0);
 	expect(await fits(page)).toBe(true);
+});
+test('the list of cities is on the screen at every width', async ({ page }) => {
+	await page.goto('/la');
+	for (const width of [320, 360, 375, 390, 560]) {
+		await page.setViewportSize({ width, height: 700 });
+		await page.locator('.cities summary').click();
+		await expect.poll(async () => { const r = (await page.locator('.cities ul').boundingBox())!; return r.x >= 0 && r.x + r.width <= width; }).toBe(true);
+		await page.keyboard.press('Escape');
+	}
+});
+test('another place is another card on a translated page', async ({ page }) => {
+	await open(page);
+	// Translators take our words out and put their own in.
+	await page.evaluate(() => {
+		const all = (root: Node) => {
+			const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), found: Text[] = [];
+			while (walk.nextNode()) found.push(walk.currentNode as Text);
+			for (const t of found) if (t.data.trim() && !t.parentElement?.closest('font, script, style, textarea')) { const f = document.createElement('font'); f.textContent = t.data; t.replaceWith(f); }
+		};
+		all(document.body);
+		new MutationObserver((m) => m.forEach((x) => x.addedNodes.forEach((n) => { if (n.isConnected) all(n.nodeType === 3 ? n.parentNode! : n); }))).observe(document.body, { childList: true, subtree: true });
+	});
+	await wish(page, 'a cafe');
+	const name = page.locator('.step h2'), first = await name.innerText();
+	await page.getByRole('button', { name: 'Try another place' }).click();
+	await expect(name).not.toHaveText(first);
+	await look(page);
+	const second = await name.innerText();
+	await page.getByRole('link', { name: 'Take this with me' }).click();
+	await expect(page.locator('.plan')).toHaveText('Your little plan');
+	expect(await page.evaluate(() => JSON.parse(localStorage.getItem('third-plaza:plans')!)[0].where.name)).toBe(second);
 });
 test('a note that was taken down is gone', async ({ page }) => {
 	await page.goto('/?story=00000000-0000-4000-8000-000000000099');
@@ -161,6 +199,17 @@ test('words typed before the scripts arrive are still read', async ({ page }) =>
 	expect(await kind(page)).toBe('Record store');
 });
 
+test('an open string has both its ends clear of the panel on a short phone', async ({ page, browserName }) => {
+	test.skip(browserName === 'firefox', 'no WebGL there');
+	await page.setViewportSize({ width: 375, height: 667 });
+	await page.goto('/philly?view=map');
+	await page.locator('.strings button').first().click();
+	await expect(page.locator('#pair')).toBeVisible();
+	await expect(page.locator('.find')).toBeHidden();
+	expect((await page.locator('.strings').boundingBox())!.y).toBeGreaterThan(200);
+	await page.getByRole('button', { name: 'Close' }).click();
+	await expect(page.locator('.find')).toBeVisible();
+});
 test('places that fit a mood are lit on the map they are shown on', async ({ page }) => {
 	await open(page);
 	await page.getByRole('link', { name: 'Laugh', exact: true }).click();
