@@ -118,7 +118,10 @@
 		"w1595697239": "The J. Paul Getty Museum",
 		"n368061660": "Lower East Side Tenement Museum, tours only",
 		"n4778356621": "Hayden Planetarium, inside the natural history museum",
-		"n10172954431": "Gilder Center, inside the natural history museum"
+		"n10172954431": "Gilder Center, inside the natural history museum",
+		"w25271595": "Independence Hall",
+		"n358275870": "Boston Tea Party - Ships and Museum",
+		"n5525746832": "Liberty Island Bookstore"
 	},
 	"a hospital, office, studio or hotel": {
 		"n6300339549": "St. Joseph’s Hospital - Lake Shore Cafe",
@@ -135,7 +138,12 @@
 		"n8433224385": "Studio Cafe",
 		"n9543937717": "Birch Coffee HQ",
 		"w435981433": "Divine Lorraine Hotel",
-		"n9758014093": "Hotel Max breakfast"
+		"n9758014093": "Hotel Max breakfast",
+		"n4829362480": "Seattle Municipal Tower Gallery",
+		"w332786629": "Merchants' Exchange Building",
+		"n6385774691": "Booklyn",
+		"n11246804737": "Mana Contemporary",
+		"n4798493527": "Michael Altman Fine Art"
 	},
 	"something else": {
 		"w284835735": "Steere Herbarium",
@@ -158,7 +166,11 @@
 		"w220804727": "The National Archives at Seattle",
 		"n5364870797": "Left Field | Choctaw Ridge, clothes",
 		"n3674008668": "Small Editions, a bindery",
-		"n10716770801": "a table with no chess board on it"
+		"n10716770801": "a table with no chess board on it",
+		"w407354858": "Cabrillo Beach Bath House",
+		"n6570132112": "Bodega",
+		"n14307926227": "Auto Erotica",
+		"n7243557285": "Kayrock"
 	},
 	"a counter, a market or a class": {
 		"n13416716410": "Miko's Italian Ice",
@@ -185,7 +197,10 @@
 		"n5937436932": "Cafe Nanahoshi",
 		"n14069268333": "Seattle Metaphysical Library",
 		"n10538343245": "Blind Pig",
-		"n9553542990": "Cafe 22"
+		"n9553542990": "Cafe 22",
+		"n3497025942": "Joseph Fox Bookshop",
+		"n5272597583": "bookbook",
+		"n10859974139": "Mitchell-Innes & Nash Art Gallery"
 	},
 	"a second entry for the same place": {
 		"n13028544631": "The Mary Baker Eddy Library For The Betterment Of Mankind",
@@ -196,7 +211,9 @@
 		"n6389096486": "Kimberly Klark",
 		"n9699175979": "Rind",
 		"n13763544692": "The Libary Café by Amys Bread",
-		"n14441699701": "Elliot Bay Book Company"
+		"n14441699701": "Elliot Bay Book Company",
+		"n2397497125": "Left Bank Book Collective",
+		"n14271122001": "Printed Matter, Inc."
 	},
 	"no real name": {
 		"w210132660": "X"
@@ -263,5 +280,19 @@
 		"n3599587526": "City Winery at the Chicago Riverwalk",
 		"n7762653856": "The Deck on Lansdowne",
 		"n4899917021": "Rippers"
+	},
+	"textbooks and sweaters": {
+		"n14018241864": "UIC Bookstore",
+		"n886392347": "NYU Bookstore",
+		"w406923945": "USC Bookstores",
+		"n2713443542": "SFSU Bookstore",
+		"n3960449884": "CCSF North Beach / Chinatown Bookstore",
+		"n10135808303": "Gnomon Student Store",
+		"n11869772105": "UCLA Store BookZone",
+		"n2819144114": "Beck's Book Store"
+	},
+	"a class for children": {
+		"n2562081325": "Brooklyn Game Lab",
+		"n5866490802": "Brooklyn Game Lab"
 	}
 }

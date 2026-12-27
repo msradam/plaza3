@@ -59,7 +59,7 @@ assert plain("Th-Su 11:00-18:00; Jan 1 off, Jun 19 off, Dec 24-25 off") == "Th-S
 
 THINGS = json.loads(f.read_text()) if (f := ROOT / "scripts/things.json").exists() else {}   # what people have mentioned at each place, from classifier/things.py
 LEFT_OUT = {i for some in json.loads((ROOT / "scripts/left-out.json").read_text()).values() for i in some}   # looked at one by one: no rule here finds them, and they are no place to wander into
-WRONG_HOURS = {"n5457035870", "w439036343", "n13563215324", "n6925129153", "w1106481263", "n9439993879", "n13088669685", "n5567714035", "n1949982645", "n6030861392", "n4843833623", "n3985401493"}   # hours nobody could mean, such as a bakery open until three in the morning, or a bar that never closes where the law says it must
+WRONG_HOURS = {"n5457035870", "w439036343", "n13563215324", "n6925129153", "w1106481263", "n9439993879", "n13088669685", "n5567714035", "n1949982645", "n6030861392", "n4843833623", "n3985401493", "n2547241713", "n12047551069", "n2396891149", "w87325391", "n6680708848"}   # hours nobody could mean, such as a bakery open until three in the morning, a bar that never closes where the law says it must, a gallery open every day of the week, or a summer museum in winter
 BLOCKED = json.loads(f.read_text()) if (f := ROOT / "scripts/blocked-links.json").exists() else {}   # websites scripts/links.py found taken over or parked
 
 PLACES = '''nwr["shop"="books"](area.a);nwr["amenity"="cafe"](area.a);nwr["amenity"="library"](area.a);nwr["shop"="games"](area.a);
@@ -144,27 +144,31 @@ LOCAL = {"Marina District": "Marina", "Sunset District": "Sunset", "Richmond Dis
 # Better known by its short name.
 RENAME = {"North of Panhandle": "NoPa"}
 # The map puts the name of a long neighborhood at one end. This is where its other end is.
-ALSO_AT = {"nyc": [("Greenpoint", [-73.9545, 40.7352]), ("Morningside Heights", [-73.9640, 40.8035]), ("Roosevelt Island", [-73.9560, 40.7555])], "sf": [("Mission", [-122.4219, 37.7695]), ("North Beach", [-122.4068, 37.7980])],
-           "boston": [("Fenway-Kenmore", [-71.0985, 42.3385])], "philly": [("Spruce Hill", [-75.2085, 39.9495])], "seattle": [("Wallingford", [-122.3335, 47.6480]), ("Georgetown", [-122.3215, 47.5475]), ("Capitol Hill", [-122.3212, 47.6148]), ("Capitol Hill", [-122.3165, 47.6142]), ("Capitol Hill", [-122.3240, 47.6190])]}
+ALSO_AT = {"nyc": [("Greenpoint", [-73.9545, 40.7352]), ("Morningside Heights", [-73.9640, 40.8035]), ("Roosevelt Island", [-73.9560, 40.7555]), ("Bushwick", [-73.9235, 40.7055]), ("Astoria", [-73.9250, 40.7570]), ("Tribeca", [-74.0040, 40.7185]), ("Chelsea", [-73.9965, 40.7455]), ("Battery Park City", [-74.0178, 40.7065]), ("Sunset Park", [-74.0060, 40.6560]), ("Chinatown", [-73.9990, 40.7155]), ("Lower East Side", [-73.9885, 40.7200]), ("East Village", [-73.9875, 40.7245]), ("SoHo", [-74.0025, 40.7225])], "sf": [("Mission", [-122.4219, 37.7695]), ("North Beach", [-122.4068, 37.7980])],
+           "boston": [("Fenway-Kenmore", [-71.0985, 42.3385]), ("Charlestown", [-71.0550, 42.3735]), ("Jamaica Plain", [-71.1085, 42.3225]), ("South End", [-71.0660, 42.3430]), ("South Boston", [-71.0555, 42.3425])], "philly": [("Spruce Hill", [-75.2085, 39.9495])], "seattle": [("Wallingford", [-122.3335, 47.6480]), ("Georgetown", [-122.3215, 47.5475]), ("Capitol Hill", [-122.3212, 47.6148]), ("Capitol Hill", [-122.3165, 47.6142]), ("Capitol Hill", [-122.3240, 47.6190])]}
 # The other city on the Boston page, as its neighborhoods.
 CAMBRIDGE = {"Avon Hill", "Baldwin", "Cambridge Highlands", "Cambridgeport", "Central Square", "Coolidge Hill", "East Cambridge", "Harlow Square", "Harvard Square", "Huron Village", "Inman Square", "Larchwood", "MIT", "Mid-Cambridge", "Neighborhood Nine", "North Cambridge", "Old Cambridge", "Riverside", "Strawberry Hill", "The Port", "Wellington-Harrington", "West Cambridge"}
 # Names everybody uses that the map does not have as a neighborhood.
-MORE = {"nyc": {"Downtown Brooklyn": [-73.9855, 40.6925]}, "boston": {"Harvard Square": [-71.1190, 42.3734]}, "seattle": {"Pioneer Square": [-122.3340, 47.6015]}}
+MORE = {"nyc": {"Downtown Brooklyn": [-73.9855, 40.6925], "Nolita": [-73.9952, 40.7225]}, "sf": {"Presidio": [-122.4620, 37.7990]}, "philly": {"Italian Market": [-75.1582, 39.9385]}, "boston": {"Harvard Square": [-71.1190, 42.3734]}, "seattle": {"Pioneer Square": [-122.3340, 47.6015]}}
 def also(t, areas):
     """Other names for a neighborhood, from the map: SoMa, Bed-Stuy, Southie. Not one that belongs to another neighborhood here."""
     some = [x.strip().removeprefix("The ") for k in ("short_name", "alt_name", "loc_name") for x in t.get(k, "").split(";")] + LOCAL.get(t["name"], "").split(";")
     return sorted({x for x in some if re.fullmatch(r"[A-Za-z' -]{2,24}", x) and "Historic" not in x and x not in areas and x.lower() != t["name"].lower()})
 
-def boroughs(raw, areas):
+def nearest(slug, at, areas): return min((km(at, a), n) for n, a in [*areas.items(), *ALSO_AT.get(slug, [])])   # the closest name on the map, not a boundary
+def boroughs(slug, raw, areas):
     seen = collections.defaultdict(collections.Counter)
     for e in raw:
         b = BOROUGH.get(e["tags"].get("addr:postcode", "")[:3]); c = e.get("center", e)
-        if b and not e["tags"].get("place"): seen[min(areas, key=lambda a: km((c["lon"], c["lat"]), areas[a]))][b] += 1
+        if b and not e["tags"].get("place"): seen[nearest(slug, (c["lon"], c["lat"]), areas)[1]][b] += 1
     known = {a: n.most_common(1)[0][0] for a, n in seen.items()}
     return {a: known.get(a) or known[min(known, key=lambda k: km(areas[a], areas[k]))] for a in areas}
 
 # Tagged as a cafe or a bar, and known as the other.
-REALLY = {"n2268954771": "bar", "n2159323127": "bar", "n12790135024": "bar", "n679520105": "bar", "n4181508248": "bar", "n4843833623": "cafe"}
+REALLY = {"n2268954771": "bar", "n2159323127": "bar", "n12790135024": "bar", "n679520105": "bar", "n4181508248": "bar", "n4843833623": "cafe", "n6197156486": "gallery"}
+# Slips on the map: a name misspelled, a free museum with a price, a film museum filed under art.
+SPELL = {"Anat Egbi": "Anat Ebgi", "McnNally Jackson": "McNally Jackson", "Michael Rosenfield Art": "Michael Rosenfeld Art", "Reena Spauldings Fine Art": "Reena Spaulings Fine Art", "Luz De Jesus": "La Luz de Jesus", "Tashcen": "Taschen", "The Dial Boomshop": "The Dial Bookshop"}
+FIX = {"w427817500": {"fee": "no"}, "w430894601": {"fee": "no"}, "w913293590": {"sort": None}, "n12188861257": {"sort": None}, "w265357846": {"street": "Pier 86"}}
 def kind_of(t):
     if "chess" in t.get("sport", "") and t.get("leisure") in ("picnic_table", "pitch", "table", "chess_table"): return "chess"
     if t.get("cafe") == "board_game" or GAME.search(t.get("name", "")) and t.get("tourism") != "museum": return "game"   # Chess Records had a studio, which is a museum now
@@ -226,7 +230,7 @@ def build(slug, name, zone, ids):
         if t.get("place") or not label or CHAIN.search(f"{label}\n{t.get('brand', '')}".replace("\u2019", "'")) or "brand:wikidata" in t or pid in LEFT_OUT: continue
         kind = REALLY.get(pid) or kind_of(t)
         if kind in (None, "chess") or not earns(t, kind) or gated((c["lon"], c["lat"])): continue
-        p = {"id": pid, "name": label, "kind": kind, "at": [round(c["lon"], 5), round(c["lat"], 5)]}
+        p = {"id": pid, "name": SPELL.get(label, label), "kind": kind, "at": [round(c["lon"], 5), round(c["lat"], 5)]}
         site = (t.get("website") or t.get("contact:website") or "").split(";")[0].strip()
         if re.match(r"https?://", site) and p["id"] not in BLOCKED: p["site"] = site
         if kind == "cafe" and t.get("opening_hours:cafe"): t = t | {"opening_hours": t["opening_hours:cafe"]}   # the rest is a laundry's
@@ -236,20 +240,21 @@ def build(slug, name, zone, ids):
         if t.get("outdoor_seating", "no") != "no": p["out"] = 1
         if t.get("internet_access") in ("wlan", "yes", "wifi"): p["wifi"] = 1
         p |= details(t, kind)
+        p = {k: v for k, v in (p | FIX.get(pid, {})).items() if v is not None}
         if p["id"] in THINGS: p["has"] = THINGS[p["id"]][:8]
         out.append(p)
     out = once(out) + chess(raw)
     for p in out:
-        far, near = min((km(p["at"], at), a) for a, at in [*areas.items(), *ALSO_AT.get(slug, [])])   # the closest name on the map, not a boundary
+        far, near = nearest(slug, p["at"], areas)
         if far < 1.5: p["area"] = near
         # A library is named after its neighborhood more often than after anybody.
-        if p["kind"] == "library" and (own := [a for a in areas if re.search(rf"\b{re.escape(a)}\b", p["name"]) and km(p["at"], areas[a]) < 2.5]) and not any(p.get("area", "").startswith(a) for a in own): p["area"] = max(own, key=len)
+        if p["kind"] == "library" and (own := [a for a in areas if a not in MORE.get(slug, {}) and re.search(rf"\b{re.escape(a)}\b", p["name"]) and km(p["at"], areas[a]) < 2.5]) and not any(p.get("area", "").startswith(a) for a in own): p["area"] = max(own, key=len)
     assert len(out) > 100 and len({p["id"] for p in out}) == len(out), (slug, len(out))
     f = ROOT / f"static/places/{slug}.json"; f.parent.mkdir(exist_ok=True)
     n, was = collections.Counter(p["kind"] for p in out), collections.Counter(p["kind"] for p in json.loads(f.read_text())["places"]) if f.exists() else {}
     for k, before in was.items():
         if abs(n[k] - before) > max(3, before * .05): raise SystemExit(f"{slug}: {before} of {k} became {n[k]}. Look at why, then delete {f} to go on.")
-    where = boroughs(raw, areas) if slug == "nyc" else {a: "Cambridge" for a in CAMBRIDGE & set(areas)} if slug == "boston" else {}
+    where = boroughs(slug, raw, areas) if slug == "nyc" else {a: "Cambridge" for a in CAMBRIDGE & set(areas)} if slug == "boston" else {}
     f.write_text(json.dumps({"areas": [[n, *a, *([where.get(n, "")] if where or calls[n] else []), *([calls[n]] if calls[n] else [])] for n, a in sorted(areas.items())], "places": sorted(out, key=lambda p: p["name"].lower())}, ensure_ascii=False, separators=(",", ":")))
     around_here(slug, ids, out, raw)
     xs, ys = sorted(p["at"][0] for p in out), sorted(p["at"][1] for p in out); k = len(out) // 100   # the frame ignores the farthest 1% on each side
