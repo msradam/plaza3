@@ -115,7 +115,10 @@
 		"w34220947": "Tea House",
 		"n3529576043": "Terrace cafe",
 		"w23014640": "The Getty Villa",
-		"w1595697239": "The J. Paul Getty Museum"
+		"w1595697239": "The J. Paul Getty Museum",
+		"n368061660": "Lower East Side Tenement Museum, tours only",
+		"n4778356621": "Hayden Planetarium, inside the natural history museum",
+		"n10172954431": "Gilder Center, inside the natural history museum"
 	},
 	"a hospital, office, studio or hotel": {
 		"n6300339549": "St. Joseph’s Hospital - Lake Shore Cafe",
@@ -152,7 +155,9 @@
 		"n11230361241": "Treasure Island Bookmobile",
 		"n6582592284": "Salesforce Park Children’s Reading Room",
 		"n11701397826": "Internet Archive",
-		"w220804727": "The National Archives at Seattle"
+		"w220804727": "The National Archives at Seattle",
+		"n5364870797": "Left Field | Choctaw Ridge, clothes",
+		"n3674008668": "Small Editions, a bindery"
 	},
 	"a counter, a market or a class": {
 		"n13416716410": "Miko's Italian Ice",
@@ -201,5 +206,14 @@
 	"smoke is what it is for": {
 		"n371007095": "Cigar Bar",
 		"n2248286001": "The Occidental Cigar Club"
+	},
+	"a cafe for a school, an office or a hospital": {
+		"n6283925387": "Courtyard Café, 836 W Nelson",
+		"n13505445511": "The Good Eating Company, 77 W Wacker",
+		"n1069655015": "The California Endowment Courtyard Cafe",
+		"n2633056489": "SGA cafe, Wright College"
+	},
+	"on the map twice": {
+		"n14266367152": "Café de Leche at Cal State LA"
 	}
 }

@@ -65,7 +65,7 @@
 	<div class="step">
 		<h2>{place.name}</h2>
 		<p>{[pocket ? address || about(place) : about(place), town].filter(Boolean).join(', ')}</p>
-		<p>{[hours, dated(place, now)].filter(Boolean).join('. ')}</p>
+		<p>{[hours.replace(/\.$/, ''), dated(place, now)].filter(Boolean).join('. ')}</p>
 		{#if heads(place)}<p>{heads(place)}</p>{/if}
 		{#if mentioned(place)}<p class="told">{mentioned(place)}</p>{/if}
 		{#if pocket}

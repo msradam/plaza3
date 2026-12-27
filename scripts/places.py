@@ -18,6 +18,7 @@ MEMBERS = re.compile(r"(?i)\b(law|medical|health|hospital|school|academy|college
 NOT_BAR = re.compile(r"(?i)\b(gentlem[ae]n'?s?|strip|topless|exotic|hookah|shisha|airport|terminal|nail|brow|blow ?dry|salad|juice|oxygen|v\.?f\.?w|legion|elks|lodge|private|members)\b")
 NOT_MUSEUM = re.compile(r"(?i)\b(child(ren)?'?s?|kids?|ice cream|illusions?|selfies?|tussauds|wax|ripley'?s|believe it or not|escape|immersive|sex|cannabis|visitors? cent(er|re)|herbarium|framing|frames?|tattoo|holocaust|memorial|jewish heritage|tolerance|genocide|slavery|9/11|prison|penitentiary|police|mortuary|funeral|death|ground zero|please touch|vistor center|illadelph)\b")
 NOT_MUSIC = re.compile(r"(?i)\b(guitars?|pianos?|violins?|strings?|drums?|percussion|brass|woodwinds?|instruments?|lessons?|school|academy|studios?|rehearsal|repairs?|sheet music|dj|audio|sam ash|library)\b")
+MEAL = re.compile(r"(?i)\b(pizza|pizzeria|sushi|poke|burgers?|ramen|noodles?|kebab|shawarma|gyros?|teriyaki|seafood|oyster|soups?|tapas|taqueria|grill|restaurant|trattoria|bento|empanadas?|meat_pie|cannabis|thai cuisine)\b")
 NOT_CAFE = re.compile(r"(?i)\b(hookah|shisha|hospital|gym|fitness|pilates|yoga)\b")
 # Somebody who edits the map says so in words: gone, shut for now, or only by arrangement.
 SHUT = re.compile(r"(?i)\b(temporar\w+ closed|permanently closed|museum closes on|by (appointment|reservation) only|still exist)\b|\(closed\)")
@@ -26,6 +27,9 @@ NEW = {"bar": NOT_BAR, "museum": NOT_MUSEUM, "gallery": NOT_MUSEUM, "music": NOT
 def earns(t, kind):
     if t.get("reservation") == "required" or t.get("shop") == "cannabis" or any(SHUT.search(t.get(k, "")) for k in ("name", "opening_hours", "note", "fixme", "description")) or NO_HOURS.search(t.get("opening_hours", "")): return False
     if t.get("smoking") in ("dedicated", "hookah") or t.get("hookah") == "yes" or "hookah" in f"{t.get('cuisine')} {t.get('description')}".lower(): return False   # the smoke is what these are for
+    if kind in ("cafe", "bar", "library") and re.search(r"(?i)\b(health|hospitals?|medical)\b", t.get("operator", "")): return False
+    # A cafe on the map can be a pizza counter. A meal and no coffee is not a place to stay.
+    if kind == "cafe" and MEAL.search(t["name"] + "," + ",".join(w for w in [t.get("cuisine", "")] if ";" not in w)) and not re.search(r"(?i)coffee|caf[eé]|\btea\b|baker", t["name"] + t.get("cuisine", "")): return False
     if t.get("access") in ("private", "no", "members", "students", "permit") or any(k.startswith(("disused", "abandoned", "was:", "demolished")) for k in t): return False
     # The kinds that came later are only taken with their hours, so that each one can be picked.
     if kind in NEW: return bool(t.get("opening_hours")) and "appointment" not in t["opening_hours"] and not NEW[kind].search(t["name"]) and not (kind == "gallery" and MEMBERS.search(t["name"]))
@@ -98,6 +102,7 @@ def details(t, kind):
     d = {}
     if kind == "bar" and t.get("lgbtq") == "primary": d["sort"] = "LGBTQ+ bar"
     elif kind == "book" and t.get("second_hand") == "only": d["sort"] = "Used bookstore"
+    elif kind == "book" and re.search(r"(?i)\bcomics?\b", t.get("name", "")) and "ooks" not in t["name"]: d["sort"] = "Comic shop"
     elif sort := next((SORT[kind][v] for k in ("theme", "museum", "books", "amenity") if (v := t.get(k)) in SORT.get(kind, {})), None): d["sort"] = sort
     if food := [w.strip().capitalize() for w in t.get("cuisine", "").lower().split(";") if w.strip() in FOODS][:2]: d["food"] = food
     if re.fullmatch(r"-?\d+", t.get("level", "")) and int(t["level"]): d["floor"] = 1 if int(t["level"]) > 0 else -1
@@ -108,7 +113,7 @@ assert details({"amenity": "bar", "level": "47"}, "bar") == {"floor": 1} and det
 
 # Something to look for outside, near a place. Nothing indoors, behind a gate or a ticket, sprayed on last week, or put up in memory of somebody.
 SOLEMN = re.compile(r"(?i)memorial|monument|holocaust|9/11|september 11|victims?|\bwar\b|veterans?|in memory|remembrance|fallen|ghost bike|slave|lynch|massacre|genocide|aids|firefighters?|police|soldiers?|martyr|titanic|cemetery|christ|jesus|virgin|\bour lady|\bsaint\b|\bst\.|confederate|columbus")
-PAID = re.compile(r"(?i)^(edge|one world observatory|summit one vanderbilt|top of the rock|top of the mark|cityscape lounge|hamon tower|central observatory|los angeles temple|foster's pavilion|statue of liberty|free public stargazing|view terrace|kiesza.*|cobra kai.*|.*metro entrance)$")
+PAID = re.compile(r"(?i)^(edge|one world observatory|summit one vanderbilt|top of the rock|top of the mark|cityscape lounge|hamon tower|central observatory|los angeles temple|foster's pavilion|statue of liberty|dolby family terrace|.*\blobby|free public stargazing|view terrace|kiesza.*|cobra kai.*|.*metro entrance)$")
 UNNAMED = re.compile(r"(?i)^(untitled.*|unknown.*|mural.*?\d*|statue|sculpture|fountain|clock|artwork|public art|art|(the )?little free library.*|lfl.*|free library.*|book ?box|.*charter.*|view ?point|overlook|[\W\d_]+)$")
 ART = {"mural": "mural", "sculpture": "sculpture", "statue": "statue", "mosaic": "mosaic", "installation": "installation", "relief": "relief", "bust": "bust", "stele": None, "graffiti": None}
 def sight(t):
@@ -135,7 +140,7 @@ BOROUGH = {"100": "Manhattan", "101": "Manhattan", "102": "Manhattan", "103": "S
 # What people say for these, where the map does not have it.
 LOCAL = {"Marina District": "Marina", "Sunset District": "Sunset", "Richmond District": "Richmond", "Bayview District": "Bayview", "Haight-Ashbury": "Haight", "Financial District": "FiDi", "Upper West Side": "UWS", "Upper East Side": "UES", "Jamaica Plain": "JP", "Northern Liberties": "NoLibs", "Capitol Hill": "Cap Hill", "University City": "U City", "Silver Lake": "Silverlake", "Fenway-Kenmore": "Fenway", "Lake View": "Lakeview"}
 # The map puts the name of a long neighborhood at one end. This is where its other end is.
-ALSO_AT = {"seattle": [("Capitol Hill", [-122.3212, 47.6148]), ("Capitol Hill", [-122.3165, 47.6142]), ("Capitol Hill", [-122.3240, 47.6190])]}
+ALSO_AT = {"nyc": [("Greenpoint", [-73.9545, 40.7352])], "seattle": [("Capitol Hill", [-122.3212, 47.6148]), ("Capitol Hill", [-122.3165, 47.6142]), ("Capitol Hill", [-122.3240, 47.6190])]}
 # The other city on the Boston page, as its neighborhoods.
 CAMBRIDGE = {"Avon Hill", "Baldwin", "Cambridge Highlands", "Cambridgeport", "Central Square", "Coolidge Hill", "East Cambridge", "Harlow Square", "Harvard Square", "Huron Village", "Inman Square", "Larchwood", "MIT", "Mid-Cambridge", "Neighborhood Nine", "North Cambridge", "Old Cambridge", "Riverside", "Strawberry Hill", "The Port", "Wellington-Harrington", "West Cambridge"}
 # Names everybody uses that the map does not have as a neighborhood.
@@ -214,6 +219,7 @@ def build(slug, name, zone, ids):
         p = {"id": pid, "name": label, "kind": kind, "at": [round(c["lon"], 5), round(c["lat"], 5)]}
         site = (t.get("website") or t.get("contact:website") or "").split(";")[0].strip()
         if re.match(r"https?://", site) and p["id"] not in BLOCKED: p["site"] = site
+        if kind == "cafe" and t.get("opening_hours:cafe"): t = t | {"opening_hours": t["opening_hours:cafe"]}   # the rest is a laundry's
         if t.get("opening_hours") and not slip(t["opening_hours"], kind) and pid not in WRONG_HOURS: p |= {"hours": plain(t["opening_hours"]), **age(e)}
         if street := " ".join(x for x in (t.get("addr:housenumber"), t.get("addr:street")) if x and ";" not in x) if t.get("addr:street") else "": p["street"] = street
         if kind in ("museum", "gallery") and t.get("fee") in ("yes", "no"): p["fee"] = t["fee"]
@@ -226,6 +232,8 @@ def build(slug, name, zone, ids):
     for p in out:
         far, near = min((km(p["at"], at), a) for a, at in [*areas.items(), *ALSO_AT.get(slug, [])])   # the closest name on the map, not a boundary
         if far < 1.5: p["area"] = near
+        # A library is named after its neighborhood more often than after anybody.
+        if p["kind"] == "library" and (own := [a for a in areas if re.search(rf"\b{re.escape(a)}\b", p["name"]) and km(p["at"], areas[a]) < 2.5]) and not any(p.get("area", "").startswith(a) for a in own): p["area"] = max(own, key=len)
     assert len(out) > 100 and len({p["id"] for p in out}) == len(out), (slug, len(out))
     f = ROOT / f"static/places/{slug}.json"; f.parent.mkdir(exist_ok=True)
     n, was = collections.Counter(p["kind"] for p in out), collections.Counter(p["kind"] for p in json.loads(f.read_text())["places"]) if f.exists() else {}

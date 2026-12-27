@@ -27,7 +27,7 @@ export const TRIES: Record<Tried, string[]> = {
 	],
 	museum: [
 		'Find the smallest thing on display.', 'Choose one thing you’d put on your shelf.', 'Give one object a new title.', 'Look at one thing for a whole minute.',
-		'Find the oldest thing in one room.', 'Find something that looks like someone you know.', 'Read only the last line of three labels.', 'Find an object you can’t explain.'
+		'Find the oldest thing in one room.', 'Find something you’d like to ask about.', 'Read only the last line of three labels.', 'Find an object you can’t explain.'
 	],
 	gallery: [
 		'Pick the piece you’d hang in your kitchen.', 'Guess a title before you read the label.', 'Stand far away, then very close.', 'Find the color that’s in every piece.',
@@ -58,7 +58,7 @@ const ASKS: typeof TRIES = {
 	library: ['pick a shelf by its color', 'read a page you didn’t expect', 'find a title that made you smile', 'look up your word', 'read a poem', 'find an old date', 'get your two quiet minutes', 'find a book about a new place'],
 	game: ['pick a game by its box', 'find the smallest game', 'read a rule', 'find the funniest name', 'spot a clever move', 'count the dice', 'ask about a demo', 'find a solo game'],
 	bar: ['order something with an odd name', 'find the oddest thing on the wall', 'try a different seat', 'ask what’s good without alcohol', 'guess the next song', 'find something old', 'name a new drink', 'pick a favorite lamp'],
-	museum: ['find the smallest thing', 'choose something for your shelf', 'give an object a new title', 'look at one thing for a minute', 'find the oldest thing', 'find a familiar face', 'read three last lines', 'find an object you couldn’t explain'],
+	museum: ['find the smallest thing', 'choose something for your shelf', 'give an object a new title', 'look at one thing for a minute', 'find the oldest thing', 'find something to ask about', 'read three last lines', 'find an object you couldn’t explain'],
 	gallery: ['pick a piece for your kitchen', 'guess a title', 'stand far away and very close', 'find the color in every piece', 'find the smallest mark', 'give a piece a silly name', 'look at your least favorite', 'find a familiar shape'],
 	music: ['pick a record by its cover', 'find a dessert of a band name', 'find an album from your birth year', 'find the funniest face', 'look through one crate', 'notice what was playing', 'match a cover to your shoes', 'ask what they’d play'],
 	any: ['find a tiny moon', 'count three blues', 'catch a sound that isn’t a voice', 'picture the room as a map', 'find a hidden detail', 'find a good view', 'name a chair', 'leave with a new word']
@@ -72,12 +72,14 @@ export function asking(plan: string, where: string): string {
 /** Things to do alone and in silence, which would be an odd answer to somebody who wants company. */
 const HUSH = new Set(['cafe-3', 'library-5', 'library-7', 'museum-4', 'gallery-7']);
 const COMPANY = new Set<Eight | null>(['playful_mood', 'communication_activity', 'relationship_initiation', 'equalizer', 'people_over_place']);
+/** Things to do from a chair, and the places that seldom have one to spare. */
+const SEATED = new Set(['any-6', 'any-7']), STANDING = new Set<Place['kind']>(['book', 'music', 'gallery']);
 /** A name for something to try at this place. What they asked for comes first. Otherwise it is about something people have mentioned there two times in three, when there is any, and then three times in four one made for the kind. `r` is from 0 up to 1. */
 export function pickTry(here: Here, r: number, mood: Eight | null = null, things: string[] = []): string {
 	const { kind } = here, own = doable(here), asked = own.filter((k) => things.includes(k.slice(6))), some = asked.length ? asked : own, much = asked.length ? 1 : some.length ? 2 / 3 : 0;
 	if (r < much) return some[Math.floor((r / much) * some.length)];
 	r = (r - much) / (1 - much);
 	const of = r < 0.75 && kind !== 'chess' ? kind : 'any', part = r < 0.75 ? r / 0.75 : (r - 0.75) / 0.25;
-	const names = TRIES[of].map((_, i) => `${of}-${i + 1}`).filter((n) => !(COMPANY.has(mood) && HUSH.has(n)));
+	const names = TRIES[of].map((_, i) => `${of}-${i + 1}`).filter((n) => !(COMPANY.has(mood) && HUSH.has(n)) && !(SEATED.has(n) && STANDING.has(kind)));
 	return names[Math.floor(part * names.length)];
 }
