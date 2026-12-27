@@ -123,17 +123,17 @@ The same script keeps what a place is when the map is more exact ("Tiki bar", "C
 
 ## Limits
 
-- Seven cities and 7,988 places: 4,259 cafés, 2,033 bars and pubs, 535 libraries, 387 bookshops, 255 galleries, 244 museums, 186 spots with outdoor chess tables, 80 record shops and 9 game cafés, 7 of them in New York.
+- Seven cities and 7,964 places: 4,250 cafés, 2,028 bars and pubs, 528 libraries, 387 bookshops, 255 galleries, 241 museums, 186 spots with outdoor chess tables, 80 record shops and 9 game cafés, 7 of them in New York.
 
   | City | Places | With hours | With moods | With things people mentioned |
   | --- | --- | --- | --- | --- |
-  | New York | 3,493 | 2,429 | 804 | 606 |
-  | Seattle | 1,064 | 915 | 316 | 267 |
+  | New York | 3,484 | 2,425 | 803 | 604 |
+  | Seattle | 1,061 | 912 | 316 | 267 |
   | Chicago | 929 | 538 | 316 | 202 |
-  | San Francisco | 890 | 592 | 359 | 178 |
-  | Los Angeles | 764 | 421 | 283 | 143 |
-  | Boston and Cambridge | 396 | 271 | 132 | 76 |
-  | Philadelphia | 452 | 354 | 138 | 80 |
+  | San Francisco | 885 | 587 | 359 | 177 |
+  | Los Angeles | 760 | 417 | 282 | 143 |
+  | Boston and Cambridge | 394 | 269 | 131 | 75 |
+  | Philadelphia | 451 | 353 | 138 | 80 |
 
 - 5,520 places list opening hours, and the site can read 5,345 of them. The rest are on the map but are never picked by Surprise me.
 - Late at night few places are open, so the same one can come up again.

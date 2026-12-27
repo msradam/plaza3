@@ -98,7 +98,9 @@
 		"n368168766": "Far West Library for Educational Research and Development",
 		"n2713423199": "Geography Department Map Library",
 		"n392199341": "Mechanics' Institute Library and Chess Room",
-		"n5213342143": "USF Seed Library"
+		"n5213342143": "USF Seed Library",
+		"n2327732065": "Washington Talking Book and Braille Library",
+		"n3499206770": "Library of Accessible Media for Pennsylvanians"
 	},
 	"behind a ticket or a gate": {
 		"w217512570": "John F. Kennedy Presidential Library and Museum",
@@ -111,7 +113,9 @@
 		"n2984031633": "Hit It Here Café",
 		"n3529576042": "Academy Cafe",
 		"w34220947": "Tea House",
-		"n3529576043": "Terrace cafe"
+		"n3529576043": "Terrace cafe",
+		"w23014640": "The Getty Villa",
+		"w1595697239": "The J. Paul Getty Museum"
 	},
 	"a hospital, office, studio or hotel": {
 		"n6300339549": "St. Joseph’s Hospital - Lake Shore Cafe",
@@ -142,7 +146,13 @@
 		"w234930681": "American Music",
 		"w681314682": "Coast Guard Museum Northwest",
 		"n3407701995": "Piano Music Shop",
-		"n2429600872": "books4cars.com"
+		"n2429600872": "books4cars.com",
+		"n13663966118": "Guinness World Records Museum",
+		"n9760483105": "Capitol Hill Tool Library",
+		"n11230361241": "Treasure Island Bookmobile",
+		"n6582592284": "Salesforce Park Children’s Reading Room",
+		"n11701397826": "Internet Archive",
+		"w220804727": "The National Archives at Seattle"
 	},
 	"a counter, a market or a class": {
 		"n13416716410": "Miko's Italian Ice",
@@ -187,5 +197,9 @@
 	},
 	"a hookah lounge without saying so": {
 		"n2506680554": "Mooliauno’s Trapp Kitchen"
+	},
+	"smoke is what it is for": {
+		"n371007095": "Cigar Bar",
+		"n2248286001": "The Occidental Cigar Club"
 	}
 }

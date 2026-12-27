@@ -25,6 +25,7 @@ NO_HOURS = re.compile(r"(?i)\b(closed (for|during)|shut down|by (appointment|res
 NEW = {"bar": NOT_BAR, "museum": NOT_MUSEUM, "gallery": NOT_MUSEUM, "music": NOT_MUSIC}
 def earns(t, kind):
     if t.get("reservation") == "required" or t.get("shop") == "cannabis" or any(SHUT.search(t.get(k, "")) for k in ("name", "opening_hours", "note", "fixme", "description")) or NO_HOURS.search(t.get("opening_hours", "")): return False
+    if t.get("smoking") in ("dedicated", "hookah") or t.get("hookah") == "yes" or "hookah" in f"{t.get('cuisine')} {t.get('description')}".lower(): return False   # the smoke is what these are for
     if t.get("access") in ("private", "no", "members", "students", "permit") or any(k.startswith(("disused", "abandoned", "was:", "demolished")) for k in t): return False
     # The kinds that came later are only taken with their hours, so that each one can be picked.
     if kind in NEW: return bool(t.get("opening_hours")) and "appointment" not in t["opening_hours"] and not NEW[kind].search(t["name"]) and not (kind == "gallery" and MEMBERS.search(t["name"]))
@@ -133,6 +134,10 @@ def around_here(slug, ids, places, raw):
 BOROUGH = {"100": "Manhattan", "101": "Manhattan", "102": "Manhattan", "103": "Staten Island", "104": "The Bronx", "112": "Brooklyn", "110": "Queens", "111": "Queens", "113": "Queens", "114": "Queens", "116": "Queens"}
 # What people say for these, where the map does not have it.
 LOCAL = {"Marina District": "Marina", "Sunset District": "Sunset", "Richmond District": "Richmond", "Bayview District": "Bayview", "Haight-Ashbury": "Haight", "Financial District": "FiDi", "Upper West Side": "UWS", "Upper East Side": "UES", "Jamaica Plain": "JP", "Northern Liberties": "NoLibs", "Capitol Hill": "Cap Hill", "University City": "U City", "Silver Lake": "Silverlake"}
+# The map puts the name of a long neighborhood at one end. This is where its other end is.
+ALSO_AT = {"seattle": [("Capitol Hill", [-122.3212, 47.6148]), ("Capitol Hill", [-122.3165, 47.6142]), ("Capitol Hill", [-122.3240, 47.6190])]}
+# The other city on the Boston page, as its neighborhoods.
+CAMBRIDGE = {"Avon Hill", "Baldwin", "Cambridge Highlands", "Cambridgeport", "Central Square", "Coolidge Hill", "East Cambridge", "Harlow Square", "Harvard Square", "Huron Village", "Inman Square", "Larchwood", "MIT", "Mid-Cambridge", "Neighborhood Nine", "North Cambridge", "Old Cambridge", "Riverside", "Strawberry Hill", "The Port", "Wellington-Harrington", "West Cambridge"}
 # Names everybody uses that the map does not have as a neighborhood.
 MORE = {"boston": {"Harvard Square": [-71.1190, 42.3734]}, "seattle": {"Pioneer Square": [-122.3340, 47.6015]}}
 def also(t, areas):
@@ -219,14 +224,14 @@ def build(slug, name, zone, ids):
         out.append(p)
     out = once(out) + chess(raw)
     for p in out:
-        near = min(areas, key=lambda a: km(p["at"], areas[a]), default=None)   # the closest name on the map, not a boundary
-        if near and km(p["at"], areas[near]) < 1.5: p["area"] = near
+        far, near = min((km(p["at"], at), a) for a, at in [*areas.items(), *ALSO_AT.get(slug, [])])   # the closest name on the map, not a boundary
+        if far < 1.5: p["area"] = near
     assert len(out) > 100 and len({p["id"] for p in out}) == len(out), (slug, len(out))
     f = ROOT / f"static/places/{slug}.json"; f.parent.mkdir(exist_ok=True)
     n, was = collections.Counter(p["kind"] for p in out), collections.Counter(p["kind"] for p in json.loads(f.read_text())["places"]) if f.exists() else {}
     for k, before in was.items():
         if abs(n[k] - before) > max(3, before * .05): raise SystemExit(f"{slug}: {before} of {k} became {n[k]}. Look at why, then delete {f} to go on.")
-    where = boroughs(raw, areas) if slug == "nyc" else {}
+    where = boroughs(raw, areas) if slug == "nyc" else {a: "Cambridge" for a in CAMBRIDGE & set(areas)} if slug == "boston" else {}
     f.write_text(json.dumps({"areas": [[n, *a, *([where.get(n, "")] if where or calls[n] else []), *([calls[n]] if calls[n] else [])] for n, a in sorted(areas.items())], "places": sorted(out, key=lambda p: p["name"].lower())}, ensure_ascii=False, separators=(",", ":")))
     around_here(slug, ids, out, raw)
     xs, ys = sorted(p["at"][0] for p in out), sorted(p["at"][1] for p in out); k = len(out) // 100   # the frame ignores the farthest 1% on each side
