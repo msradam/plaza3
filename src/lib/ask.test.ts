@@ -107,3 +107,22 @@ test('jazz is not "near me", and an animal somebody avoids or lost is not a wish
 	assert.deepEqual([ask('free museum').things, ask('I am free tonight').things, ask('gluten free cafe').things], [['free'], [], []]);
 	assert.equal(ask('a bookshop in Cambridge', areas.boston).borough?.name, 'Cambridge');
 });
+test('a refusal ends where people end it, with or without a comma', () => {
+	/** Kinds asked for, kinds refused, things asked for, things refused, neighborhoods, neighborhoods refused. */
+	const all = (text: string, city = 'nyc') => { const a = ask(text, areas[city]); return [a.kinds, a.refused, a.things, a.without, a.areas.map((x) => x[0]), a.avoid].map((x) => x.join()).join('|'); };
+	for (const [text, want, city] of [
+		['im not a big bar person', '|bar||||', 'philly'], ['im not a huge coffee person', '|cafe||||'], ['I don’t want a restaurant cafe or bar', '|cafe,bar||||'],
+		['haven’t had good luck with bars lately', '|bar||||'], ['havent gone to bars since i quit drinking', '|bar||||'], ['I dont you know like bars', '|bar||||'], ['dont you dare give me a bar', '|bar||||'],
+		['not too crowded cafe', 'cafe|||||'], ['no crowds a quiet bar', 'bar|||||'], ['I dont want a bar I want a cafe', 'cafe|bar||||'], ['I’m not looking for a bar just a cafe', 'cafe|bar||||'],
+		['not a museum just coffee', 'cafe|museum||||'], ['instead of a cafe a bookstore', 'book|cafe||||'], ['sick of coffee bookstore pls', 'book|cafe||||'], ['no kids pls 🙏 a cafe with a patio', 'cafe||yard|||'],
+		['im allergic to cats need a cafe', 'cafe|||cat||'], ['I am not from here where is museum in chelsea', 'museum||||Chelsea|'], ['I do not speak good English want coffee', 'cafe|||||'], ['dont want a cafe wanna see art', 'museum,gallery|cafe||||'],
+		['bar in the castro not too loud with a pool table', 'bar||pool||Castro District|', 'sf'], ['cafe not too busy with a fireplace', 'cafe||fire|||'], ['cafe no dogs patio pls', 'cafe||yard|dogs||'], ['a bookstore not in harlem in chelsea', 'book||||Chelsea|Harlem'],
+		['um a bar no wait a bookstore', 'book|||||'], ['a library no sorry I mean a museum', 'museum|||||'], ['a museum actually no a bookstore', 'book|||||'], ['a bar never mind a cafe', 'cafe|||||'], ['bar no actually not a bar a cafe', 'cafe|bar||||'], ['book store in ballard no wait fremont', 'book||||Fremont|', 'seattle'],
+		['a cafe in harlem no wait a bookstore', 'book||||Harlem|'], ['cafe w/o dogs', 'cafe|||dogs||'], ['coffee w/ patio pls no bars', 'cafe|bar|yard|||'], ['no dogs, cafe or library', 'library,cafe|||dogs||'], ['no bar, want museum or library', 'library,museum|bar||||'],
+		['I quit drinking somewhere to hang out', '|bar||||'], ['dnt want a bar tonight', '|bar||||'], ['a bar not the mission', 'bar|||||Mission', 'sf'], ['anything but the mission', '|||||Mission', 'sf'], ['bar with pool tables', 'bar||pool|||'], ['play a game of pool', '||pool|||'], ['outside seating', '||yard|||'],
+		['fenway', '||||Fenway-Kenmore|', 'boston'], ['lakeview', '||||Lake View|', 'chicago'],
+		// These worked before and still should.
+		['no cafes bars or museums', '|cafe,bar,museum||||'], ['no bars or cafes', '|cafe,bar||||'], ['no bars and cafes', '|cafe,bar||||'], ['no wine bars or pubs', '|bar||||'], ['I don’t want to sit in a bar', '|bar||||'], ['don’t give me a bar', '|bar||||'], ['I dont think I want a bar', '|bar||||'], ['no interest in a bar', '|bar||||'], ['never been a fan of bars', '|bar||||'], ['i have nowhere to go, a cafe', 'cafe|||||'], ['I don’t do well with crowds, a library', 'library|||||'],
+		['not a cafe with dogs', '|cafe||dogs||'], ['nowhere with dogs', '|||dogs||'], ['no bars pls im sober', '|bar||||'], ['i no want bar, i want museum', 'museum|bar||||'], ['not in harlem or chelsea', '|||||Harlem,Chelsea'], ['no bars i mean it', '|bar||||'], ['a cafe, never mind the noise', 'cafe|||||'], ['a cafe actually no bars', 'cafe|bar||||'], ['no wait times, a museum', 'museum|||||'], ['cant stand bars', '|bar||||'], ['no coffee shops', '|cafe||||'], ['not a wine bar', '|bar||||'], ['not really a bar person', '|bar||||'], ['cafe please not the one with dogs', 'cafe|||dogs||'], ['no bar / cafe', '|cafe,bar||||'], ['never too late for a bar', 'bar|||||'], ['no worries a cafe is fine', 'cafe|||||']
+	]) assert.equal(all(text, city), want, text);
+});

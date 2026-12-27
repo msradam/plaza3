@@ -133,7 +133,7 @@ def around_here(slug, ids, places, raw):
 # Postcodes say which borough a neighborhood is in. No other city here needs it.
 BOROUGH = {"100": "Manhattan", "101": "Manhattan", "102": "Manhattan", "103": "Staten Island", "104": "The Bronx", "112": "Brooklyn", "110": "Queens", "111": "Queens", "113": "Queens", "114": "Queens", "116": "Queens"}
 # What people say for these, where the map does not have it.
-LOCAL = {"Marina District": "Marina", "Sunset District": "Sunset", "Richmond District": "Richmond", "Bayview District": "Bayview", "Haight-Ashbury": "Haight", "Financial District": "FiDi", "Upper West Side": "UWS", "Upper East Side": "UES", "Jamaica Plain": "JP", "Northern Liberties": "NoLibs", "Capitol Hill": "Cap Hill", "University City": "U City", "Silver Lake": "Silverlake"}
+LOCAL = {"Marina District": "Marina", "Sunset District": "Sunset", "Richmond District": "Richmond", "Bayview District": "Bayview", "Haight-Ashbury": "Haight", "Financial District": "FiDi", "Upper West Side": "UWS", "Upper East Side": "UES", "Jamaica Plain": "JP", "Northern Liberties": "NoLibs", "Capitol Hill": "Cap Hill", "University City": "U City", "Silver Lake": "Silverlake", "Fenway-Kenmore": "Fenway", "Lake View": "Lakeview"}
 # The map puts the name of a long neighborhood at one end. This is where its other end is.
 ALSO_AT = {"seattle": [("Capitol Hill", [-122.3212, 47.6148]), ("Capitol Hill", [-122.3165, 47.6142]), ("Capitol Hill", [-122.3240, 47.6190])]}
 # The other city on the Boston page, as its neighborhoods.
