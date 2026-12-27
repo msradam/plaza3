@@ -139,6 +139,7 @@ test('sentences are exact pieces of the note', () => {
 	assert.deepEqual(sentences(body), ['I tried it, and laughed.', '“Again!”', 'she said…', 'Then we left']);
 	for (const s of sentences(body)) assert.ok(body.includes(s));
 	assert.deepEqual(sentences('...'), []);
+	assert.deepEqual(sentences('I came at 7 p.m. and left at midnight. The tea was $4.50. Dr. Kim and J. Lee won. So did I. Then it was 9 p.m. We left.'), ['I came at 7 p.m. and left at midnight.', 'The tea was $4.50.', 'Dr. Kim and J. Lee won.', 'So did I.', 'Then it was 9 p.m.', 'We left.']);
 });
 test('neighborhoods are found by the start of a word, if they have places', () => {
 	const areas = [['East Village', 0, 0], ['Astoria', 0, 0], ['Emptyville', 0, 0]] as Area[], all = [{ area: 'East Village' }, { area: 'Astoria' }] as Place[];
@@ -210,13 +211,15 @@ test('a deal stays close, leaves time, and never gives what was refused', () => 
 	/** `north` is in miles from the middle of Harlem. */
 	const p = (id: string, north: number, more: Partial<Place> = {}): Place => ({ id, name: id, kind: 'cafe', at: [-73.95, 40.81 + north / 69.1], hours: 'Mo-Su 09:00-22:00', ...more });
 	const each = (some: Place[], want: Parameters<typeof deal>[2]) => new Set(Array.from({ length: 60 }, () => deal(some, now, want)?.place.id));
-	const all = [p('in', 0.9, { area: 'Harlem' }), p('next', 0.6, { area: 'Other' }), p('two', 1.5), p('far', 5), p('book', 1.4, { kind: 'book' }), p('brief', 0.1, { area: 'Harlem', hours: 'Mo-Su 09:00-15:00' })];
+	const all = [p('in', 0.9, { area: 'Harlem' }), p('next', 0.6, { area: 'Other' }), p('two', 1.5, { area: 'Third' }), p('far', 5), p('book', 1.4, { kind: 'book' }), p('brief', 0.1, { area: 'Harlem', hours: 'Mo-Su 09:00-15:00' })];
 	assert.deepEqual([...each(all, { areas: [HARLEM] })], ['in'], 'in the neighborhood before next to it, and not one about to close');
 	assert.deepEqual([...each(all, { areas: [HARLEM], not: ['in'] })], ['next']);
 	assert.deepEqual([...each([all[5]], { areas: [HARLEM] })], ['brief'], 'the brief one when there is no other');
 	assert.deepEqual([...each(all, { areas: [HARLEM], refused: ['cafe'] })], ['book']);
 	assert.equal(deal(all, now, { refused: ['cafe', 'book'] }), null);
-	assert.deepEqual([...each(all, { avoid: ['Harlem', 'Other'], from: [-73.95, 40.81], refused: ['book'] })], ['two']);
+	assert.deepEqual([...each([p('a1', 1, { name: 'A' }), p('a2', 1, { name: 'A' }), p('b', 1)], { not: ['a1'] })], ['b'], 'not another branch of the one they just saw');
+	assert.deepEqual([...each([p('a1', 1, { name: 'A' }), p('a2', 1, { name: 'A' })], { not: ['a1'] })], ['a2'], 'unless that is all there is');
+	assert.deepEqual([...each(all, { avoid: ['Harlem', 'Other'], from: [-73.95, 40.81], refused: ['book'] })], ['two'], 'and nowhere without a neighborhood, since it may be in there');
 	assert.deepEqual([...each([p('late', 0.45, { hours: 'Mo-Su 09:00-14:50' })], { from: [-73.95, 40.81] })], [undefined], 'the walk has to fit too');
 	assert.deepEqual([...each([p('b', 5), p('a', 4)], { areas: [HARLEM] })], ['a'], 'only the nearest beyond two miles');
 	const old = [p('old', 0.1, { edited: '2021-03' }), p('new', 0.1, { edited: '2026-03' })];

@@ -93,3 +93,17 @@ test('a place we do not know is named, and nothing else is', () => {
 	const lost = (text: string, city = 'New York', slug = 'nyc') => unknown(text, ask(text, areas[slug]), city);
 	for (const [text, name] of [['cafe in Boston', 'Boston'], ['coffee near the Golden Gate', 'Golden Gate'], ['a cafe in New York', ''], ['bar by Washington Square Park', 'Washington Square Park'], ['a book by Toni Morrison', ''], ['tea at Central Park', 'Central Park'], ['coffee in Harlem', ''], ['coffee in peace', ''], ['books in Brooklyn', ''], ['COFFEE IN PEACE', ''], ['somewhere open in January', ''], ['', '']]) assert.equal(lost(text), name, text);
 });
+test('a "not" that refuses nothing, or only some of a kind, takes no kind away', () => {
+	for (const [text, kinds] of [['Aren’t there any museums open in Brooklyn?', 'museum'], ['I haven’t been to a museum in years, take me to one', 'museum'], ['bar with food and a patio, not a sports bar', 'bar'], ['museums but not art museums', 'museum'], ['nothing fancy just a museum', 'museum'], ['I wouldn’t mind a beer', 'bar'], ['don’t you have any bookstores?', 'book'], ['a cafe, not a loud bar', 'cafe'], ['a bookshop with a cafe inside', 'book']]) {
+		const got = ask(text);
+		assert.deepEqual([got.kinds.join(), got.refused.join()], [kinds, ''], text);
+	}
+	for (const [text, refused] of [['not a bar', 'bar'], ['I don’t want to go to a museum', 'museum'], ['not in the mood for a bar', 'bar'], ['no wine bars', 'bar'], ['no crowds or bars', 'bar'], ['I don’t drink coffee', 'cafe']]) assert.equal(ask(text).refused.join(), refused, text);
+});
+test('jazz is not "near me", and an animal somebody avoids or lost is not a wish', () => {
+	assert.ok(!ask('jazz tonight').near && ask('jazz tonight').things.includes('live'));
+	for (const text of ['a cafe but I’m afraid of dogs', 'allergic to cats, need a cafe']) assert.deepEqual([ask(text).things.length, ask(text).without.length], [0, 1], text);
+	assert.deepEqual(ask('my dog died today').things, []);
+	assert.deepEqual([ask('free museum').things, ask('I am free tonight').things, ask('gluten free cafe').things], [['free'], [], []]);
+	assert.equal(ask('a bookshop in Cambridge', areas.boston).borough?.name, 'Cambridge');
+});

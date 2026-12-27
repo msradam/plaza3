@@ -43,12 +43,12 @@ export const THINGS: Record<string, Thing> = {
 	tin: { says: 'a tin ceiling', wish: /\btin ceilings?\b/, try: 'Look up and find the pattern in the ceiling.', ask: 'look up' }
 };
 /** What the map itself lists, which is not the same as somebody having mentioned it. */
-const MAPPED = { out: { says: 'seats outside', wish: THINGS.yard.wish! }, wifi: { says: 'wifi', wish: /\b(?:wi ?fi|internet|laptop)\b/ }, chair: { says: 'wheelchair access', wish: /\b(?:wheel ?chairs?|step ?free|accessible)\b/ } } as const;
+const MAPPED = { out: { says: 'seats outside', wish: THINGS.yard.wish! }, wifi: { says: 'wifi', wish: /\b(?:wi ?fi|internet|laptop)\b/ }, chair: { says: 'wheelchair access', wish: /\b(?:wheel ?chairs?|step ?free|accessible)\b/ }, free: { says: 'free entry', wish: /\bfree (?:entry|entrance|admission|(?:art )?(?:museums?|galler(?:y|ies))|exhibits?|exhibitions?|art)\b|\b(?:museums?|galler(?:y|ies)) (?:thats? |that is |with )?free\b/ } } as const;
 
 /** The things a sentence asks for by name. Its words are already plain and in lower case. */
 export const wished = (words: string): string[] => [...Object.entries(THINGS), ...Object.entries(MAPPED)].flatMap(([k, t]) => (k !== 'out' && t.wish?.test(words) ? [k] : []));
 /** Whether anybody, or the map, says that a place has it. Seats outside do for a patio. */
-export const holds = (p: Pick<Place, 'has' | 'out' | 'wifi' | 'chair'>, thing: string): boolean => (thing === 'chair' ? p.chair === 'yes' : thing === 'wifi' ? !!p.wifi : !!p.has?.includes(thing) || (thing === 'yard' && (!!p.out || !!p.has?.includes('roof'))));
+export const holds = (p: Pick<Place, 'has' | 'out' | 'wifi' | 'chair' | 'fee'>, thing: string): boolean => (thing === 'chair' ? p.chair === 'yes' : thing === 'wifi' ? !!p.wifi : thing === 'free' ? p.fee === 'no' : !!p.has?.includes(thing) || (thing === 'yard' && (!!p.out || !!p.has?.includes('roof'))));
 
 const list = (some: string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(some);
 export const called = (things: string[]): string => list(things.map((k) => (THINGS[k] ?? MAPPED[k as keyof typeof MAPPED]).says));

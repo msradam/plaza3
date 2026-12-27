@@ -91,7 +91,7 @@ test('what is said to be missing is really missing', () => {
 	assert.equal(say([cat, plain], 'a cat', ['cat']), 'You have seen the places with a cat open right now.');
 	assert.match(say([cat, fire, plain], 'a cat and a fireplace'), /^We found nowhere open right now with .*a cat.* together\. People have mentioned a (?:cat|fireplace)\.$/);
 	assert.equal(say([cat, plain], 'a cat and a fireplace'), 'We found nowhere with a fireplace open right now. People have mentioned a cat.');
-	assert.equal(say([pool, plain], 'a pool table'), 'This early we only know of bars with a pool table. Ask for a bar if that is fine.');
+	assert.equal(say([pool, plain], 'a pool table'), 'Before 5 pm we only know of bars with a pool table. Ask for a bar if that is fine.');
 	assert.equal(say([pool, plain], 'a bar with a pool table'), 'A bar. People have mentioned a pool table.');
 	assert.equal(say([plain], 'a pool table'), 'We found nowhere with a pool table open right now.');
 });

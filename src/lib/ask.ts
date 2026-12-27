@@ -30,12 +30,15 @@ const LONG_KINDS = ['library', 'libraries', 'bookstore', 'bookstores', 'bookshop
 
 const NOT = /^(?:no|not|nothing|nobody|none|nor|neither|never|without|less|avoid|skip|except|besides|hate|cannot|(?:do|does|did|is|are|was|were|ca|wo|would|could|should|have|has|had|ai|need)nt)$/;
 /** Phrases with a "not" in them that refuse nothing. */
-const IDLE = /\b(?:not (?:sure|just|only|far|too far|picky|fussy)|(?:dont|do not) (?:know|mind|care|have)|(?:cant|cannot|can not) (?:find|wait|decide|think)|no (?:matter|idea|rush|hurry|plans?|preference)|never been|why not)\b/g;
+const IDLE = /\b(?:not (?:sure|just|only|far|too far|picky|fussy)|(?:dont|do not) (?:know|mind|care|have)|(?:cant|cannot|can not) (?:find|wait|decide|think)|no (?:matter|idea|rush|hurry|plans?|preference)|never been|why not|(?:wouldnt|would not|wont) (?:mind|say no)|(?:are|is|do|does|did|was|were|ca|wo|would|could|should|have|has)nt (?:there|you|we|they|i|it)|(?:havent|have not|hasnt) (?:been|seen|visited|tried|had|gone)|nothing (?:too )?(?:fancy|special|serious|crazy|big)|(?:my|our) (?:\w+ )?\w+ (?:just |recently )?(?:died|passed away)|(?:miss|lost) (?:my|our) (?:cat|dog|kitten|puppy))\b/g;
 /** Phrases that refuse what follows without a "not" in them. */
-const RATHER = /\b(?:(?:anything|anywhere|everything|somewhere) but|(?:instead|sick|tired) of|(?:rather|other) than)\b/g;
+const RATHER = /\b(?:(?:anything|anywhere|everything|somewhere) but|(?:instead|sick|tired) of|(?:rather|other) than|(?:allergic to|(?:afraid|scared|terrified|frightened) of)(?= (?:the |my |any |big )?(?:cat|dog|kitt|pup)))\b/g;
 /** Somebody who says so wants no bar. The comma ends what is refused there. */
 const SOBER = /\b(?:sober|non ?alcoholic|alcohol free)\b/g;
 const NEAR = /\b(?:near ?by|near (?:me|here)|close ?by|close to (?:me|here)|around (?:me|here)|(?:within )?walking distance)\b/g;
+
+/** Stands in for all of those, and is no word anybody types. */
+const HERE = 'zznearzz';
 
 /** Neighborhoods whose names are ordinary words. "A mission" and "a lake view" are not places, but "in the Mission" is. */
 const ORDINARY = new Set(['admiral', 'carpenter', 'cascade', 'clearing', 'corona', 'excelsior', 'fishers', 'high point', 'highland', 'hillside', 'lake view', 'loop', 'magnolia', 'marina', 'meridian', 'mission', 'nomad', 'ocean view', 'old city', 'old town', 'palms', 'poplar', 'riverside', 'south shore', 'sunset', 'the flats', 'the loop', 'the port', 'utopia']);
@@ -73,6 +76,12 @@ const ITEM = "(?!(?:somewhere|something|anywhere|anything|maybe|perhaps|just|eve
 const GOES_ON = new RegExp(`^(?:${BARE}(?: , ${BARE})*(?: ,)? |${ITEM}(?: , ${ITEM})* , )?n?or ${ITEM}`);
 const goesOn = (after: string[]) => { const end = after.findIndex((w) => (w !== ',' && !isWord(w)) || w === 'but' || (w !== 'nor' && NOT.test(w))); return GOES_ON.test(after.slice(0, end < 0 ? undefined : end).join(' ')); };
 
+/** "Not a loud bar" and "no art museums" refuse some bars and museums, not all of them. */
+const ANY = Object.values(KIND).map((k) => k.source).join('|'), LIKE = `(?!${ANY}|(?:or|and|for|with|of|to|in|at|near|by|from|that|which|is|are|be|want|like|need)\\b)[^ |]+`;
+const SOME = new RegExp(`\\bart museums?\\b|(\\ban? (?:${LIKE} ){1,2}|\\b(?:loud|noisy|crowded|packed|busy|fancy|posh|expensive|pricey|sports?|dive|chain|hotel|touristy?|trendy|smoky|dark|big|huge|small|tiny|science|history|childrens|kids) )(?:${ANY})`, 'g');
+/** "A bookshop with a cafe inside" is a bookshop. */
+const INSIDE = new RegExp(`((?:${ANY})[^|]*? with an? (?:[^ |]+ )?)(?:cafe|coffee ?shop|bar|library|gallery|bookshop|bookstore)\\b`, 'g');
+
 /** A place they named with a capital letter that is not a neighborhood here, so that the card can say so. */
 export function unknown(text: string, { areas, avoid, borough }: Asked, city: string): string {
 	if (areas.length || avoid.length || borough || text === text.toUpperCase()) return '';
@@ -81,7 +90,7 @@ export function unknown(text: string, { areas, avoid, borough }: Asked, city: st
 }
 
 export function ask(text: string, areas: Area[] = []): Asked {
-	const all = split(plain(text).replace(IDLE, ' ').replace(SOBER, ' without alcohol , ').replace(RATHER, ' without ').replace(NEAR, (m) => ` ${m.replaceAll(' ', '')}zz `));
+	const all = split(plain(text).replace(IDLE, ' ').replace(SOBER, ' without alcohol , ').replace(RATHER, ' without ').replace(NEAR, ` ${HERE} `));
 	const names = areas.flatMap((area) => [area[0], ...(area[4] ?? [])].map((name) => ({ area, parts: split(name).filter(isWord) }))), boroughs = new Set(areas.flatMap((a) => a[3] || []));
 	const found: Asked = { kinds: [], refused: [], areas: [], avoid: [], borough: null, near: false, things: [], without: [], rest: [] };
 	const stop = () => { if (found.rest.at(-1)?.word) found.rest.push({ word: '', no: false }); };
@@ -92,7 +101,7 @@ export function ask(text: string, areas: Area[] = []): Asked {
 		if (no && word === ',' && goesOn(all.slice(i + 1))) { stop(); continue; }
 		if (!isWord(word) || word === 'but') { no = false; stop(); continue; }
 		if (NOT.test(word)) { no = whole = true; stop(); continue; }
-		if (word.endsWith('zz')) { found.near ||= !(no && whole); stop(); continue; }
+		if (word === HERE) { found.near ||= !(no && whole); stop(); continue; }
 		let best: (typeof names)[number] | undefined;
 		for (const n of names) {
 			if (n.parts.length <= (best?.parts.length ?? 0) || !n.parts.every((p, k) => all[i + k] === p || (p.length > 6 && isWord(all[i + k]) && slip(all[i + k], p)))) continue;
@@ -121,8 +130,8 @@ export function ask(text: string, areas: Area[] = []): Asked {
 	}
 	if (found.areas.length) found.borough = null;
 	// A game cafe is one kind of place, and so is an art gallery.
-	const said = (no: boolean) => found.rest.map((r) => (r.word && r.no === no ? r.word : '|')).join(' ').replace(/\b(games?) (?:cafes?|bars?)\b/g, '$1').replace(/\bart (?=galler|museum)/g, '');
-	const yes = said(false), nope = said(true);
+	const said = (no: boolean, less = /^$/g) => found.rest.map((r) => (r.word && r.no === no ? r.word : '|')).join(' ').replace(/\b(games?) (?:cafes?|bars?)\b/g, '$1').replace(less, '$1').replace(/\bart (?=galler|museum)/g, '');
+	const yes = said(false).replace(INSIDE, '$1'), nope = said(true, SOME);
 	for (const k of Object.keys(KIND) as (keyof typeof KIND)[]) {
 		if (KIND[k].test(nope)) found.refused.push(k);
 		else if (KIND[k].test(yes)) found.kinds.push(k);

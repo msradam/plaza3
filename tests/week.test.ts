@@ -52,7 +52,7 @@ test('a simulated week in seven cities', () => {
 				if (away > 1 && same.length) count['too far when one was near']++;
 				if (left < 90 && same.some((x) => x.left >= 90)) count['closing soon when another stayed open']++;
 				// What the words claim, checked against the place and not against what the dealer said about itself.
-				const says = reason(got, { ...wants, mood, city, has }), [claim] = says.replace(/^This early .*? is fine\. ?/, '').replace(/^(?:We have no|We found no|You have seen the) .*?\. (?=Here is)/, '').split('. ');
+				const says = reason(got, { ...wants, mood, city, has }), [claim] = says.replace(/^Before 5 pm .*? is fine\. ?/, '').replace(/^(?:We have no|We found no|You have seen the) .*?\. (?=Here is)/, '').split('. ');
 				const kinds = (Object.keys(KIND) as Kind[]).filter((k) => KIND[k].test(claim)), miss = /^We (?!found (?:nowhere|no [\w ]+?) with )/.test(says);
 				const wrong = (claim.startsWith('Not') ? kinds.includes(place.kind) || kinds.some((k) => !wants.refused.includes(k)) : kinds.length > 0 && kinds.join() !== place.kind)
 					|| (kinds.length > 0 && !area && !wants.kinds.length && !wants.refused.length)

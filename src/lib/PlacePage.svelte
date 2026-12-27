@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ROOT } from './city.ts';
+	import { CITY, ROOT } from './city.ts';
 	import type { Place, Story } from './data.ts';
 	import { dated, opening, unsure } from './opening.ts';
 	import { mapped, mentioned } from './things.ts';
@@ -48,7 +48,7 @@
 	</div>
 	<div class="about">
 		<h1 id="place-title" tabindex="-1" data-focus={story ? undefined : ''}>{place.name}</h1>
-		<p class="quiet">{about(place)}{place.street ? `, ${place.street}` : ''}</p>
+		<p class="quiet">{[about(place), place.street, CITY.name].filter(Boolean).join(', ')}</p>
 		<p class="quiet">{status ? [status, dated(place, now)].filter(Boolean).join('. ') : place.kind === 'chess' ? 'No hours listed. Bring your own pieces.' : unsure(place.hours)}</p>
 		{#if heads(place) || mapped(place)}<p class="quiet">{[heads(place), mapped(place)].filter(Boolean).join(' ')}</p>{/if}
 		{#if site}<a class="link" href={site.href} rel="external noopener nofollow">{site.hostname.replace(/^www\./, '')}</a>{/if}
@@ -68,7 +68,7 @@
 
 		{#if story && (story.started || when(story))}
 			<section class="how">
-				<h2>How it started</h2>
+				<h2>{story.started ? 'How it started' : 'When'}</h2>
 				{#if story.started}<p dir="auto">{story.started}</p>{/if}
 				{#if when(story)}<p class="quiet">{when(story)}</p>{/if}
 			</section>
@@ -92,7 +92,7 @@
 
 		{#await import('./Ask.svelte') then { default: Ask }}
 			<div class="rule">
-				{#if story}{#key story.id}<Ask about="story" id={story.id} summary="Ask us to remove this" />{/key}{/if}
+				{#if story}{#key story.id}<Ask about="story" id={story.id} waiting={mine} summary="Ask us to remove this" />{/key}{/if}
 				<Ask about="place" id={place.id} summary="Not a place to stay?">
 					<p>A place earns its dot when anybody can walk in, sit down and stay, without booking or belonging. We work that out from OpenStreetMap, which has mistakes, so this one may have slipped through. Tell us and we will look.</p>
 				</Ask>

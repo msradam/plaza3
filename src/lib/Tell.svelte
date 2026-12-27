@@ -18,6 +18,8 @@
 		areas: Area[];
 		places: Map<string, Place>;
 		draft: Draft;
+		/** What these unfinished words were about, when the place has just changed. */
+		was?: string;
 		left: Mine | null;
 		kept: boolean;
 		now: Date;
@@ -25,7 +27,7 @@
 		onback: (e: MouseEvent) => void;
 		onleft: (story: Mine) => void;
 	};
-	let { first, areas, places, draft = $bindable(), left, kept, now, storyHref, onback, onleft }: Props = $props();
+	let { first, areas, places, was, draft = $bindable(), left, kept, now, storyHref, onback, onleft }: Props = $props();
 
 	const MIN = 15, MAX = 400, MAX_START = 140;
 	let tried = $state(false);
@@ -120,6 +122,7 @@
 		<form aria-labelledby="tell-title" bind:this={form} onsubmit={submit} novalidate>
 			<div>
 				<PlaceSearch {places} label="Where around {CITY.name} did you go?" value={place ? draft.placeId : null} invalid={!!whereWrong} describedby="where-wrong" onpick={(id) => (draft.placeId = id)} />
+				{#if was && place}<p>You started this one about {was}. It is for {place.name} now.</p>{/if}
 				<p id="where-wrong" class={{ wrong: whereWrong }} aria-live="polite">{whereWrong}</p>
 			</div>
 			<div>

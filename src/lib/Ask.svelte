@@ -3,8 +3,8 @@
 	import { leave, type Ask } from './data.ts';
 	import { REASONS } from './ui.ts';
 
-	type Props = { about: 'story' | 'place'; id: string; summary: string; children?: Snippet };
-	let { about, id, summary, children }: Props = $props();
+	type Props = { about: 'story' | 'place'; id: string; summary: string; waiting?: boolean; children?: Snippet };
+	let { about, id, summary, waiting, children }: Props = $props();
 
 	const MAX = 300;
 	const uid = $props.id();
@@ -48,7 +48,7 @@
 	<summary>{summary}</summary>
 	{@render children?.()}
 	{#if done}
-		<p tabindex="-1" bind:this={thanks}>Thank you. A person will read this. {about === 'story' ? 'The note stays up until they do.' : ''}</p>
+		<p tabindex="-1" bind:this={thanks}>Thank you. A person will read this. {about === 'story' && !waiting ? 'The note stays up until they do.' : ''}</p>
 	{:else}
 		<form bind:this={form} onsubmit={submit} novalidate>
 			<fieldset>

@@ -36,6 +36,10 @@
 	let saved = $state.raw<string[]>([]);
 	let plans = $state.raw<Plan[]>([]);
 	let planKept = $state(true);
+	/** False until this browser has said which plans are its own. */
+	let looked = $state(false);
+	/** The place an unfinished note was about before the form was opened for another one. */
+	let was = $state<string | null>(null);
 	/** Where the person is, once they press for it. It stays in this page. */
 	let me = $state.raw<[number, number] | null>(null);
 	let finding = $state<'' | 'looking' | 'refused' | 'failed'>('');
@@ -56,6 +60,8 @@
 	});
 	/** True when nothing was left after what they said no to. */
 	let picky = $state(false);
+	/** The borough they named, when nothing in it is open. */
+	let shut = $state('');
 	/** The question about a plan, once it has been answered. */
 	let reply = $state.raw<{ plan: Plan; went: boolean } | null>(null);
 	let picked = $state<string | null>(null);
@@ -154,7 +160,7 @@
 		const { kinds, refused, areas: near, avoid, borough, things, without } = asks;
 		const some = (order ?? []).flatMap((id) => {
 			const p = places.get(id);
-			return p && !refused.includes(p.kind) && things.every((k) => holds(p, k)) && !without.some((k) => holds(p, k)) && !avoid.includes(p.area ?? '') && (!borough || borough.areas.includes(p.area ?? '')) && (!near.length || near.some(([, lng, lat]) => miles([lng, lat], p.at) <= 1)) && openNow(p.hours, now) ? [p] : [];
+			return p && !refused.includes(p.kind) && things.every((k) => holds(p, k)) && !without.some((k) => holds(p, k)) && !(avoid.length && (!p.area || avoid.includes(p.area))) && (!borough || borough.areas.includes(p.area ?? '')) && (!near.length || near.some(([, lng, lat]) => miles([lng, lat], p.at) <= 1)) && openNow(p.hours, now) ? [p] : [];
 		});
 		const named = some.filter((p) => kinds.includes(p.kind));
 		// The kinds that came later have no moods yet. Cafes are no answer to somebody who asked for a bar.
@@ -201,7 +207,11 @@
 		// Opening the page counts as following a link, unless the browser is bringing back a page we had.
 		const entry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
 		const followed = type === 'enter' ? entry?.type === 'navigate' : type !== 'popstate';
-		if (q.get('leave')) draft = arrive($state.snapshot(draft), q.get('story'), q.get('place'), followed);
+		if (q.get('leave')) {
+			const before = draft.body.trim() ? draft.placeId : null;
+			draft = arrive($state.snapshot(draft), q.get('story'), q.get('place'), followed);
+			was = before !== draft.placeId ? before : null;
+		}
 		if (type === 'enter' || !from) return;
 		steps += went.type === 'popstate' ? went.delta : replacing ? 0 : 1;
 		replacing = false;
@@ -282,7 +292,7 @@
 	/** A second tap right where the last one was belongs to that one, even when the page has changed and put another button there. */
 	let last: { t: number; x: number; y: number; on: Element | null } = { t: -Infinity, x: 0, y: 0, on: null };
 	function twice(e: MouseEvent) {
-		const on = (e.target as Element).closest('a, button');
+		const on = (e.target as Element).closest('a, button, summary');
 		const first = e.detail && e.timeStamp - last.t < 400 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 24 ? last.on : null;
 		if (first && on && on !== first) { e.preventDefault(); e.stopPropagation(); }
 		last = { t: e.timeStamp, x: e.clientX, y: e.clientY, on: first ?? on };
@@ -311,6 +321,7 @@
 			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined } : null;
 			// Only when something they said no to is what is open.
 			picky = !found && asks.refused.length > 0 && !!deal(places.values(), new Date(), { ...wants, refused: [], kinds: asks.refused });
+			shut = found ? '' : (asks.borough?.name.replace(/^The /, 'the ') ?? '');
 			reply = null;
 			replacing = view === 'card' && at.has('go');
 			await goto(found ? `${ROOT}?go=${found.place.id}&try=${found.name}` : `${ROOT}?go=none`, { replaceState: replacing });
@@ -375,6 +386,7 @@
 		saved = loadSaved();
 		mine = loadMine();
 		plans = loadPlans();
+		looked = true;
 		draft = loadDraft();
 		load();
 		const clock = setInterval(() => (now = new Date()), 60_000);
@@ -391,13 +403,14 @@
 	const head = $derived.by(() => {
 		const root = { title: 'plaza³', says: `${TAGLINE} ${KINDS} around ${CITY.name}.`, path: ROOT, hide: false };
 		const note = asked && !('waiting' in asked) ? asked : null;
-		if (view === 'card') return card && place ? { title: `${card.text} ${place.name}`, says: `${card.by}. ${about(place)}. ${TAGLINE}`, path: card.href, hide: false } : { ...root, hide: true };
+		if (view === 'card') return card && place ? { title: `${card.text} ${place.name}`, says: `${card.by}. ${about(place)}, ${CITY.name}. ${TAGLINE}`, path: card.href, hide: false } : { ...root, hide: true };
 		if (view === 'place') {
-			if (note && place) return { title: `“${headline(note)}” ${place.name}`, says: `${note.example ? 'Made-up example. ' : ''}${note.body}`, path: `${ROOT}?story=${note.id}`, hide: note.example };
-			return place && !asked ? { title: place.name, says: `${[about(place), place.street].filter(Boolean).join(', ')}. ${TAGLINE}`, path: `${ROOT}?place=${place.id}`, hide: false } : { ...root, title: place?.name ?? root.title, hide: true };
+			if (note && place) return { title: `“${headline(note)}” ${place.name}, ${CITY.name}`, says: `${note.example ? 'Made-up example. ' : ''}${note.body}`, path: `${ROOT}?story=${note.id}`, hide: note.example };
+			return place && !asked ? { title: place.name, says: `${[about(place), place.street, CITY.name].filter(Boolean).join(', ')}. ${TAGLINE}`, path: `${ROOT}?place=${place.id}`, hide: false } : { ...root, title: place?.name ?? root.title, hide: true };
 		}
-		const name = { tell: 'Leave one for the next person', map: 'Map', saved: 'Saved', near: 'Near me', none: 'Nothing open nearby', home: '' }[view];
-		return { ...root, title: name || root.title, hide: view !== 'home' && view !== 'map' };
+		if (view === 'map') return { ...root, title: moment ? `Places ${MOMENTS[moment].good} in ${CITY.name}` : `Map of ${CITY.name}`, path: `${ROOT}?view=map${moment ? `&moment=${moment}` : ''}` };
+		const name = { tell: 'Leave one for the next person', saved: 'Saved', near: 'Near me', none: 'Nothing open nearby', home: '' }[view];
+		return { ...root, title: name || root.title, hide: view !== 'home' };
 	});
 </script>
 
@@ -491,7 +504,7 @@
 		<h1 tabindex="-1" data-focus>Saved</h1>
 	{:else if view === 'none'}
 		<div class="empty lost" role="alert">
-			<h1 tabindex="-1" data-focus>{picky ? 'Nothing else is open right now, apart from what you said no to.' : isHoliday(now) ? 'It’s a holiday, so we can’t be sure what is open.' : 'Nothing is open right now, as far as we know.'}</h1>
+			<h1 tabindex="-1" data-focus>{picky ? 'Nothing else is open right now, apart from what you said no to.' : shut && !isHoliday(now) ? `Nothing in ${shut} is open right now, as far as we know.` : isHoliday(now) ? 'It’s a holiday, so we can’t be sure what is open.' : 'Nothing is open right now, as far as we know.'}</h1>
 			<div class="row"><a class="pill" href="{ROOT}?view=map">Browse places anyway</a><a class="pill white" href="{ROOT}?view=near">Try another area</a></div>
 		</div>
 	{:else if view === 'map'}
@@ -598,12 +611,12 @@
 		</section>{/if}
 	{:else if view === 'tell' && (left || !lost)}
 		{#key `${first?.id} ${at.get('leave')}`}
-			<Tell {first} {areas} {places} bind:draft {left} {kept} {now} storyHref={hrefOf} onback={back} {onleft} />
+			<Tell {first} {areas} {places} was={was ? places.get(was)?.name : undefined} bind:draft {left} {kept} {now} storyHref={hrefOf} onback={back} {onleft} />
 		{/key}
 	{:else if view === 'card' && place && card}
 		<Card
 			{place} text={card.text} label={!card.story && because?.place === place.id ? because.says : card.label} by={card.by} seed={card.story ?? card.id}
-			tint={!card.story && because?.place === place.id ? because.paint : undefined} rolled={!card.story} pocket={at.has('card')} {now} kept={planKept}
+			tint={!card.story && because?.place === place.id ? because.paint : undefined} rolled={!card.story} pocket={at.has('card') && (!looked || plans.some((p) => p.id === card.id))} {now} kept={planKept}
 			planned={plans.some((p) => p.id === card.id)} back={card.story ? `${ROOT}?story=${card.story}` : ROOT} card={`${card.href}&card=1`} href={card.href}
 			onback={back} onplan={take} onfinish={() => finish(card.id)} onanother={surprise} onshare={() => share(card.href, `${card.text} ${place.name}`, place)}
 		/>
