@@ -8,6 +8,16 @@
 		<script>
 			// A plan kept on this device is only known here, so its room is held before the first drawing and nothing jumps.
 			try { if (JSON.parse(localStorage.getItem('third-plaza:plans') ?? '[]').some((p) => !p.went)) document.documentElement.dataset.plan = ''; } catch { /* No storage, no plan. */ }
+			// Pressed before the page can read what was typed: that button waits for the page, and after 15 seconds goes on without the words.
+			addEventListener('submit', (e) => {
+				const form = e.target, root = document.documentElement;
+				if (root.dataset.ready !== undefined || !form.matches('.wish') || !form.querySelector('textarea').value.trim()) return;
+				e.preventDefault();
+				if (form.dataset.waiting !== undefined) return;
+				form.dataset.waiting = '';
+				form.querySelector('button.pill').textContent = 'Finding a place';
+				setTimeout(() => root.dataset.ready === undefined && form.submit(), 15000);
+			}, true);
 		</script>
 	</head>
 	<body data-sveltekit-preload-data="hover">

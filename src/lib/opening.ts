@@ -113,6 +113,10 @@ function next(raw: string | undefined, now: Date): { week: Span[][]; day: number
 	return { week, day, minute, start, end };
 }
 
+/** Said where there are no hours we can be sure of. */
+export const unsure = (raw: string | undefined): string => `${!raw ? 'Hours not listed' : parseWeek(raw) ? 'Holiday hours may differ' : 'Hours are unclear'}. Check before you go.`;
+export const isHoliday = (now: Date): boolean => holiday(cityTime(now).date);
+
 /** Minutes until it closes. 0 when it is closed, and null when we cannot be sure. */
 export function openFor(raw: string | undefined, now: Date): number | null {
 	const span = next(raw, now);

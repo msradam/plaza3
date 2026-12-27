@@ -169,7 +169,7 @@ export function findPlaces(places: Iterable<Place>, query: string, limit = 20): 
 
 /** Neighborhoods whose name starts with what was typed, or has a word that does. */
 export function findAreas(areas: Area[], places: Iterable<Place>, query: string, limit = 3): Area[] {
-	const q = plain(query.trim());
+	const q = plain(query.trim()).replace(/^the /, '');
 	if (q.length < 2) return [];
 	const used = new Set([...places].map((p) => p.area));
 	return areas.filter(([n, , , , also = []]) => used.has(n) && [n, ...also].some((x) => plain(x).startsWith(q) || plain(x).includes(` ${q}`))).sort((a, b) => Number(plain(b[0]).startsWith(q)) - Number(plain(a[0]).startsWith(q)) || a[0].localeCompare(b[0])).slice(0, limit);
@@ -210,7 +210,7 @@ export const loadPlans = () => load<Plan>('third-plaza:plans').filter((p) => typ
 export const keepPlans = (plans: Plan[]) => keep('third-plaza:plans', plans);
 /** The oldest plan worth asking about: made at least two hours ago, not asked about today, and not so long ago that the question is odd. */
 export const due = (plans: Plan[], now: number): Plan | undefined =>
-	plans.filter((p) => !p.told && !p.went && now - p.at >= 2 * HOUR && (!p.asked || now - p.asked >= 20 * HOUR) && now - p.at < 30 * 24 * HOUR).sort((a, b) => a.at - b.at)[0];
+	plans.filter((p) => !p.told && !p.went && now - p.at >= 2 * HOUR && (!p.asked || now - p.asked >= 7 * 24 * HOUR) && now - p.at < 30 * 24 * HOUR).sort((a, b) => a.at - b.at)[0];
 export const planHref = (p: Plan): string => (p.story ? `${ROOT}?story=${p.story}&card=1` : `${ROOT}?go=${p.place}&try=${p.id.split('@')[0]}&card=1`);
 
 /** The least time a place must still be open for us to send somebody there, and the time we would rather have. */

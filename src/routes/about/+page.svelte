@@ -12,10 +12,10 @@
 	<h1>About</h1>
 	<p class="big">A little thing to try, somewhere you can walk in.</p>
 	<p>Press “Surprise me” and plaza³ picks a place in your city that is open now, with something small to try there. We wrote the suggestions. Nobody checks whether you did them. It knows {CITIES.length} cities: {new Intl.ListFormat('en', { type: 'conjunction' }).format(CITIES.map((c) => c.name.replace(' and ', ' with ')))}. If you go, you can leave a note for the next person.</p>
-	<p>When somebody has the same kind of moment in another place, a string joins the two notes on the map. Notes marked “Made-up example” were invented by plaza³ to show what a note looks like, and they never get a string.</p>
+	<p>When somebody follows a note, has the same kind of moment in another place and writes about it, a string joins the two notes on the map. Notes marked “Made-up example” were invented by plaza³ to show what a note looks like, and they never get a string.</p>
 
 	<h2 id="guess">How we guess your mood</h2>
-	<p>When you type what you are in the mood for, a list of about three thousand words is loaded into the page and adds up which of eight moods your words lean to. It is simple counting. It can be wrong, and you can press the other mood when two are close. What you type is never sent anywhere.</p>
+	<p>When you type what you are in the mood for, a list of about three thousand words is loaded into the page and adds up which of eight moods your words lean to. It is simple counting. It can be wrong, and you can press the other mood when two are close. The words you type are never sent anywhere.</p>
 	<p>The places have moods too. For those we trained an open 0.8B model, once and offline. It learned from the average scores that two larger open models, Gemma and Muse, gave to public reviews from 2021. Then it read reviews of 2,400 of our cafés, bookshops, libraries and game cafés, and we kept only the averages. Bars, museums, galleries and record shops have no moods yet. It never sees what you type. No review text is on this site, and no model runs here. When a mood has no good match we pick from everything that is open.</p>
 
 	<h2 id="mentioned">What people have mentioned</h2>
@@ -25,17 +25,18 @@
 	<p>Murals, sculptures, statues, fountains, clocks, views and little free libraries come from OpenStreetMap too. We name one when it is about three minutes away on foot, measured in a straight line. We leave out memorials and anything we know is indoors or behind a ticket. Murals get painted over, so it may be gone. Wheelchair access, stairs and kinds of food are also as the map lists them, so check with the place if it matters.</p>
 
 	<h2>How a place earns its dot</h2>
-	<p>Anybody can walk in, sit down and stay, without booking or belonging. We work that out from OpenStreetMap, so takeaway counters, chains, schools, members’ clubs, airports and anything inside a zoo or aquarium are left out, though a few mistakes will slip through. Many bars are 21 and over, and some museums charge, so the card says so. Outdoor chess tables are on the map but never picked, because nobody lists their hours.</p>
+	<p>Anybody can walk in, sit down and stay, without booking or belonging. We work that out from OpenStreetMap, so takeaway counters, big chains, school libraries, members’ clubs, airports and anything inside a zoo or aquarium are left out, though a few mistakes will slip through. Many bars are 21 and over, and some museums charge, so the card says so. Outdoor chess tables are on the map but never picked, because nobody lists their hours.</p>
 
 	<h2>What is stored</h2>
 	<p>The place, your words, the line you put on the cover, the mood they lean to, how and when it started if you say, the time you sent it and the note you followed. There is no name, email or account. A person checks each note before it is public. If you ask us to remove a note or tell us about a place, we store your reason and note, and only the people who check notes see them. This browser keeps your saved places, your little plans, and a copy of your note for up to 14 days while it waits. An unfinished note is kept until you close the tab. Near me uses your location inside the page only, and forgets it when you leave.</p>
+	<p>The streets on the map come from OpenFreeMap. Your browser asks it for the part of the map on your screen, so it can see your internet address and roughly which area you are looking at. It gets nothing you typed and not your location.</p>
 	<p>To stop one person sending hundreds of notes, we turn your internet address into a code that changes every day and keep the code with the hour. Codes older than two days are deleted the next time anybody sends something. We do not store the address itself with it, and the code is never stored with your note. The company that hosts this site may keep addresses in its own logs of visits.</p>
 
 	<h2>Taking a note down</h2>
 	<p>Every note has “Ask us to remove this” under it, for whoever wrote it, the place, or anybody described in it. A person reads each request. The note stays up until they do.</p>
 
 	<h2>Opening times</h2>
-	<p>Opening times come from OpenStreetMap and may be out of date. When nobody has checked them or changed the map entry for two years, the card says how old they are. When we cannot read them, and on public holidays, we say that the hours are not listed, and we never send you there by surprise.</p>
+	<p>Opening times come from OpenStreetMap and may be out of date. When nobody has checked them or changed the map entry for two years, the card says how old they are. When we cannot read them, and on public holidays, we say that we are not sure, and we never send you there by surprise.</p>
 
 	<h2>The eight moods</h2>
 	<table>

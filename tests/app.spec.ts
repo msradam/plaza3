@@ -50,7 +50,7 @@ test('somebody who keeps their location to themselves still gets a place', async
 });
 test('a plan is kept, asked about once, and answered', async ({ page }) => {
 	await open(page);
-	await page.locator('form.wish button.pill').click();
+	await wish(page, '');
 	await page.getByRole('link', { name: 'Take this with me' }).click();
 	await page.waitForURL(/card=1/);
 	await expect(page.locator('.plan')).toHaveText('Your little plan');
@@ -131,4 +131,40 @@ test('what is said out loud about a finished plan stays long enough to hear', as
 	await expect(page.locator('form.wish')).toBeVisible();
 	await page.waitForTimeout(400);
 	await expect(page.locator('main > .sr')).toHaveText('That plan is finished');
+});
+test('a double tap makes no plan, and a reload keeps what was asked for', async ({ page }) => {
+	await open(page);
+	await page.getByLabel(BOX).fill('a bookshop in Brooklyn');
+	const at = (await page.locator('form.wish button.pill').boundingBox())!;
+	for (let i = 0; i < 3; i++) { await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2); await page.waitForTimeout(120); }
+	await expect(page.locator('.plan')).toContainText('in Brooklyn');
+	expect(page.url()).toContain('go=');
+	expect(await page.evaluate(() => localStorage.getItem('third-plaza:plans'))).toBeFalsy();
+	await page.reload();
+	await expect(page.locator('.plan')).toContainText('in Brooklyn');
+});
+test('words typed before the scripts arrive are still read', async ({ page }) => {
+	await page.route('**/*.js', async (r) => { await new Promise((done) => setTimeout(done, 1500)); await r.continue(); });
+	await page.goto('/', { waitUntil: 'commit' });
+	await page.getByLabel(BOX).fill('a record shop');
+	await page.locator('form.wish button.pill').click();
+	await expect(page.locator('form.wish button.pill')).toHaveText('Finding a place');
+	await page.waitForURL(/[?&]go=/, { timeout: 20_000 });
+	expect(await kind(page)).toBe('Record store');
+});
+
+test('places that fit a mood are lit on the map they are shown on', async ({ page }) => {
+	await open(page);
+	await page.getByRole('link', { name: 'Laugh', exact: true }).click();
+	await page.getByRole('link', { name: 'See them on the map' }).click();
+	await expect(page.locator('.find .lit')).toHaveText('Open now, for a laugh');
+});
+
+test('a holiday is named when nothing can be picked', async ({ page }) => {
+	await page.clock.setFixedTime(new Date('2027-01-18T14:00:00-05:00'));
+	const places = page.waitForResponse(/\/places\/nyc\.json$/);
+	await page.goto('/');
+	await places;
+	await page.getByRole('button', { name: 'Surprise me' }).click();
+	await expect(page.getByRole('heading', { name: 'It’s a holiday, so we can’t be sure what is open.' })).toBeVisible();
 });

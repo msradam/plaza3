@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { ROOT } from './city.ts';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { CALM, lean, loadWords, only, settle, type Lean } from './mood.ts';
@@ -31,6 +31,11 @@
 	let puzzled = $state('');
 	let wait: ReturnType<typeof setTimeout> | undefined;
 	let pause: ReturnType<typeof setTimeout> | undefined;
+	/** True while the words are still being read, which takes a moment on a slow connection. */
+	let reading = $state(false);
+	let form = $state<HTMLFormElement>();
+	// app.html holds a press that came before this could hear it.
+	onMount(() => { document.documentElement.dataset.ready = ''; if (form?.dataset.waiting !== undefined) { delete form.dataset.waiting; form.requestSubmit(); } });
 	onDestroy(() => { clearTimeout(pause); clearTimeout(wait); });
 	const { paint, drawing } = $derived(mood ? MOOD_LOOK[mood] : { paint: '#ff6a45', drawing: 'seats' as const });
 
@@ -51,6 +56,14 @@
 		puzzled = '';
 		if (words && asked.trim().length > 2 && !calm.mood && !plainly(ask(asked, areas))) wait = setTimeout(() => (puzzled = asked), 700);
 	}
+	async function submit(e: SubmitEvent) {
+		e.preventDefault();
+		if (busy || reading) return;
+		reading = true;
+		if (text !== done) await read();
+		reading = false;
+		onsurprise();
+	}
 	function swap(to: Eight) {
 		other = calm.mood;
 		calm = { mood: to, rival: null };
@@ -59,7 +72,7 @@
 </script>
 
 <!-- Without scripts this asks the server to deal a place. The box has no name, so its words are never sent. -->
-<form class="wish" action={ROOT} style:background={paint} onsubmit={async (e) => { e.preventDefault(); if (text !== done) await read(); onsurprise(); }}>
+<form class="wish" action={ROOT} style:background={paint} onsubmit={submit} bind:this={form}>
 	<input type="hidden" name="go" value="surprise" />
 	<label for="wish">What are you in the mood for?</label>
 	<textarea
@@ -76,7 +89,7 @@
 			<p role="status" class={{ puzzled: !mood }}>{#if text.trim() && mood}<span class="sr">Sounds like: </span>{MOMENTS[mood].wants}{:else if puzzled && puzzled === text}Not sure what that means, but we’ll find you somewhere.{/if}</p>
 			{#if text.trim() && other}<button type="button" class="link" onclick={() => swap(other!)}>or {MOMENTS[other].wants.toLowerCase()}?</button>{/if}
 		</div>
-		<button class="pill" aria-disabled={busy}>{busy ? 'Finding a place' : text.trim() ? 'Find me a place' : 'Surprise me'}</button>
+		<button class="pill" aria-disabled={busy || reading}>{busy || reading ? 'Finding a place' : text.trim() ? 'Find me a place' : 'Surprise me'}</button>
 		<p id="wish-note">What you type stays on this device.</p>
 		<noscript><p class="plain">Without JavaScript we cannot read it, so any place may come up.</p></noscript>
 	</div>

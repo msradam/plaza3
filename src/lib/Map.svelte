@@ -1,3 +1,8 @@
+<script lang="ts" module>
+	/** Where the big map was left, so that coming back from a place finds the same streets. */
+	let left: { center: [number, number]; zoom: number; show: string } | undefined;
+</script>
+
 <script lang="ts">
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
@@ -27,14 +32,17 @@
 		glow?: string;
 		/** Set to bring these points into view. */
 		show?: [number, number][] | null;
+		/** What lies over the bottom of the map on a phone, which points have to stay clear of. */
+		panel?: HTMLElement;
 	};
-	let { places, stories, areas = [], focus, now, onpick, pairs = [], onpair, picked = null, lit = [], glow = '#ffcf45', show = null }: Props = $props();
+	let { places, stories, areas = [], focus, now, onpick, pairs = [], onpair, picked = null, lit = [], glow = '#ffcf45', show = null, panel }: Props = $props();
 
 	let box: HTMLDivElement;
 	let gl: typeof import('maplibre-gl') | undefined;
 	let map = $state.raw<MapLibre>();
 	let failed = $state(false);
 	let hovering = $state('');
+	let fresh = true;
 	/** Loads the library and draws the map. Set once the page is ready. */
 	let start: () => void = () => {};
 
@@ -109,7 +117,7 @@
 			},
 			layers: [
 				{ id: 'land', type: 'background', paint: { 'background-color': '#f0ecf6' } },
-				{ id: 'park', type: 'fill', source: 'city', 'source-layer': 'park', paint: { 'fill-color': '#c9efd9' } },
+				{ id: 'park', type: 'fill', source: 'city', 'source-layer': 'park', filter: ['!', ['in', 'historic', ['get', 'class']]], paint: { 'fill-color': '#c9efd9' } },
 				{ id: 'water', type: 'fill', source: 'city', 'source-layer': 'water', paint: { 'fill-color': '#a9c8ff' } },
 				street(['minor', 'service'], 12.5, 0.4, 14),
 				street(['tertiary', 'secondary'], 11, 0.5, 20),
@@ -126,11 +134,11 @@
 	};
 
 	/** Leaves the search box and the panel at the bottom clear of anything that matters. */
-	const room = () => (focus ? 50 : box.clientWidth < 700 ? { top: 205, bottom: 150, left: 36, right: 36 } : { top: 60, bottom: 60, left: 370, right: 60 });
-	/** The part of the city the cups are in, or all of it before there are any. */
+	const room = () => (focus ? 50 : box.clientWidth < 700 ? { top: 205, bottom: Math.min(panel ? box.getBoundingClientRect().bottom - panel.getBoundingClientRect().top + 34 : 150, box.clientHeight - 280), left: 36, right: 36 } : { top: 60, bottom: 60, left: 370, right: 60 });
+	/** The part of the city the cups are in, or all of it before there are a few. */
 	function bounds(): typeof CITY.frame {
 		const at = (focus ?? cups.map((c) => c.place)).map((p) => p.at);
-		if (!at.length) return CITY.frame;
+		if (!focus && at.length < 3) return CITY.frame;
 		const xs = at.map((p) => p[0]), ys = at.map((p) => p[1]);
 		return [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]];
 	}
@@ -145,7 +153,7 @@
 				if (gone) return;
 				gl.setWorkerUrl(workerUrl);
 				made = new gl.Map({
-					container: box, style: style(), bounds: bounds(),
+					container: box, style: style(), ...(left && !focus ? { center: left.center, zoom: left.zoom } : { bounds: bounds() }),
 					fitBoundsOptions: { padding: room(), maxZoom: 14.6 },
 					minZoom: 8, maxBounds: [[CITY.frame[0][0] - 1.5, CITY.frame[0][1] - 0.7], [CITY.frame[1][0] + 1.5, CITY.frame[1][1] + 0.7]], attributionControl: false, interactive: !focus, dragRotate: false, pitchWithRotate: false
 				});
@@ -158,6 +166,7 @@
 					m.getCanvas().removeAttribute('tabindex');
 					return;
 				}
+				m.on('moveend', () => { const { lng, lat } = m.getCenter(); left = { center: [lng, lat], zoom: m.getZoom(), show: JSON.stringify(show) }; });
 				m.touchZoomRotate.disableRotation();
 				m.getCanvas().setAttribute('aria-label', `Map of places in ${CITY.name}. Arrow keys move it, plus and minus zoom. Every place is also in the search box.`);
 				const near = (p: { x: number; y: number }, r: number) =>
@@ -167,11 +176,16 @@
 							return { is: f.properties, d: Math.hypot(q.x - p.x, q.y - p.y) };
 						})
 						.sort((a, b) => a.d - b.d)[0]?.is;
+				// Two quick taps zoom in, so a place waits a moment to be sure it was only one.
+				let one: ReturnType<typeof setTimeout> | undefined;
+				const wait = () => { clearTimeout(one); one = undefined; };
+				m.on('zoomstart', wait);
 				m.on('click', (e) => {
+					if (one) return wait();
 					const thread = map && m.queryRenderedFeatures([[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]], { layers: ['threads'] })[0];
 					if (thread) { onpair?.(thread.properties.id); return; }
 					const hit = map && near(e.point, 22);
-					if (hit) onpick?.(hit.id);
+					one = setTimeout(() => { one = undefined; if (hit && !gone) onpick?.(hit.id); }, 320);
 				});
 				m.on('mousemove', (e) => {
 					const hit = map && near(e.point, 10);
@@ -206,6 +220,10 @@
 	});
 	$effect(() => {
 		if (!map || !show?.length) return;
+		// Coming back from a place, the map already stands where these were shown, or where it was moved to since.
+		const same = fresh && left?.show === JSON.stringify(show);
+		fresh = false;
+		if (same) return;
 		const xs = show.map((p) => p[0]), ys = show.map((p) => p[1]);
 		// The library jumps instead of flying for anybody who asked for less motion.
 		map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: room(), maxZoom: 15.4, duration: 700 });

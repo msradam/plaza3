@@ -26,7 +26,7 @@ test('without the mood files a place is still dealt, and no mood is claimed', as
 	await mode('up');
 	await page.route('**/places/*-moods.json', (r) => r.abort());
 	await open(page);
-	expect(await wish(page, 'laughing with friends')).toBe('A little thing to try');
+	expect(await wish(page, 'laughing with friends')).toBe('The moods did not load, so this is a guess in the dark.');
 });
 test('without the word list a place is still dealt', async ({ page }) => {
 	await page.route(/immutable.*\.js/, async (r) => { const got = await r.fetch(); return (await got.text()).includes('"spread"') || (await got.text()).includes('spread:[') ? r.abort() : r.fulfill({ response: got }); });

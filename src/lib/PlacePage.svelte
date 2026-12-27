@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { ROOT } from './city.ts';
 	import type { Place, Story } from './data.ts';
-	import { dated, opening } from './opening.ts';
+	import { dated, opening, unsure } from './opening.ts';
 	import { mapped, mentioned } from './things.ts';
 	import { about, around, directions, heads, look, when, type Mine } from './ui.ts';
 	import Cover from './Cover.svelte';
@@ -49,7 +49,7 @@
 	<div class="about">
 		<h1 id="place-title" tabindex="-1" data-focus={story ? undefined : ''}>{place.name}</h1>
 		<p class="quiet">{about(place)}{place.street ? `, ${place.street}` : ''}</p>
-		<p class="quiet">{status ? [status, dated(place, now)].filter(Boolean).join('. ') : place.kind === 'chess' ? 'No hours listed. Bring your own pieces.' : 'Hours not listed. Check before you go.'}</p>
+		<p class="quiet">{status ? [status, dated(place, now)].filter(Boolean).join('. ') : place.kind === 'chess' ? 'No hours listed. Bring your own pieces.' : unsure(place.hours)}</p>
 		{#if heads(place) || mapped(place)}<p class="quiet">{[heads(place), mapped(place)].filter(Boolean).join(' ')}</p>{/if}
 		{#if site}<a class="link" href={site.href} rel="external noopener nofollow">{site.hostname.replace(/^www\./, '')}</a>{/if}
 
@@ -58,7 +58,7 @@
 			<p class="quiet">Older words, from 2021 or before. <a href="/about#mentioned">Where this comes from</a></p>
 		{/if}
 
-		{#await import('./Nearby.svelte') then { default: Nearby }}<Nearby {place} />{/await}
+		{#await import('./Nearby.svelte') then { default: Nearby }}<Nearby {place} />{:catch}<!-- Something nice to have. The rest does not wait for it. -->{/await}
 
 		{#if words && story && words[1] && (words[0] || words[2].length > 1)}
 			<p class="words" dir="auto">{words[0]}<mark style:background={paint}>{words[1]}</mark>{words[2]}</p>

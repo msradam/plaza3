@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { ROOT } from './city.ts';
 	import type { Place } from './data.ts';
-	import { dated, opening, openNow } from './opening.ts';
+	import { dated, opening, openNow, unsure } from './opening.ts';
 	import Art from './Art.svelte';
 	import Die from './Die.svelte';
 	import { mentioned } from './things.ts';
@@ -41,7 +41,7 @@
 	const { paint, drawing } = $derived(look(place.kind, seed));
 	const status = $derived(opening(place.hours, now));
 	const open = $derived(openNow(place.hours, now));
-	const hours = $derived(open ? status!.replace('Open ', 'Open now, ') : open === false ? `Closed now. ${status}` : 'Hours not listed. Check before you go.');
+	const hours = $derived(open ? status!.replace('Open ', 'Open now, ') : open === false ? `Closed now. ${status}` : unsure(place.hours));
 	const address = $derived([place.street, place.area].filter(Boolean).join(', '));
 	let copied = $state(false);
 </script>
@@ -57,7 +57,7 @@
 			<p class="plan" dir="auto">{pocket ? 'Your little plan' : label}</p>
 		</div>
 		<h1 tabindex="-1" data-focus dir="auto" class={{ long: text.length > 70 }}>{text}</h1>
-		<div class="by"><p>{by}</p>{#await import('./Nearby.svelte') then { default: Nearby }}<Nearby {place} />{/await}</div>
+		<div class="by"><p>{by}</p>{#await import('./Nearby.svelte') then { default: Nearby }}<Nearby {place} />{:catch}<!-- Something nice to have. The rest does not wait for it. -->{/await}</div>
 		<div class="art"><Art {drawing} /></div>
 	</div>
 	<div class="step">

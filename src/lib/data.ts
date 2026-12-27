@@ -28,9 +28,10 @@ export async function loadPlaces(city = CITY.slug): Promise<{ areas: Area[]; pla
 }
 let moods: Promise<Moods | null> | undefined;
 /** Which moods each place suits. Without them every place still works, in no special order. */
-export const loadMoods = (): Promise<Moods | null> => (moods ??= fetch(`/places/${CITY.slug}-moods.json`, { signal: soon() }).then((r) => (r.ok ? r.json() : null)).catch(() => (moods = undefined, null)));
+export const loadMoods = (): Promise<Moods | null> => (moods ??= fetch(`/places/${CITY.slug}-moods.json`, { signal: soon() }).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).catch(() => (moods = undefined, null)));
 /** Said when the database does not answer. Places come from a file, so they still work. */
 export const NO_NOTES = 'Notes are temporarily unavailable.';
+export const NO_MOODS = 'The moods did not load.';
 export const STORY = 'id,place_id,moment,body,quote,joins,example,created_at,started,day,part';
 export async function loadStories(signal = soon()): Promise<Story[]> {
 	const { data, error } = await open().from('stories')

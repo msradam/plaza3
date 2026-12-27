@@ -1,4 +1,4 @@
-import { expect, open, test } from './page.ts';
+import { expect, look, open, test } from './page.ts';
 
 const ready = (page: import('@playwright/test').Page) => page.evaluate(async () => { await navigator.serviceWorker.ready; while (!navigator.serviceWorker.controller) await new Promise((r) => setTimeout(r, 50)); });
 test('a plan opens with the network cut, and nothing else is kept', async ({ page, context }) => {
@@ -7,6 +7,7 @@ test('a plan opens with the network cut, and nothing else is kept', async ({ pag
 	await page.locator('form.wish button.pill').click();
 	await page.waitForURL(/go=/);
 	const what = await page.locator('.card h1').innerText(), where = await page.locator('.step h2').innerText();
+	await look(page);
 	await page.getByRole('link', { name: 'Take this with me' }).click();
 	await page.waitForURL(/card=1/);
 	const kept = await page.evaluate(async () => { const out: [string, number][] = []; for (const n of await caches.keys()) { const c = await caches.open(n); for (const r of await c.keys()) out.push([new URL(r.url).pathname, (await (await c.match(r))!.blob()).size]); } return out; });

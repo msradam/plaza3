@@ -74,14 +74,14 @@ test('search reads neighborhood and kind, and forgives one typo', () => {
 	assert.equal(ids('hxe'), '');
 	assert.ok(oneOff('kinship', 'kinshp') && oneOff('book', 'books') && oneOff('ab', 'ba') && !oneOff('cat', 'dog') && !oneOff('abcd', 'abxy'));
 });
-test('a plan is asked about from two hours on, oldest first, once a day, until they say', () => {
+test('a plan is asked about from two hours on, oldest first, once a week, until they say', () => {
 	const hour = 3_600_000, plan = (id: string, at: number, more: Partial<Plan> = {}): Plan => ({ id, text: 't', place: 'p', at, ...more });
 	assert.equal(due([plan('a', 0)], 2 * hour - 1), undefined);
 	assert.equal(due([plan('a', 0)], 2 * hour)?.id, 'a');
 	assert.equal(due([plan('b', hour), plan('a', 0), plan('c', 9 * hour)], 10 * hour)?.id, 'a');
 	assert.equal(due([plan('a', 0)], 31 * 24 * hour), undefined);
-	assert.equal(due([plan('a', 0, { asked: 3 * hour })], 22 * hour), undefined);
-	assert.equal(due([plan('a', 0, { asked: 3 * hour })], 23 * hour)?.id, 'a');
+	assert.equal(due([plan('a', 0, { asked: 3 * hour })], 170 * hour), undefined);
+	assert.equal(due([plan('a', 0, { asked: 3 * hour })], 171 * hour)?.id, 'a');
 	assert.equal(due([plan('a', 0, { went: true }), plan('b', 0, { told: true })], 50 * hour), undefined);
 	assert.equal(planHref(plan('book-3@n12', 0, { place: 'n12' })), '/?go=n12&try=book-3&card=1');
 	assert.equal(planHref(plan('s1', 0, { story: 's1' })), '/?story=s1&card=1');
