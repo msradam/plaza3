@@ -1,6 +1,6 @@
 """Build static/places/CITY.json, CITY-near.json and src/lib/cities.json from OpenStreetMap (ODbL).
 Usage: python scripts/places.py [CITY ...]   (raw answers are kept in data/osm and data/near; delete one to fetch it again)"""
-import collections, json, math, pathlib, re, sys, time, urllib.parse, urllib.request
+import collections, json, math, pathlib, re, sys, time, unicodedata, urllib.parse, urllib.request
 ROOT = pathlib.Path(__file__).parent.parent
 CITIES = {  # name, time zone, Wikidata ids of the city limits
     "nyc": ("New York", "America/New_York", ["Q60"]), "la": ("Los Angeles", "America/Los_Angeles", ["Q65"]), "chicago": ("Chicago", "America/Chicago", ["Q1297"]),
@@ -8,7 +8,7 @@ CITIES = {  # name, time zone, Wikidata ids of the city limits
     "philly": ("Philadelphia", "America/New_York", ["Q1345"]), "dc": ("Washington, DC", "America/New_York", ["Q61"]), "austin": ("Austin", "America/Chicago", ["Q16559"]),
     "nola": ("New Orleans", "America/Chicago", ["Q34404"])}
 CHAIN = re.compile(r"(?i)\b(7-?eleven|gamestop|dunkin|starbucks|mcdonald|krispy|tim hortons|pret a manger|barnes ?& ?noble|gregorys|joe & the juice|paris baguette|le pain quotidien|kung fu tea|gong cha|"
-                   r"bluestone lane|peet'?s|the coffee bean|philz|tatte|caribou coffee|half price books|books-?a-?million|boba guys|tully'?s|scooter'?s|dutch bros|einstein bros|blank street)\b")
+                   r"blue ?stone lane|peet'?s|coffee bean|phil'?z|gregory'?s?(?= coffee|$)|blue bottle|capital one|captial one|intelligentsia|stumptown|la colombe|saxbys|argo tea|luckin|foxtrot|nordstrom|caff[eéè] bene|mixue|heytea|molly tea|m[oö]ge tee|yi fang|tropical smoothie|paper source|moleskine|tatte|caribou coffee|half price books|books-?a-?million|boba guys|tully'?s|scooter'?s|dutch bros|einstein bros|blank street)\b")
 GAME = re.compile(r"(?i)\buncommons\b|^hex ?&|board ?game|game (lab|cafe|café)|sip ?& ?play|\bchess\b")
 
 # A dot has to be earned: anybody can walk in, sit down and stay, without booking or belonging.
@@ -16,21 +16,45 @@ COUNTER = re.compile(r"(?i)\b(ice cream|gelato|juice|juicery|smoothies?|frozen|f
 MEMBERS = re.compile(r"(?i)\b(law|medical|health|hospital|school|academy|college|university|seminary|institute|faculty|employee|corporate|court|courthouse|cathedral|church|campus)\b")
 # These have a sign on the door that says museum or bar, and are still not a place to wander into. A playful suggestion has no place at a memorial.
 NOT_BAR = re.compile(r"(?i)\b(gentlem[ae]n'?s?|strip|topless|exotic|hookah|shisha|airport|terminal|nail|brow|blow ?dry|salad|juice|oxygen|v\.?f\.?w|legion|elks|lodge|private|members)\b")
-NOT_MUSEUM = re.compile(r"(?i)\b(child(ren)?'?s?|kids?|ice cream|illusions?|selfies?|tussauds|wax|ripley'?s|believe it or not|escape|immersive|sex|cannabis|visitors? cent(er|re)|framing|frames?|tattoo|holocaust|memorial|jewish heritage|tolerance|genocide|slavery|9/11|prison|penitentiary|police|mortuary|funeral|death|ground zero|please touch|vistor center|illadelph)\b")
+NOT_MUSEUM = re.compile(r"(?i)\b(child(ren)?'?s?|kids?|ice cream|illusions?|selfies?|tussauds|wax|ripley'?s|believe it or not|escape|immersive|sex|cannabis|visitors? cent(er|re)|herbarium|framing|frames?|tattoo|holocaust|memorial|jewish heritage|tolerance|genocide|slavery|9/11|prison|penitentiary|police|mortuary|funeral|death|ground zero|please touch|vistor center|illadelph)\b")
 NOT_MUSIC = re.compile(r"(?i)\b(guitars?|pianos?|violins?|strings?|drums?|percussion|brass|woodwinds?|instruments?|lessons?|school|academy|studios?|rehearsal|repairs?|sheet music|dj|audio|sam ash|library)\b")
+NOT_CAFE = re.compile(r"(?i)\b(hookah|shisha|hospital|gym|fitness|pilates|yoga)\b")
+# Somebody who edits the map says so in words: gone, shut for now, or only by arrangement.
+SHUT = re.compile(r"(?i)\b(temporar\w+ closed|permanently closed|museum closes on|by (appointment|reservation) only|still exist)\b|\(closed\)")
+NO_HOURS = re.compile(r"(?i)\b(closed (for|during)|shut down|by (appointment|reservation)|private events|before show)\b|^((Mo-Su|24/7) )?(off|closed)$")
 NEW = {"bar": NOT_BAR, "museum": NOT_MUSEUM, "gallery": NOT_MUSEUM, "music": NOT_MUSIC}
 def earns(t, kind):
-    if t.get("access") in ("private", "no", "members", "students", "permit") or t.get("opening_hours") in ("closed", "off") or any(k.startswith(("disused", "abandoned", "was:", "demolished")) for k in t): return False
+    if t.get("reservation") == "required" or t.get("shop") == "cannabis" or any(SHUT.search(t.get(k, "")) for k in ("name", "opening_hours", "note", "fixme", "description")) or NO_HOURS.search(t.get("opening_hours", "")): return False
+    if t.get("access") in ("private", "no", "members", "students", "permit") or any(k.startswith(("disused", "abandoned", "was:", "demolished")) for k in t): return False
     # The kinds that came later are only taken with their hours, so that each one can be picked.
     if kind in NEW: return bool(t.get("opening_hours")) and "appointment" not in t["opening_hours"] and not NEW[kind].search(t["name"]) and not (kind == "gallery" and MEMBERS.search(t["name"]))
     if kind == "library": return not MEMBERS.search(" ".join(t.get(k, "") for k in ("name", "operator", "operator:type"))) or "public library" in t.get("operator", "").lower()
     if kind == "book" and MEMBERS.search(t["name"]): return False
-    if t.get("indoor_seating") in ("yes", "bar_table"): return True
+    if t.get("indoor_seating") in ("yes", "bar_table") and not NOT_CAFE.search(t["name"]): return True
     if t.get("indoor_seating") == "no" or t.get("takeaway") == "only": return False
     food = t.get("cuisine", "")
+    if kind == "cafe" and NOT_CAFE.search(t["name"]): return False
     return kind != "cafe" or not (COUNTER.search(t["name"]) or re.search("ice_cream|bubble_tea|juice|yogurt|dessert|bagel|donut|smoothie", food) and "coffee" not in food)
 
+def slip(hours, kind):
+    """Whether these hours are a slip of the hand: a library open from midnight, a gallery from ten to six in the morning. A cafe may do either, and no bar opens at three in the morning."""
+    if kind == "cafe": return False
+    if kind == "bar": return any(int(a) < 5 and 10 < int(b) < 24 for a, b in re.findall(r"(\d{1,2}):\d\d\s*-\s*(\d{1,2}):\d\d", hours))
+    return hours == "24/7" or any(a < 6 or 0 < b < a or kind == "library" and b in (0, 24) for a, b in ((int(a), int(b)) for a, b in re.findall(r"(\d{1,2}):\d\d\s*-\s*(\d{1,2}):\d\d", hours)))
+assert slip("Mo 10:00-18:00; Th 00:00-20:00", "library") and slip("Mo-Fr 10:00-06:00", "gallery") and slip("Sa 10:00-00:00", "library") and slip("24/7", "book")
+assert not slip("Mo-Su 12:00-00:00", "game") and not slip("Sa 13:00-25:00", "gallery") and not slip("Mo-Su 10:00-02:00", "bar") and slip("Mo-Th 03:00-21:00", "bar") and not slip("24/7", "bar") and not slip("Sa 9:00-17:00", "library")
+
+HOLIDAY = r"(PH|Jan 0?1|(Jan|Feb) Mo\[3\]|May Mo\[-1\]|Jun 19|Jul 0?4|Sep Mo\[1\]|Oct Mo\[2\]|Nov 11|Nov Th\[4\]|Dec 24-25|Dec (24|25|31))"
+def plain(hours):
+    """The same hours without what they say about public holidays. The site calls every holiday unknown, and cannot read a line that names one."""
+    rules = [re.sub(r"(?<=[a-z]),\s*PH\b", "", re.sub(r"^PH,\s*", "", r.strip())) for r in hours.split(";")]
+    return "; ".join(r for r in rules if r and not re.fullmatch(rf"{HOLIDAY}(\s*(off|closed)?\s*,\s*{HOLIDAY})*\s*(off|closed)", r)) or hours
+assert plain("Mo-Th 10:00-19:00; Fr,Sa 10:00-17:00; PH off") == "Mo-Th 10:00-19:00; Fr,Sa 10:00-17:00" and plain("Mo-Fr 07:00-12:00; Sa,Su,PH off") == "Mo-Fr 07:00-12:00; Sa,Su off"
+assert plain("Th-Su 11:00-18:00; Jan 1 off, Jun 19 off, Dec 24-25 off") == "Th-Su 11:00-18:00" and plain("PH,Mo-Su 07:00-19:00") == "Mo-Su 07:00-19:00" and plain("Mo-Fr 08:00-15:00; PH 10:00-12:00") == "Mo-Fr 08:00-15:00; PH 10:00-12:00"
+
 THINGS = json.loads(f.read_text()) if (f := ROOT / "scripts/things.json").exists() else {}   # what people have mentioned at each place, from classifier/things.py
+LEFT_OUT = {i for some in json.loads((ROOT / "scripts/left-out.json").read_text()).values() for i in some}   # looked at one by one: no rule here finds them, and they are no place to wander into
+WRONG_HOURS = {"n5457035870", "w439036343", "n13563215324", "n6925129153", "w1106481263", "n9439993879", "n13088669685", "n5567714035", "n1949982645", "n6030861392", "n4843833623"}   # hours nobody could mean, such as a bakery open until three in the morning, or a bar that never closes where the law says it must
 BLOCKED = json.loads(f.read_text()) if (f := ROOT / "scripts/blocked-links.json").exists() else {}   # websites scripts/links.py found taken over or parked
 
 PLACES = '''nwr["shop"="books"](area.a);nwr["amenity"="cafe"](area.a);nwr["amenity"="library"](area.a);nwr["shop"="games"](area.a);
@@ -108,7 +132,9 @@ def around_here(slug, ids, places, raw):
 # Postcodes say which borough a neighborhood is in. No other city here needs it.
 BOROUGH = {"100": "Manhattan", "101": "Manhattan", "102": "Manhattan", "103": "Staten Island", "104": "The Bronx", "112": "Brooklyn", "110": "Queens", "111": "Queens", "113": "Queens", "114": "Queens", "116": "Queens"}
 # What people say for these, where the map does not have it.
-LOCAL = {"Marina District": "Marina", "Sunset District": "Sunset", "Richmond District": "Richmond", "Bayview District": "Bayview", "Haight-Ashbury": "Haight", "Financial District": "FiDi", "Upper West Side": "UWS", "Upper East Side": "UES", "Jamaica Plain": "JP", "Northern Liberties": "NoLibs"}
+LOCAL = {"Marina District": "Marina", "Sunset District": "Sunset", "Richmond District": "Richmond", "Bayview District": "Bayview", "Haight-Ashbury": "Haight", "Financial District": "FiDi", "Upper West Side": "UWS", "Upper East Side": "UES", "Jamaica Plain": "JP", "Northern Liberties": "NoLibs", "Capitol Hill": "Cap Hill", "University City": "U City", "Silver Lake": "Silverlake"}
+# Names everybody uses that the map does not have as a neighborhood.
+MORE = {"boston": {"Harvard Square": [-71.1190, 42.3734]}, "seattle": {"Pioneer Square": [-122.3340, 47.6015]}}
 def also(t, areas):
     """Other names for a neighborhood, from the map: SoMa, Bed-Stuy, Southie. Not one that belongs to another neighborhood here."""
     some = [x.strip().removeprefix("The ") for k in ("short_name", "alt_name", "loc_name") for x in t.get(k, "").split(";")] + [LOCAL.get(t["name"], "")]
@@ -149,8 +175,21 @@ ZOOS = [((-122.5017, 37.7333), .19), ((-122.3515, 47.6680), .25), ((-73.9721, 40
 GUARDED = [((-73.9676, 40.7503), .04)]
 def gated(at): return any(km(at, middle) < reach for middle, reach in AIRPORTS + ZOOS + GUARDED)
 
+def core(name):
+    """What is left of a name without its accents, marks and words such as cafe, so that two ways of writing it are one."""
+    letters = "".join(c for c in unicodedata.normalize("NFKD", name.lower()) if not unicodedata.combining(c))
+    return " ".join(w for w in re.sub(r"[^a-z0-9 ]", "", letters).split() if w not in ("the", "coffee", "cafe", "co", "company", "roasters", "irish", "pub", "bar")) or letters
+def once(places):
+    """One entry for a place that is on the map twice: the one that says more."""
+    kept = collections.defaultdict(list)
+    for p in sorted(places, key=lambda p: ("hours" not in p, -len(p), p["id"])):
+        same = kept[core(p["name"])]
+        if not any(km(p["at"], q["at"]) < .08 and (p["kind"] == q["kind"] or p.get("hours") == q.get("hours")) for q in same): same.append(p)
+    return [p for some in kept.values() for p in some]
+assert core("Caf\u00e9 Patoro") == core("Cafe Patoro") and core("Books N\u2019 Cup Cafe") == core("Books n' cup") and core("The Bar") != core("Cafe")
+
 def build(slug, name, zone, ids):
-    out, seen, areas, calls = [], set(), {}, {}
+    out, areas, calls = [], {}, {}
     raw = fetch(slug, ids)
     spots = [(c["lon"], c["lat"]) for e in raw if not e["tags"].get("place") for c in [e.get("center", e)]]
     # New York has two Chelseas. The one with more around it is the one people mean.
@@ -160,27 +199,25 @@ def build(slug, name, zone, ids):
         if not t.get("place") or t["name"] in SKIP: continue
         at = [round(e["lon"], 4), round(e["lat"], 4)]
         if t["name"] not in areas or around(at) > around(areas[t["name"]]): areas[t["name"]] = at; calls[t["name"]] = t
+    for n, at in MORE.get(slug, {}).items(): areas[n] = at; calls[n] = {"name": n}
     calls = {n: also(t, areas) for n, t in calls.items()}
     for e in raw:
-        t = e["tags"]; label = t.get("name"); c = e.get("center", e)
-        if t.get("place") or not label or CHAIN.search(label) or "brand:wikidata" in t: continue
+        t = e["tags"]; label = t.get("name"); c = e.get("center", e); pid = e["type"][0] + str(e["id"])
+        if t.get("place") or not label or CHAIN.search(f"{label}\n{t.get('brand', '')}".replace("\u2019", "'")) or "brand:wikidata" in t or pid in LEFT_OUT: continue
         kind = kind_of(t)
-        key = (label.lower(), round(c["lat"], 3), round(c["lon"], 3))
-        if kind in (None, "chess") or key in seen or not earns(t, kind) or gated((c["lon"], c["lat"])): continue
-        seen.add(key)
-        p = {"id": e["type"][0] + str(e["id"]), "name": label, "kind": kind, "at": [round(c["lon"], 5), round(c["lat"], 5)]}
-        site = t.get("website") or t.get("contact:website") or ""
+        if kind in (None, "chess") or not earns(t, kind) or gated((c["lon"], c["lat"])): continue
+        p = {"id": pid, "name": label, "kind": kind, "at": [round(c["lon"], 5), round(c["lat"], 5)]}
+        site = (t.get("website") or t.get("contact:website") or "").split(";")[0].strip()
         if re.match(r"https?://", site) and p["id"] not in BLOCKED: p["site"] = site
-        # A cafe or a bar may never close. A library or a gallery that says so is a mistake on the map, or means its window.
-        if t.get("opening_hours") and not (t["opening_hours"] == "24/7" and kind not in ("cafe", "bar")): p |= {"hours": t["opening_hours"], **age(e)}
-        if street := " ".join(x for x in (t.get("addr:housenumber"), t.get("addr:street")) if x): p["street"] = street
+        if t.get("opening_hours") and not slip(t["opening_hours"], kind) and pid not in WRONG_HOURS: p |= {"hours": plain(t["opening_hours"]), **age(e)}
+        if street := " ".join(x for x in (t.get("addr:housenumber"), t.get("addr:street")) if x and ";" not in x) if t.get("addr:street") else "": p["street"] = street
         if kind in ("museum", "gallery") and t.get("fee") in ("yes", "no"): p["fee"] = t["fee"]
         if t.get("outdoor_seating", "no") != "no": p["out"] = 1
         if t.get("internet_access") in ("wlan", "yes", "wifi"): p["wifi"] = 1
         p |= details(t, kind)
         if p["id"] in THINGS: p["has"] = THINGS[p["id"]][:8]
         out.append(p)
-    out += chess(raw)
+    out = once(out) + chess(raw)
     for p in out:
         near = min(areas, key=lambda a: km(p["at"], areas[a]), default=None)   # the closest name on the map, not a boundary
         if near and km(p["at"], areas[near]) < 1.5: p["area"] = near
@@ -202,4 +239,7 @@ assert gated((-73.7815, 40.6445)) and not gated((-73.9235, 40.7157))
 assert gated((-73.97587, 40.57425)) and not gated((-73.97268, 40.57581)) and gated((-122.49991, 37.73314)) and gated((-122.34961, 47.66929)) and not gated((-122.50294, 37.73569)) and not gated((-122.35219, 47.66487))
 assert not earns({"name": "10 Below Ice Cream"}, "cafe") and not earns({"name": "Law Library"}, "library") and not earns({"name": "Tea Makers", "takeaway": "only"}, "cafe")
 cities = [build(s, *CITIES[s]) for s in (sys.argv[1:] or CITIES)]
-(ROOT / "src/lib/cities.json").write_text(json.dumps(cities, ensure_ascii=False, indent="\t") + "\n")
+# Building one city leaves the others as they are.
+listed = ROOT / "src/lib/cities.json"; known = {c["slug"]: c for c in [*json.loads(listed.read_text()), *cities]}
+cities = [known[s] for s in CITIES if s in known]
+listed.write_text(json.dumps(cities, ensure_ascii=False, indent="\t") + "\n")

@@ -17,7 +17,7 @@ No account, no ratings, no tracking.
 - **The little models** are drawn by `node scripts/sprites.ts` from shapes in that file, into small pixel sheets. The site plays them as pictures, so there is no 3D library to download. They move for about five seconds, or when pointed at, and stay still for people who ask their device for less motion.
 - **Little plans** stay on your device until you finish with them.
 - **Notes** are one or two sentences. A person checks each one before it is public.
-- **Strings** on the map join two real notes about the same kind of moment in two places. Made-up examples say so and never get a string.
+- **Strings** on the map join two real notes when one followed the other to the same kind of moment in a second place. Made-up examples say so and never get a string.
 
 ## How it is built
 
@@ -83,7 +83,7 @@ Real phones and screen readers have not been tested yet, and WebKit is close to 
 
 ## Privacy and safety
 
-- What you type in the mood box and where you are never leave the page.
+- The words you type in the mood box and your location never leave the page. The map asks OpenFreeMap for the streets on screen, so that service can see roughly which area you are looking at.
 - Plans, saved places and unfinished notes are kept in your browser only.
 - Visitors can read approved notes and nothing else. Row level security enforces that in the database.
 - A note comes in through one server route. It refuses links, emails and phone numbers, and limits how much one connection can send, using a code that changes daily in place of the internet address.
@@ -111,7 +111,7 @@ It measures agreement with two other models, not with people. How well short typ
 
 ## What people have mentioned
 
-A card can say "People have mentioned a fireplace", suggest "Sit near the fire, if it's lit", and a wish for a fireplace finds one. `classifier/things.py` counts 32 such things in the same public reviews with fixed word rules. No model is involved. At least three reviews of a place, and one in every 200, must bring a thing up, and one of them must be from 2016 or later. The result, place numbers and names of things, is in `scripts/things.json`. 1,569 places have at least one.
+A card can say "People have mentioned a fireplace", suggest "Sit near the fire, if it's lit", and a wish for a fireplace finds one. `classifier/things.py` counts 32 such things in the same public reviews with fixed word rules. No model is involved. At least three reviews of a place, and one in every 200, must bring a thing up, and one of them must be from 2016 or later. The result, place numbers and names of things, is in `scripts/things.json`. 1,552 places on the site have at least one.
 
 A Google listing is only paired with a place on the map when it is close, has nearly the same name and is a fitting kind of business. Words such as "patio" can still be about the bar next door, and anything may have changed since 2021, so the site says "people have mentioned" and never "there is".
 
@@ -123,19 +123,19 @@ The same script keeps what a place is when the map is more exact ("Tiki bar", "C
 
 ## Limits
 
-- Seven cities and 8,291 places: 4,411 cafés, 2,047 bars and pubs, 643 libraries, 396 bookshops, 262 galleries, 252 museums, 186 spots with outdoor chess tables, 84 record shops and 10 game cafés, 7 of them in New York.
+- Seven cities and 7,988 places: 4,259 cafés, 2,033 bars and pubs, 535 libraries, 387 bookshops, 255 galleries, 244 museums, 186 spots with outdoor chess tables, 80 record shops and 9 game cafés, 7 of them in New York.
 
   | City | Places | With hours | With moods | With things people mentioned |
   | --- | --- | --- | --- | --- |
-  | New York | 3,590 | 2,492 | 824 | 610 |
-  | Seattle | 1,082 | 935 | 319 | 268 |
-  | Chicago | 963 | 550 | 330 | 203 |
-  | San Francisco | 917 | 609 | 364 | 182 |
-  | Los Angeles | 805 | 437 | 296 | 145 |
-  | Boston and Cambridge | 464 | 285 | 143 | 79 |
-  | Philadelphia | 470 | 368 | 148 | 82 |
+  | New York | 3,493 | 2,429 | 804 | 606 |
+  | Seattle | 1,064 | 915 | 316 | 267 |
+  | Chicago | 929 | 538 | 316 | 202 |
+  | San Francisco | 890 | 592 | 359 | 178 |
+  | Los Angeles | 764 | 421 | 283 | 143 |
+  | Boston and Cambridge | 396 | 271 | 132 | 76 |
+  | Philadelphia | 452 | 354 | 138 | 80 |
 
-- 5,676 places list opening hours. The rest are on the map but are never picked by Surprise me.
+- 5,520 places list opening hours, and the site can read 5,345 of them. The rest are on the map but are never picked by Surprise me.
 - Late at night few places are open, so the same one can come up again.
 - Hours and places come from OpenStreetMap and can be out of date. For 35% of the places with hours, nobody has touched the map entry or checked the hours for two years. The card says so, and those places come up less often.
 - Places without moods still turn up in Surprise me. Moods come from reviews written up to 2021, so newer places have none. Bars, museums, galleries, record shops and chess tables have none yet either, because no reviews of them have been scored.
