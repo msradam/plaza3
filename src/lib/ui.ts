@@ -232,7 +232,7 @@ const LEFT = 45, RATHER = 90;
 /** Minutes to walk a mile, with something added because streets are not straight lines. */
 const WALK = 25;
 /** Some corner shops are mapped as cafes. They stay on the map, but nobody is sent to one by surprise. */
-const SHOP = /\b(market|juice|deli)\b/i;
+const shop = (p: Place) => p.kind !== 'bar' && /\b(market|juice|deli)\b/i.test(p.name);
 /** Where board games are for sale rather than for playing. */
 const SELLS: Kind[] = ['book', 'music', 'museum', 'gallery'];
 const OFTEN: Record<Kind, number> = { cafe: 4, book: 3, library: 2, game: 1, bar: 2, museum: 2, gallery: 1, music: 1, chess: 0 };
@@ -270,7 +270,7 @@ export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused =
 	const heard = new Set<string>();
 	const open = [...places].flatMap((place) => {
 		if (not.includes(place.id)) heard.add(place.name);
-		if (place.kind === 'chess' || SHOP.test(place.name) || refused.includes(place.kind) || without.some((k) => holds(place, k)) || (avoid.length && (!place.area || avoid.includes(place.area))) || (borough && !borough.areas.includes(place.area ?? ''))) return [];
+		if (place.kind === 'chess' || shop(place) || refused.includes(place.kind) || without.some((k) => holds(place, k)) || (avoid.length && (!place.area || avoid.includes(place.area))) || (borough && !borough.areas.includes(place.area ?? ''))) return [];
 		const left = openFor(place.hours, now) ?? 0;
 		if (left < LEFT) return [];
 		const near = centers.map((c) => ({ ...c, far: miles(c.at, place.at) })).sort((a, b) => a.far - b.far)[0];
@@ -356,7 +356,7 @@ export function reason({ place, kind, mood, area, far, missing, spent, things, l
 
 /** A few places that are open for a while, one or two of each kind, from all over the city. The same ones for the same moment. */
 export function few(places: Iterable<Place>, now: Date): Place[] {
-	const open = [...places].filter((p) => !SHOP.test(p.name) && (openFor(p.hours, now) ?? 0) >= LEFT);
+	const open = [...places].filter((p) => !shop(p) && (openFor(p.hours, now) ?? 0) >= LEFT);
 	const kinds = (['book', 'cafe', 'library', 'museum', 'music', 'bar'] as const).filter((k) => open.some((p) => p.kind === k) && !(k === 'bar' && early(now))), each = kinds.length > 3 ? 1 : 2;
 	return kinds.flatMap((kind) => {
 		const some = open.filter((p) => p.kind === kind);

@@ -15,7 +15,7 @@ GAME = re.compile(r"(?i)\buncommons\b|^hex ?&|board ?game|game (lab|cafe|café)|
 COUNTER = re.compile(r"(?i)\b(ice cream|gelato|juice|juicery|smoothies?|frozen|froyo|yogurt|bubble tea|boba|creamery|a[cç]a[ií]|deli|grocery|bodega|bagels?|donuts?|doughnuts?|pizza|halal|kiosk|cart|truck|catering|express|to go|10 below)\b")
 MEMBERS = re.compile(r"(?i)\b(law|medical|health|hospital|school|academy|college|university|seminary|institute|faculty|employee|corporate|court|courthouse|cathedral|church|campus)\b")
 # These have a sign on the door that says museum or bar, and are still not a place to wander into. A playful suggestion has no place at a memorial.
-NOT_BAR = re.compile(r"(?i)\b(gentlem[ae]n'?s?|strip|topless|exotic|hookah|shisha|airport|terminal|nail|brow|blow ?dry|salad|juice|oxygen|v\.?f\.?w|legion|elks|lodge|private|members)\b")
+NOT_BAR = re.compile(r"(?i)\b(gentlem[ae]n'?s?|strip|topless|exotic|hookah|shisha|airport|terminal|night ?club|nail|brow|blow ?dry|salad|juice|oxygen|v\.?f\.?w|legion|elks|lodge|private|members)\b")
 NOT_MUSEUM = re.compile(r"(?i)\b(child(ren)?'?s?|kids?|ice cream|illusions?|selfies?|tussauds|wax|ripley'?s|believe it or not|escape|immersive|sex|cannabis|visitors? cent(er|re)|herbarium|framing|frames?|tattoo|holocaust|memorial|jewish heritage|tolerance|genocide|slavery|9/11|prison|penitentiary|police|mortuary|funeral|death|ground zero|please touch|vistor center|illadelph)\b")
 NOT_MUSIC = re.compile(r"(?i)\b(guitars?|pianos?|violins?|strings?|drums?|percussion|brass|woodwinds?|instruments?|lessons?|school|academy|studios?|rehearsal|repairs?|sheet music|dj|audio|sam ash|library)\b")
 MEAL = re.compile(r"(?i)\b(pizza|pizzeria|sushi|poke|burgers?|ramen|noodles?|kebab|shawarma|gyros?|teriyaki|seafood|oyster|soups?|tapas|taqueria|grill|restaurant|trattoria|bento|empanadas?|meat_pie|cannabis|thai cuisine)\b")
@@ -59,7 +59,7 @@ assert plain("Th-Su 11:00-18:00; Jan 1 off, Jun 19 off, Dec 24-25 off") == "Th-S
 
 THINGS = json.loads(f.read_text()) if (f := ROOT / "scripts/things.json").exists() else {}   # what people have mentioned at each place, from classifier/things.py
 LEFT_OUT = {i for some in json.loads((ROOT / "scripts/left-out.json").read_text()).values() for i in some}   # looked at one by one: no rule here finds them, and they are no place to wander into
-WRONG_HOURS = {"n5457035870", "w439036343", "n13563215324", "n6925129153", "w1106481263", "n9439993879", "n13088669685", "n5567714035", "n1949982645", "n6030861392", "n4843833623"}   # hours nobody could mean, such as a bakery open until three in the morning, or a bar that never closes where the law says it must
+WRONG_HOURS = {"n5457035870", "w439036343", "n13563215324", "n6925129153", "w1106481263", "n9439993879", "n13088669685", "n5567714035", "n1949982645", "n6030861392", "n4843833623", "n3985401493"}   # hours nobody could mean, such as a bakery open until three in the morning, or a bar that never closes where the law says it must
 BLOCKED = json.loads(f.read_text()) if (f := ROOT / "scripts/blocked-links.json").exists() else {}   # websites scripts/links.py found taken over or parked
 
 PLACES = '''nwr["shop"="books"](area.a);nwr["amenity"="cafe"](area.a);nwr["amenity"="library"](area.a);nwr["shop"="games"](area.a);
@@ -163,9 +163,12 @@ def boroughs(raw, areas):
     known = {a: n.most_common(1)[0][0] for a, n in seen.items()}
     return {a: known.get(a) or known[min(known, key=lambda k: km(areas[a], areas[k]))] for a in areas}
 
+# Tagged as a cafe or a bar, and known as the other.
+REALLY = {"n2268954771": "bar", "n2159323127": "bar", "n12790135024": "bar", "n679520105": "bar", "n4181508248": "bar", "n4843833623": "cafe"}
 def kind_of(t):
     if "chess" in t.get("sport", "") and t.get("leisure") in ("picnic_table", "pitch", "table", "chess_table"): return "chess"
-    if GAME.search(t.get("name", "")) and t.get("tourism") != "museum": return "game"   # Chess Records had a studio, which is a museum now
+    if t.get("cafe") == "board_game" or GAME.search(t.get("name", "")) and t.get("tourism") != "museum": return "game"   # Chess Records had a studio, which is a museum now
+    if t.get("amenity") == "cafe" and t.get("craft") == "brewery": return "bar"
     first = {"books": "book", "games": None}.get(t.get("shop"), t.get("amenity"))
     if first in ("book", "cafe", "library"): return first
     return "bar" if first in ("bar", "pub", "biergarten") else "music" if t.get("shop") == "music" else t.get("tourism") if t.get("tourism") in ("museum", "gallery") else None
@@ -211,7 +214,7 @@ def build(slug, name, zone, ids):
     around = lambda at: sum(km(at, s) < 1.5 for s in spots)
     for e in raw:
         t = e["tags"]
-        if not t.get("place") or t["name"] in SKIP: continue
+        if not t.get("place") or t["name"] in SKIP or "Historic District" in t["name"]: continue
         t = t | {"name": RENAME.get(t["name"], t["name"])}
         at = [round(e["lon"], 4), round(e["lat"], 4)]
         if t["name"] not in areas or around(at) > around(areas[t["name"]]): areas[t["name"]] = at; calls[t["name"]] = t
@@ -221,7 +224,7 @@ def build(slug, name, zone, ids):
     for e in raw:
         t = e["tags"]; label = t.get("name"); c = e.get("center", e); pid = e["type"][0] + str(e["id"])
         if t.get("place") or not label or CHAIN.search(f"{label}\n{t.get('brand', '')}".replace("\u2019", "'")) or "brand:wikidata" in t or pid in LEFT_OUT: continue
-        kind = kind_of(t)
+        kind = REALLY.get(pid) or kind_of(t)
         if kind in (None, "chess") or not earns(t, kind) or gated((c["lon"], c["lat"])): continue
         p = {"id": pid, "name": label, "kind": kind, "at": [round(c["lon"], 5), round(c["lat"], 5)]}
         site = (t.get("website") or t.get("contact:website") or "").split(";")[0].strip()

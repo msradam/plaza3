@@ -111,7 +111,7 @@ It measures agreement with two other models, not with people. How well short typ
 
 ## What people have mentioned
 
-A card can say "People have mentioned a fireplace", suggest "Sit near the fire, if it's lit", and a wish for a fireplace finds one. `classifier/things.py` counts 32 such things in the same public reviews with fixed word rules. No model is involved. At least three reviews of a place, and one in every 200, must bring a thing up, and one of them must be from 2016 or later. The result, place numbers and names of things, is in `scripts/things.json`. 1,547 places on the site have at least one.
+A card can say "People have mentioned a fireplace", suggest "Sit near the fire, if it's lit", and a wish for a fireplace finds one. `classifier/things.py` counts 32 such things in the same public reviews with fixed word rules. No model is involved. At least three reviews of a place, and one in every 200, must bring a thing up, and one of them must be from 2016 or later. The result, place numbers and names of things, is in `scripts/things.json`. 1,531 places on the site have at least one.
 
 A Google listing is only paired with a place on the map when it is close, has nearly the same name and is a fitting kind of business. Words such as "patio" can still be about the bar next door, and anything may have changed since 2021, so the site says "people have mentioned" and never "there is".
 
@@ -123,19 +123,19 @@ The same script keeps what a place is when the map is more exact ("Tiki bar", "C
 
 ## Limits
 
-- Seven cities and 7,897 places: 4,188 cafés, 2,028 bars and pubs, 528 libraries, 385 bookshops, 255 galleries, 238 museums, 186 spots with outdoor chess tables, 80 record shops and 9 game cafés, 7 of them in New York.
+- Seven cities and 7,859 places: 4,179 cafés, 1,996 bars and pubs, 528 libraries, 385 bookshops, 255 galleries, 238 museums, 186 spots with outdoor chess tables, 80 record shops and 12 game cafés, 8 of them in New York.
 
   | City | Places | With hours | With moods | With things people mentioned |
   | --- | --- | --- | --- | --- |
-  | New York | 3,461 | 2,414 | 803 | 604 |
-  | Seattle | 1,046 | 903 | 303 | 266 |
-  | Chicago | 919 | 533 | 311 | 202 |
-  | San Francisco | 875 | 584 | 353 | 177 |
-  | Los Angeles | 756 | 414 | 280 | 143 |
-  | Boston and Cambridge | 390 | 268 | 129 | 75 |
-  | Philadelphia | 450 | 352 | 137 | 80 |
+  | New York | 3,447 | 2,400 | 803 | 596 |
+  | Seattle | 1,037 | 894 | 303 | 262 |
+  | Chicago | 912 | 526 | 311 | 199 |
+  | San Francisco | 873 | 581 | 353 | 177 |
+  | Los Angeles | 754 | 412 | 280 | 143 |
+  | Boston and Cambridge | 388 | 266 | 129 | 75 |
+  | Philadelphia | 448 | 350 | 137 | 79 |
 
-- 5,468 places list opening hours, and the site can read 5,295 of them. The rest are on the map but are never picked by Surprise me.
+- 5,429 places list opening hours, and the site can read 5,257 of them. The rest are on the map but are never picked by Surprise me.
 - Late at night few places are open, so the same one can come up again.
 - Hours and places come from OpenStreetMap and can be out of date. For 35% of the places with hours, nobody has touched the map entry or checked the hours for two years. The card says so, and those places come up less often.
 - Places without moods still turn up in Surprise me. Moods come from reviews written up to 2021, so newer places have none. Bars, museums, galleries, record shops and chess tables have none yet either, because no reviews of them have been scored.

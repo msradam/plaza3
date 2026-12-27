@@ -157,7 +157,8 @@
 		"n11701397826": "Internet Archive",
 		"w220804727": "The National Archives at Seattle",
 		"n5364870797": "Left Field | Choctaw Ridge, clothes",
-		"n3674008668": "Small Editions, a bindery"
+		"n3674008668": "Small Editions, a bindery",
+		"n10716770801": "a table with no chess board on it"
 	},
 	"a counter, a market or a class": {
 		"n13416716410": "Miko's Italian Ice",
@@ -211,9 +212,56 @@
 		"n6283925387": "Courtyard Café, 836 W Nelson",
 		"n13505445511": "The Good Eating Company, 77 W Wacker",
 		"n1069655015": "The California Endowment Courtyard Cafe",
-		"n2633056489": "SGA cafe, Wright College"
+		"n2633056489": "SGA cafe, Wright College",
+		"n12918346784": "Lobby Espresso, UW Medical Center"
 	},
 	"on the map twice": {
 		"n14266367152": "Café de Leche at Cal State LA"
+	},
+	"a bar with a ticket, a booking or a password": {
+		"n3359850618": "The Loupe Lounge",
+		"n13368505832": "BATSU! Chicago",
+		"n3575173112": "The Aviary",
+		"n6315679717": "The Office",
+		"n7606962996": "Foundation Room",
+		"n5762582554": "The Village Vanguard",
+		"n3573482095": "Birdland Jazz Club",
+		"n9717341632": "Old Man Hustle Comedy Bar",
+		"n9593474639": "The Library, San Francisco"
+	},
+	"pays by the hour or the game": {
+		"n2494253567": "Kick Axe",
+		"w265273018": "Break Bar",
+		"n13706969504": "Five Iron Golf",
+		"n3455075359": "SPiN SF",
+		"n2348904974": "Spin Seattle",
+		"n2256040057": "Lucky Strike",
+		"n2555123891": "Paint 'N Pour",
+		"n13944021327": "F1 Arcade Chicago",
+		"n13198618867": "Lane 33 Bar & Grill",
+		"n2158667094": "Rock Box",
+		"n6234654089": "5 Bar Karaoke Lounge",
+		"n4875112182": "Karaoke City",
+		"n13808920886": "Jade Karaoke",
+		"n6326147995": "No.18 Karaoke"
+	},
+	"a nightclub": {
+		"n2158750457": "Neighbours",
+		"n2708164855": "PHD Terrace",
+		"n6375303885": "The Fleur Room",
+		"n4319001989": "The Cock"
+	},
+	"a restaurant tagged as a bar": {
+		"n2711393461": "Bareburger",
+		"n5483625196": "Black Iron Burger",
+		"n6327451791": "Cleavers",
+		"n2327663071": "Vindicktive Wings",
+		"n2327659425": "Chiho Bistro"
+	},
+	"open in summer only": {
+		"n13939641548": "Castaways Beach Club",
+		"n3599587526": "City Winery at the Chicago Riverwalk",
+		"n7762653856": "The Deck on Lansdowne",
+		"n4899917021": "Rippers"
 	}
 }
