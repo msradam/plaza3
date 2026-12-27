@@ -207,8 +207,13 @@ function keep(key: string, items: unknown[]): boolean {
 }
 /** A story nobody has published after 14 days is not going to be, so its copy goes. */
 export const recent = (mine: Mine[], now: number) => mine.filter((m) => now - Date.parse(m.created_at) < 14 * 86_400_000);
-export const loadMine = () => recent(load<Mine>('third-plaza:mine'), Date.now());
 export const keepMine = (mine: Mine[]) => keep('third-plaza:mine', mine);
+/** Copies older than 14 days are taken off the device, and not only left out. */
+export function loadMine(): Mine[] {
+	const all = load<Mine>('third-plaza:mine'), left = recent(all, Date.now());
+	if (left.length < all.length) keepMine(left);
+	return left;
+}
 export const loadSaved = () => load<string>('third-plaza:saved');
 export const keepSaved = (ids: string[]) => keep('third-plaza:saved', ids);
 

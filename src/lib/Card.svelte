@@ -23,6 +23,8 @@
 		rolled: boolean;
 		/** True once it has been taken along: the words fill the screen, to be glanced at outside the door. */
 		pocket: boolean;
+		/** The city, when somebody was sent this card. Empty when it was dealt here. */
+		town: string;
 		planned: boolean;
 		/** False when this browser cannot remember it past this visit. */
 		kept: boolean;
@@ -37,11 +39,11 @@
 		onanother: () => void;
 		onshare: () => Promise<boolean>;
 	};
-	let { place, text, label, by, seed, tint, rolled, pocket, planned, kept, now, back, card, href, onback, onplan, onfinish, onanother, onshare }: Props = $props();
+	let { place, text, label, by, seed, tint, rolled, pocket, town, planned, kept, now, back, card, href, onback, onplan, onfinish, onanother, onshare }: Props = $props();
 	const { paint, drawing } = $derived(look(place.kind, seed, tint));
 	const status = $derived(opening(place.hours, now));
 	const open = $derived(openNow(place.hours, now));
-	const hours = $derived(open ? status!.replace('Open ', 'Open now, ') : open === false ? `Closed now. ${status}` : unsure(place.hours));
+	const hours = $derived(open ? status!.replace('Open ', 'Open now, ') : open === false ? `Closed now. ${status!.replace('Closed now. ', '')}` : unsure(place.hours));
 	const address = $derived([place.street, place.area].filter(Boolean).join(', '));
 	let copied = $state(false);
 </script>
@@ -62,7 +64,7 @@
 	</div>
 	<div class="step">
 		<h2>{place.name}</h2>
-		<p>{pocket ? address || about(place) : about(place)}</p>
+		<p>{[pocket ? address || about(place) : about(place), town].filter(Boolean).join(', ')}</p>
 		<p>{[hours, dated(place, now)].filter(Boolean).join('. ')}</p>
 		{#if heads(place)}<p>{heads(place)}</p>{/if}
 		{#if mentioned(place)}<p class="told">{mentioned(place)}</p>{/if}

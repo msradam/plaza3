@@ -117,7 +117,7 @@ def sight(t):
     if any(k.startswith(("disused", "abandoned", "was:", "demolished", "removed", "razed")) for k in t) or "historic" in t and t["historic"] != "yes" or "memorial" in t or any(SOLEMN.search(t.get(k, "")) for k in ("name", "description", "inscription", "operator", "note")): return None
     kind = ART.get(t.get("artwork_type", "artwork").split(";")[0], "artwork" if "artwork_type" not in t else None) if t.get("tourism") == "artwork" else {"viewpoint": "viewpoint", "fountain": "fountain", "clock": "clock", "public_bookcase": "books"}.get(t.get("tourism") if t.get("tourism") == "viewpoint" else t.get("amenity"))
     name = re.sub("[\"\u201c\u201d]", "", t.get("name:en") or t.get("name", "")).strip()
-    if PAID.match(name): return None
+    if PAID.match(name) or kind == "books" and re.search(r"(?i)pantry|fridge", name): return None
     return kind and (kind, "" if UNNAMED.match(name) or not 3 <= len(name) <= 60 else name)
 assert sight({"tourism": "artwork", "artwork_type": "mural", "name": "Greetings from Sunnyside"}) == ("mural", "Greetings from Sunnyside") and sight({"amenity": "public_bookcase", "name": "Little Free Library #12"}) == ("books", "")
 assert not sight({"tourism": "artwork", "artwork_type": "statue", "name": "War Memorial"}) and not sight({"tourism": "artwork", "artwork_type": "graffiti"}) and not sight({"tourism": "artwork", "indoor": "yes"})

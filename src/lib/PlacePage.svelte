@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { CITY, ROOT } from './city.ts';
+	import { ROOT, town } from './city.ts';
 	import type { Place, Story } from './data.ts';
 	import { dated, opening, unsure } from './opening.ts';
 	import { mapped, mentioned } from './things.ts';
@@ -19,6 +19,8 @@
 		before?: { href: string; says: string };
 		now: Date;
 		saved: boolean;
+		/** False when this browser cannot keep it. */
+		kept: boolean;
 		storyHref: (item: Item) => string;
 		onsave: () => void;
 		/** Share the story, and resolve to true if its link was copied. */
@@ -27,7 +29,7 @@
 		ontry: () => void;
 		onback: (e: MouseEvent) => void;
 	};
-	let { place, story, others, chain, before, now, saved, storyHref, onsave, onshare, ontry, onback }: Props = $props();
+	let { place, story, others, chain, before, now, saved, kept, storyHref, onsave, onshare, ontry, onback }: Props = $props();
 
 	let copied = $state('');
 	const site = $derived(place.site && /^https?:/i.test(place.site) && URL.canParse(place.site) ? new URL(place.site) : null);
@@ -48,7 +50,8 @@
 	</div>
 	<div class="about">
 		<h1 id="place-title" tabindex="-1" data-focus={story ? undefined : ''}>{place.name}</h1>
-		<p class="quiet">{[about(place), place.street, CITY.name].filter(Boolean).join(', ')}</p>
+		{#if saved && !kept}<p class="quiet">This browser will forget that you saved it when you leave.</p>{/if}
+		<p class="quiet">{[about(place), place.street, town()].filter(Boolean).join(', ')}</p>
 		<p class="quiet">{status ? [status, dated(place, now)].filter(Boolean).join('. ') : place.kind === 'chess' ? 'No hours listed. Bring your own pieces.' : unsure(place.hours)}</p>
 		{#if heads(place) || mapped(place)}<p class="quiet">{[heads(place), mapped(place)].filter(Boolean).join(' ')}</p>{/if}
 		{#if site}<a class="link" href={site.href} rel="external noopener nofollow">{site.hostname.replace(/^www\./, '')}</a>{/if}

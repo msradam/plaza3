@@ -89,7 +89,7 @@ export function holiday(date: number): boolean {
 	return weekday === 5 && fixed(date + DAY_MS);
 }
 
-/** The span that is open now or opens next, in minutes from last midnight in the city. Null when we cannot be sure. */
+/** The span that is open now or opens next, in minutes from last midnight in the city. It starts at Infinity when it is closed now and a holiday comes before the next opening. Null when we cannot be sure. */
 function next(raw: string | undefined, now: Date): { week: Span[][]; day: number; minute: number; start: number; end: number } | null {
 	const week = raw ? parseWeek(raw) : null;
 	if (!week) return null;
@@ -107,10 +107,9 @@ function next(raw: string | undefined, now: Date): { week: Span[][]; day: number
 		else merged.push([a, b]);
 	}
 	const found = merged.find(([, end]) => end > minute);
-	if (!found) return null;
-	const [start, end] = found;
-	if (start > minute && (holiday(date) || unknown.some(([a, b]) => b > minute && a < start))) return null;
-	return { week, day, minute, start, end };
+	const [start, end] = found ?? [Infinity, Infinity], after = unknown.filter(([a, b]) => b > minute && a < start);
+	if (start > minute && (holiday(date) || (!found && !after.length) || after.some(([a]) => a <= minute))) return null;
+	return { week, day, minute, start: after.length ? Infinity : start, end };
 }
 
 /** Said where there are no hours we can be sure of. */
@@ -135,6 +134,7 @@ export function opening(raw: string | undefined, now: Date): string | null {
 		const ahead = Math.floor(at / DAY);
 		return ahead < 1 ? '' : ahead === 1 ? ' tomorrow' : ` ${LONG[(day + ahead) % 7]}`;
 	};
+	if (start === Infinity) return 'Closed now. Holiday hours may differ';
 	if (start > minute) return `Opens at ${clock(start)}${when(start)}`;
 	if (week.every((d) => d.some(([a, b]) => a === 0 && b >= DAY))) return 'Open 24 hours';
 	return `Open until ${clock(end)}${end - minute > DAY ? when(end) : ''}`;

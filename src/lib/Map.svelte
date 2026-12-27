@@ -77,7 +77,7 @@
 		type: 'FeatureCollection' as const,
 		features: [...places.values()].map((p) => {
 			const status = (now && opening(p.hours, now)) ?? '';
-			return { type: 'Feature' as const, properties: { id: p.id, name: p.name, status, closed: status.startsWith('Opens') }, geometry: { type: 'Point' as const, coordinates: p.at } };
+			return { type: 'Feature' as const, properties: { id: p.id, name: p.name, status, closed: /^(?:Opens|Closed)/.test(status) }, geometry: { type: 'Point' as const, coordinates: p.at } };
 		})
 	});
 

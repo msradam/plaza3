@@ -77,7 +77,7 @@ pnpm test                      # logic, database rules, and a simulated week
 pnpm test:browser              # a production build in Chromium, WebKit and Firefox
 ```
 
-None of these needs an AWS account. The database tests run every migration in a Postgres inside the test, then try to read and write as a visitor, as somebody signed in and as a reviewer. They also loosen the rules nine ways and check that each one is noticed. The simulated week deals about 36,000 places in the seven cities and fails if one is refused, farther than it had to be, about to close while another stays open, or given a reason that is not true. The browser tests use a stand-in for the database, which they also make refuse and hang, and run axe on 13 pages at two sizes.
+None of these needs an AWS account. The database tests run every migration in a Postgres inside the test, then try to read and write as a visitor, as somebody signed in and as a reviewer. They also loosen the rules nine ways and check that each one is noticed. The simulated week deals about 39,000 places in the seven cities and fails if one is refused, farther than it had to be, about to close while another stays open, or given a reason that is not true. The browser tests use a stand-in for the database, which they also make refuse and hang, and run axe on 14 pages at two sizes.
 
 Real phones and screen readers have not been tested yet, and WebKit is close to Safari but is not Safari.
 
@@ -111,7 +111,7 @@ It measures agreement with two other models, not with people. How well short typ
 
 ## What people have mentioned
 
-A card can say "People have mentioned a fireplace", suggest "Sit near the fire, if it's lit", and a wish for a fireplace finds one. `classifier/things.py` counts 32 such things in the same public reviews with fixed word rules. No model is involved. At least three reviews of a place, and one in every 200, must bring a thing up, and one of them must be from 2016 or later. The result, place numbers and names of things, is in `scripts/things.json`. 1,552 places on the site have at least one.
+A card can say "People have mentioned a fireplace", suggest "Sit near the fire, if it's lit", and a wish for a fireplace finds one. `classifier/things.py` counts 32 such things in the same public reviews with fixed word rules. No model is involved. At least three reviews of a place, and one in every 200, must bring a thing up, and one of them must be from 2016 or later. The result, place numbers and names of things, is in `scripts/things.json`. 1,548 places on the site have at least one.
 
 A Google listing is only paired with a place on the map when it is close, has nearly the same name and is a fitting kind of business. Words such as "patio" can still be about the bar next door, and anything may have changed since 2021, so the site says "people have mentioned" and never "there is".
 
@@ -135,7 +135,7 @@ The same script keeps what a place is when the map is more exact ("Tiki bar", "C
   | Boston and Cambridge | 394 | 269 | 131 | 75 |
   | Philadelphia | 451 | 353 | 138 | 80 |
 
-- 5,520 places list opening hours, and the site can read 5,345 of them. The rest are on the map but are never picked by Surprise me.
+- 5,501 places list opening hours, and the site can read 5,327 of them. The rest are on the map but are never picked by Surprise me.
 - Late at night few places are open, so the same one can come up again.
 - Hours and places come from OpenStreetMap and can be out of date. For 35% of the places with hours, nobody has touched the map entry or checked the hours for two years. The card says so, and those places come up less often.
 - Places without moods still turn up in Surprise me. Moods come from reviews written up to 2021, so newer places have none. Bars, museums, galleries, record shops and chess tables have none yet either, because no reviews of them have been scored.

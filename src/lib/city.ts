@@ -16,6 +16,8 @@ export function visit(slug: string | undefined): City {
 	ROOT = rootOf(CITY);
 	return CITY;
 }
+/** The city for the end of an address. Boston's list is of two cities, and an address is in one of them. */
+export const town = (): string => CITY.name.replace(' and Cambridge', ' area');
 /** The city around a point, with some room at the edges. Worked out in the page. */
 export const cityAt = ([x, y]: [number, number]): City | undefined =>
 	CITIES.find(({ frame: [[a, b], [c, d]] }) => x > a - 0.2 && x < c + 0.2 && y > b - 0.2 && y < d + 0.2);

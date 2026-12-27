@@ -4,7 +4,7 @@
 	import { page } from '$app/state';
 	import { ask as read, plainly, unknown } from '#lib/ask.ts';
 	import { NO_MOODS, NO_NOTES, loadMoods, loadPlaces, loadStories, type Area, type Place, type Story } from '#lib/data.ts';
-	import { CITY, cityAt, ROOT, rootOf } from '#lib/city.ts';
+	import { CITY, cityAt, ROOT, rootOf, town } from '#lib/city.ts';
 	import Cities from '#lib/Cities.svelte';
 	import { only, suited, type Lean, type Moods } from '#lib/mood.ts';
 	import { MOMENT_KEYS, MOMENTS, type Eight } from '#lib/moments.ts';
@@ -49,7 +49,7 @@
 	let typed = $state.raw<{ want: Lean | null; mood: Eight | null }>({ want: null, mood: null });
 	let dealing = $state(false);
 	/** Places already dealt, so another try is another place. */
-	let dealt: string[] = [];
+	let dealt = $state.raw<string[]>([]);
 	/** Why the last place was dealt, when what they asked for had a part in it. */
 	let because = $state.raw<{ place: string; says: string; paint?: string } | null>(null);
 	// A phone may throw a tab away and load it again. What was asked for is still there then, in this tab only.
@@ -74,6 +74,8 @@
 	let left = $state.raw<Mine | null>(null);
 	let kept = $state(true);
 	let said = $state('');
+	/** False when this browser does not let us keep what is saved. */
+	let savedKept = $state(true);
 	let limit = $state(20);
 	let now = $state.raw(new Date(given.now));
 	/** The time covers are ordered by. It moves only when a list is opened, never while one is being read. */
@@ -247,7 +249,8 @@
 	function toggle(id: string) {
 		const had = saved.includes(id);
 		saved = had ? saved.filter((x) => x !== id) : [id, ...saved];
-		said = keepSaved(saved) ? (had ? 'Removed from saved' : 'Saved') : 'This browser will forget it when you leave.';
+		savedKept = keepSaved(saved);
+		said = savedKept ? (had ? 'Removed from saved' : 'Saved') : 'This browser will forget it when you leave.';
 	}
 	function take() {
 		if (!card || !place || plans.some((p) => p.id === card.id)) return;
@@ -314,7 +317,6 @@
 			if (near && !me) await locate();
 			const from = away || asks.borough ? null : me, wants = { ...asks, mood, order, from };
 			const found = deal(places.values(), new Date(), { ...wants, not: dealt });
-			if (found) dealt = [...dealt, found.place.id].slice(-40);
 			const strange = unknown(wish, asks, CITY.name);
 			const lost = near && !from ? (me ? `You are not in ${CITY.name}, so this is from anywhere in it.` : `We do not know where you are, so this is from all of ${CITY.name}.`) : strange ? `We only know neighborhoods, and not “${strange}”, so this could be anywhere in ${CITY.name}.` : want && !moods ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plainly(asks) ? 'Not sure what that means, but here is somewhere.' : '';
 			const says = found ? [lost, reason(found, { ...wants, city: CITY.name, has: new Set([...places.values()].map((p) => p.kind)) })].filter(Boolean).join(' ') : '';
@@ -323,7 +325,9 @@
 			picky = !found && asks.refused.length > 0 && !!deal(places.values(), new Date(), { ...wants, refused: [], kinds: asks.refused });
 			shut = found ? '' : (asks.borough?.name.replace(/^The /, 'the ') ?? '');
 			reply = null;
-			replacing = view === 'card' && at.has('go');
+			// A card they were sent stays one step back. One they were dealt here does not.
+			replacing = view === 'card' && dealt.includes(at.get('go') ?? '');
+			if (found) dealt = [...dealt, found.place.id].slice(-40);
 			await goto(found ? `${ROOT}?go=${found.place.id}&try=${found.name}` : `${ROOT}?go=none`, { replaceState: replacing });
 		} finally {
 			dealing = false;
@@ -403,10 +407,10 @@
 	const head = $derived.by(() => {
 		const root = { title: 'plaza³', says: `${TAGLINE} ${KINDS} around ${CITY.name}.`, path: ROOT, hide: false };
 		const note = asked && !('waiting' in asked) ? asked : null;
-		if (view === 'card') return card && place ? { title: `${card.text} ${place.name}`, says: `${card.by}. ${about(place)}, ${CITY.name}. ${TAGLINE}`, path: card.href, hide: false } : { ...root, hide: true };
-		if (view === 'place') {
+		if (view === 'card' && !(place && !card)) return card && place ? { title: `${card.text} ${place.name}`, says: `${card.by}. ${about(place)}, ${town()}. ${TAGLINE}`, path: card.href, hide: false } : { ...root, hide: true };
+		if (view === 'place' || view === 'card') {
 			if (note && place) return { title: `“${headline(note)}” ${place.name}, ${CITY.name}`, says: `${note.example ? 'Made-up example. ' : ''}${note.body}`, path: `${ROOT}?story=${note.id}`, hide: note.example };
-			return place && !asked ? { title: place.name, says: `${[about(place), place.street, CITY.name].filter(Boolean).join(', ')}. ${TAGLINE}`, path: `${ROOT}?place=${place.id}`, hide: false } : { ...root, title: place?.name ?? root.title, hide: true };
+			return place && !asked ? { title: place.name, says: `${[about(place), place.street, town()].filter(Boolean).join(', ')}. ${TAGLINE}`, path: `${ROOT}?place=${place.id}`, hide: false } : { ...root, title: place?.name ?? root.title, hide: true };
 		}
 		if (view === 'map') return { ...root, title: moment ? `Places ${MOMENTS[moment].good} in ${CITY.name}` : `Map of ${CITY.name}`, path: `${ROOT}?view=map${moment ? `&moment=${moment}` : ''}` };
 		const name = { tell: 'Leave one for the next person', saved: 'Saved', near: 'Near me', none: 'Nothing open nearby', home: '' }[view];
@@ -617,7 +621,7 @@
 		<Card
 			{place} text={card.text} label={!card.story && because?.place === place.id ? because.says : card.label} by={card.by} seed={card.story ?? card.id}
 			tint={!card.story && because?.place === place.id ? because.paint : undefined} rolled={!card.story} pocket={at.has('card') && (!looked || plans.some((p) => p.id === card.id))} {now} kept={planKept}
-			planned={plans.some((p) => p.id === card.id)} back={card.story ? `${ROOT}?story=${card.story}` : ROOT} card={`${card.href}&card=1`} href={card.href}
+			planned={plans.some((p) => p.id === card.id)} town={card.story || dealt.includes(place.id) ? '' : town()} back={card.story ? `${ROOT}?story=${card.story}` : ROOT} card={`${card.href}&card=1`} href={card.href}
 			onback={back} onplan={take} onfinish={() => finish(card.id)} onanother={surprise} onshare={() => share(card.href, `${card.text} ${place.name}`, place)}
 		/>
 	{:else if place && !lost}
@@ -625,7 +629,7 @@
 			<PlacePage
 				{place} {story} {chain} {before} {now}
 				others={items(here.filter((s) => s.id !== story?.id && !after.includes(s)))}
-				saved={saved.includes(place.id)}
+				saved={saved.includes(place.id)} kept={savedKept}
 				storyHref={hrefOf}
 				onsave={() => toggle(place.id)}
 				onshare={() => (story && place ? share(`${ROOT}?story=${story.id}`, `“${headline(story)}” ${place.name}`, place) : Promise.resolve(false))}

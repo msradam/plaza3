@@ -63,8 +63,12 @@ test('around a holiday', () => {
 	// Christmas night may still be going at 1:15 am on the 26th.
 	assert.equal(opening(late, at(26, '01:15')), null);
 	assert.equal(opening(late, at(26, '03:00')), 'Opens at 5 pm');
-	// It may open on the holiday, so the next certain day is not the answer either.
-	assert.equal(opening('Mo-Su 09:00-17:00', at(23, '18:00')), null);
+	// It may open on the holiday, so the next certain day is not the answer. That it is closed now is certain.
+	assert.equal(opening('Mo-Su 09:00-17:00', at(23, '18:00')), 'Closed now. Holiday hours may differ');
+	assert.equal(openFor('Mo-Su 09:00-17:00', at(23, '18:00')), 0);
+	assert.equal(opening('Mo-Sa 11:00-18:00; Su off', new Date('2027-01-17T10:00:00-05:00')), 'Closed now. Holiday hours may differ');
+	assert.equal(opening('Mo-Sa 11:00-18:00; Su off', new Date('2027-01-18T10:00:00-05:00')), null, 'the holiday itself');
+	assert.equal(opening('Mo 10:00-12:00', new Date('2027-01-17T10:00:00-05:00')), 'Closed now. Holiday hours may differ');
 	assert.equal(opening('24/7', at(23, '18:00')), 'Open 24 hours');
 });
 test('anything else says nothing', () => {
