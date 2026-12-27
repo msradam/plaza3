@@ -105,5 +105,30 @@ test('the first page stays light', async ({ page, browserName }) => {
 	const sizes = (await Promise.all([...scripts.values()])).filter((b) => !b.includes('maplibregl-')).map((b) => gzipSync(b).length);
 	const kb = sizes.reduce((a, b) => a + b, 0) / 1000;
 	console.log(`scripts on the first page: ${kb.toFixed(0)} KB compressed, ${sizes.length} files`);
-	expect(kb).toBeLessThan(125);
+	expect(kb).toBeLessThan(95);
+});
+test('search follows the keys, and a form that fails keeps focus and words', async ({ page, browserName }) => {
+	await page.goto('/?leave=new');
+	await page.getByLabel(/Where around/).fill('coffee');
+	await expect(page.getByRole('option').nth(12)).toBeAttached();
+	for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowDown');
+	const [option, list] = [await page.locator('[aria-selected=true]').boundingBox(), await page.getByRole('listbox').boundingBox()];
+	expect(option!.y + option!.height).toBeLessThanOrEqual(list!.y + list!.height + 1);
+	await page.keyboard.press('Enter');
+	await page.getByLabel(/What happened/).fill('We compared the covers for an hour.');
+	const send = page.getByRole('main').getByRole('button', { name: 'Leave a note' });
+	await send.focus();
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('alert')).toContainText('That was not saved.');
+	if (browserName !== 'webkit') await expect(send).toBeFocused();
+	await expect(page.getByLabel(/What happened/)).toHaveValue('We compared the covers for an hour.');
+});
+test('what is said out loud about a finished plan stays long enough to hear', async ({ page }) => {
+	await open(page);
+	await wish(page, '');
+	await page.getByRole('link', { name: 'Take this with me' }).click();
+	await page.getByRole('button', { name: 'Finish with this plan' }).click();
+	await expect(page.locator('form.wish')).toBeVisible();
+	await page.waitForTimeout(400);
+	await expect(page.locator('main > .sr')).toHaveText('That plan is finished');
 });

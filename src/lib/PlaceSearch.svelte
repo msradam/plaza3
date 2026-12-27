@@ -26,6 +26,9 @@
 		...findPlaces(places.values(), typed).map((place) => ({ id: place.id, name: place.name, more: `${about(place)}${place.street ? `, ${place.street}` : ''}`, place }))
 	] : []);
 
+	/** The list is taller than its box, so it follows the keys. */
+	$effect(() => { if (active >= 0) document.getElementById(`${uid}-${active}`)?.scrollIntoView({ block: 'nearest' }); });
+
 	function pick({ place, area }: (typeof found)[number]) {
 		typed = area ? area[0] : '';
 		open = false;
@@ -41,7 +44,7 @@
 		} else if (e.key === 'Enter') {
 			// Enter in this box chooses a place; it never sends the form.
 			e.preventDefault();
-			const p = found[active] ?? (found.length === 1 ? found[0] : undefined);
+			const p = found[Math.max(active, 0)];
 			if (p) pick(p);
 		} else if (e.key === 'Escape' && open && typed && !value) {
 			e.preventDefault();

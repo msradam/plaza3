@@ -38,7 +38,7 @@ mark { color: inherit; border-radius: 4px; }
 	cursor: pointer;
 }
 .pill:hover { background: #3a2c5c; }
-.pill:disabled { opacity: 0.7; cursor: progress; }
+.pill:is(:disabled, [aria-disabled='true']) { opacity: 0.7; cursor: progress; }
 .pill.soft { background: var(--soft); color: var(--ink); }
 .pill.soft:hover { background: #e2daee; }
 .pill.white { background: #fff; color: var(--ink); min-height: 44px; padding: 10px 18px; }
@@ -49,5 +49,10 @@ button.link { text-decoration: underline; }
 .field { display: block; width: 100%; min-height: 50px; padding: 12px 14px; border: 1.5px solid #857b9c; border-radius: 16px; background: #f7f5fa; }
 .wrong { margin-top: 6px; font-weight: 700; }
 
+/* When the device picks the colors, edges and its own highlight say what is a button and what is chosen. */
+@media (forced-colors: active) {
+	.pill { border: 2px solid; }
+	nav [aria-current='true'], [aria-selected='true'], [aria-selected='true'] span { forced-color-adjust: none; background: Highlight !important; color: HighlightText !important; }
+}
 @media (max-width: 899px) { :root { --edge: 28px; } }
 @media (max-width: 599px) { :root { --edge: 20px; } }

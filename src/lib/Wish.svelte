@@ -5,7 +5,7 @@
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { CALM, lean, loadWords, only, settle, type Lean } from './mood.ts';
 	import { MOMENTS, type Eight } from './moments.ts';
-	import { ask } from './ask.ts';
+	import { ask, plainly } from './ask.ts';
 	import type { Area } from './data.ts';
 	import { MOOD_LOOK } from './ui.ts';
 	import Art from './Art.svelte';
@@ -34,9 +34,6 @@
 	onDestroy(() => { clearTimeout(pause); clearTimeout(wait); });
 	const { paint, drawing } = $derived(mood ? MOOD_LOOK[mood] : { paint: '#ff6a45', drawing: 'seats' as const });
 
-	/** Whether they said something plain enough to go by without a mood. */
-	const clear = (words: string) => { const { kinds, refused, areas: near, avoid, borough, near: close, things, without } = ask(words, areas); return close || !!borough || [kinds, refused, near, avoid, things, without].some((x) => x.length); };
-
 	/** Reads what was typed, here in the page. Without the word list the button still deals a place. */
 	async function read() {
 		clearTimeout(pause);
@@ -52,7 +49,7 @@
 		onread(calm.mood ? now : null, calm.mood);
 		clearTimeout(wait);
 		puzzled = '';
-		if (words && asked.trim().length > 2 && !calm.mood && !clear(asked)) wait = setTimeout(() => (puzzled = asked), 700);
+		if (words && asked.trim().length > 2 && !calm.mood && !plainly(ask(asked, areas))) wait = setTimeout(() => (puzzled = asked), 700);
 	}
 	function swap(to: Eight) {
 		other = calm.mood;
@@ -79,8 +76,9 @@
 			<p role="status" class={{ puzzled: !mood }}>{#if text.trim() && mood}<span class="sr">Sounds like: </span>{MOMENTS[mood].wants}{:else if puzzled && puzzled === text}Not sure what that means, but we’ll find you somewhere.{/if}</p>
 			{#if text.trim() && other}<button type="button" class="link" onclick={() => swap(other!)}>or {MOMENTS[other].wants.toLowerCase()}?</button>{/if}
 		</div>
-		<button class="pill" disabled={busy}>{busy ? 'Finding a place' : text.trim() ? 'Find me a place' : 'Surprise me'}</button>
+		<button class="pill" aria-disabled={busy}>{busy ? 'Finding a place' : text.trim() ? 'Find me a place' : 'Surprise me'}</button>
 		<p id="wish-note">What you type stays on this device.</p>
+		<noscript><p class="plain">Without JavaScript we cannot read it, so any place may come up.</p></noscript>
 	</div>
 </form>
 
@@ -96,7 +94,7 @@
 	.puzzled { font-weight: 600; }
 	.mood p:not(:empty, .puzzled) { padding: 8px 16px; border-radius: 99px; background: #fff; font-weight: 700; }
 	.pill { width: 100%; min-height: 58px; font-size: 20px; }
-	#wish-note { font-size: 15px; font-weight: 550; text-align: center; }
+	#wish-note, .plain { font-size: 15px; font-weight: 550; text-align: center; }
 	@media (max-width: 599px) {
 		.wish { min-height: 420px; padding: 18px 18px 14px; border-radius: 30px; }
 		.mood:not(:has(button)):has(p:empty) { min-height: 0; }

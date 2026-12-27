@@ -63,7 +63,7 @@
 				<p id="{uid}-hint" class="quiet">You can leave this empty. We cannot write back.</p>
 			</div>
 			<p class="wrong" role="alert" hidden={!failed}>{failed}</p>
-			<button class="pill soft" disabled={saving}>{saving ? 'Sending' : 'Send'}</button>
+			<button class="pill soft" aria-disabled={saving}>{saving ? 'Sending' : 'Send'}</button>
 		</form>
 	{/if}
 </details>

@@ -1,4 +1,3 @@
-import { createClient } from '@aws-amplifygen3/backend-client-js';
 import { PostgrestClient } from '@aws-amplifygen3/postgrest-js';
 import { CITY } from './city.ts';
 import type { Moods } from './mood.ts';
@@ -7,8 +6,8 @@ import type { Moment } from './moments.ts';
 /** `chess` is a table outdoors. It has no hours, so it is on the map and never dealt. */
 export type Kind = 'book' | 'cafe' | 'library' | 'game' | 'bar' | 'museum' | 'gallery' | 'music' | 'chess';
 export type Place = { id: string; name: string; kind: Kind; at: [number, number]; site?: string; /** Whether a museum or gallery charges, when the map says. */ fee?: 'yes' | 'no'; /** Things people have mentioned there, most mentioned first. The names are in things.ts. */ has?: string[]; /** Seats outside and wifi, when the map lists them. */ out?: 1; wifi?: 1; /** What it is, when the map is more exact than its kind: "Tiki bar". */ sort?: string; food?: string[]; /** Up the stairs, or down them. */ floor?: 1 | -1; /** Whether a wheelchair can get in, when the map says. */ chair?: 'yes' | 'limited' | 'no'; hours?: string; /** When somebody last checked the hours, or only when the map entry last changed: "2023-03". */ checked?: string; edited?: string; street?: string; area?: string };
-/** A neighborhood's name and about where it is, and its borough in New York. */
-export type Area = [name: string, lng: number, lat: number, borough?: string];
+/** A neighborhood's name and about where it is, its borough in New York, and what else people call it, such as SoMa. */
+export type Area = [name: string, lng: number, lat: number, borough?: string, also?: string[]];
 export type Part = 'morning' | 'afternoon' | 'evening' | 'late';
 export type Story = { id: string; place_id: string; moment: Moment; body: string; quote: string; joins: string | null; example: boolean; created_at: string; started: string | null; day: number | null; part: Part | null };
 /** Nobody should wait on a server that has stopped answering. */
@@ -16,8 +15,6 @@ const soon = () => AbortSignal.timeout(8000);
 
 /** For everybody who is not signed in. The full client asks who you are before each query, and nothing can stop that question if it hangs. */
 export const open = () => new PostgrestClient(new URL('rest', import.meta.env.AMPLIFY_BACKEND_URL).href, { headers: { apikey: import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY } });
-/** For reviewers, who sign in. */
-export const db = () => createClient(import.meta.env.AMPLIFY_BACKEND_URL, import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY);
 
 export async function loadPlaces(city = CITY.slug): Promise<{ areas: Area[]; places: Map<string, Place> }> {
 	try {

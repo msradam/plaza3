@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { createClient } from '@aws-amplifygen3/backend-client-js';
 	import { CITIES } from '#lib/city.ts';
-	import { db, loadPlaces, STORY, type Place, type Story } from '#lib/data.ts';
+	import { loadPlaces, STORY, type Place, type Story } from '#lib/data.ts';
 	import { person, worrying } from '#lib/hints.ts';
 	import { says } from '#lib/moments.ts';
 	import { about, around, headline, REASONS, when } from '#lib/ui.ts';
@@ -14,6 +15,8 @@
 
 	const SEEN = `${STORY},status`;
 	const PAGE = 100;
+	/** The full client, for people who sign in. Only this page needs it, and it is a quarter of a visitor's download. */
+	const db = () => createClient(import.meta.env.AMPLIFY_BACKEND_URL, import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY);
 	// These rules only save a wasted look. The database decides who may read and change what.
 	let backend: ReturnType<typeof db>;
 	let who = $state<'looking' | 'out' | 'nobody' | 'reviewer' | 'broken'>('looking');

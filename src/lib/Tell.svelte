@@ -159,7 +159,7 @@
 				{#if heavy}<p class="kind">If things are hard right now, you do not have to be alone with it. <a href="tel:988">Call</a> or <a href="sms:988">text</a> 988 at any hour in the US. It is free. You can still leave your note.</p>{/if}
 			</div>
 			<p class="wrong" role="alert" hidden={!failed}>{failed}</p>
-			<button class="pill" disabled={saving}>{saving ? 'Saving' : 'Leave a note'}</button>
+			<button class="pill" aria-disabled={saving}>{saving ? 'Saving' : 'Leave a note'}</button>
 			<p class="quiet">A person checks each note before it is public. No name, no account.</p>
 		</form>
 	</div>

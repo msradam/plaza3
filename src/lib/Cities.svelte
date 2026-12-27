@@ -9,7 +9,7 @@
 	onkeydown={(e) => { if (e.key === 'Escape' && menu.open) { e.preventDefault(); menu.open = false; menu.querySelector('summary')?.focus(); } }} />
 
 <!-- Another city is a fresh page, so nothing of the last one is left on it. This works without scripts too. -->
-<details class="cities" bind:this={menu}>
+<details class="cities" bind:this={menu} onfocusout={(e) => { if (e.relatedTarget && !menu.contains(e.relatedTarget as Node)) menu.open = false; }}>
 	<summary class={['pill', 'soft', { map: view === 'map' }]}><span class="sr">City: </span>{CITY.name}</summary>
 	<ul>
 		{#each CITIES as c (c.slug)}
@@ -29,5 +29,7 @@
 	a { display: flex; align-items: center; min-height: 44px; padding: 4px 16px; border-radius: 99px; font-weight: 650; text-decoration: none; }
 	/* The button is on the right there, near the end of the screen, so the list opens up and to the left. */
 	@media (max-width: 599px) { .cities:not(:has(.map)) ul { inset: auto 0 calc(100% + 6px) auto; } }
+	/* On the narrowest ones it has wrapped to the left. */
+	@media (max-width: 359px) { .cities:not(:has(.map)) ul { inset: auto auto calc(100% + 6px) 0; } }
 	a:hover, a[aria-current] { background: var(--soft); }
 </style>
