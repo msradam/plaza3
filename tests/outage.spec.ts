@@ -33,6 +33,22 @@ test('without the word list a place is still dealt', async ({ page }) => {
 	await open(page);
 	expect(await wish(page, 'coffee in Harlem')).toBe('A cafe in Harlem.');
 });
+test('a word list that never comes does not hold the button', async ({ page }) => {
+	await page.route(/immutable.*\.js/, async (r) => { const got = await r.fetch(), text = await got.text(); if (!/"spread"|spread:\[/.test(text)) await r.fulfill({ response: got, body: text }); });
+	await open(page);
+	await page.getByLabel(BOX).fill('I want to laugh');
+	await page.locator('form.wish button.pill').click();
+	await expect(page.getByText('The moods did not load, so this is a guess in the dark.')).toBeVisible({ timeout: 14_000 });
+});
+test('trying the map again with no connection keeps the page', async ({ page, context }) => {
+	await open(page);
+	await context.setOffline(true);
+	await page.getByRole('link', { name: 'Map' }).first().click();
+	await page.getByRole('button', { name: 'Try again' }).click();
+	await expect(page.getByText('There is no connection right now.')).toBeVisible();
+	await expect(page.getByLabel('Find a place or neighborhood')).toBeVisible();
+	await context.setOffline(false);
+});
 test('without the map company the map says so and search still works', async ({ page }) => {
 	await page.goto('/?view=map');
 	const box = page.getByLabel('Find a place or neighborhood');

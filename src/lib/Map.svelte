@@ -40,7 +40,7 @@
 	let box: HTMLDivElement;
 	let gl: typeof import('maplibre-gl') | undefined;
 	let map = $state.raw<MapLibre>();
-	let failed = $state(false);
+	let failed = $state(false), coming = $state(false);
 	let hovering = $state('');
 	let fresh = true;
 	/** Wider than it is tall. Turning a tablet moves the ends of an open string off the screen, so they are framed again. */
@@ -150,8 +150,11 @@
 		let made: MapLibre | undefined;
 		start = async () => {
 			failed = false;
+			coming = true;
 			try {
-				gl = await import('maplibre-gl');
+				// It is the largest file here, so a thin line gets a while, but not forever.
+				gl = await Promise.race([import('maplibre-gl'), new Promise<never>((_, no) => setTimeout(no, 45_000, 'It took too long.'))]);
+				coming = false;
 				if (gone) return;
 				gl.setWorkerUrl(workerUrl);
 				made = new gl.Map({
@@ -199,6 +202,7 @@
 				m.on('mouseout', () => (hovering = ''));
 			} catch (e) {
 				console.warn('Map:', e);
+				coming = false;
 				failed = true;
 			}
 		};
@@ -263,6 +267,7 @@
 		{/each}
 	{/if}
 	{#if hovering}<p class="name" aria-hidden="true">{hovering}</p>{/if}
+	{#if coming}<p class="failed coming">Loading the map</p>{/if}
 	{#if failed}<div class="failed" role="alert"><p>The map did not load.</p><button class="pill" onclick={() => start()}>Try again</button></div>{/if}
 </section>
 
@@ -273,6 +278,9 @@
 	.cup:hover, .cup:focus-visible { z-index: 1; }
 	.name { position: absolute; bottom: 36px; left: 50%; translate: -50%; padding: 6px 14px; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 600; pointer-events: none; }
 	.failed { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; }
+	/* Most of the time the map is here before anybody would read this. */
+	.coming { font-weight: 600; animation: show 0s 2s both; }
+	@keyframes show { from { visibility: hidden; } to { visibility: visible; } }
 	.map :global(.maplibregl-map) { font: 450 12px/1.4 'Gabarito Variable', system-ui, sans-serif; }
 	.map :global(.maplibregl-ctrl-attrib) { color: var(--ink); }
 	.still :global(.maplibregl-ctrl-attrib) { padding: 2px 16px 3px 8px; }

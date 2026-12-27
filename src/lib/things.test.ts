@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import { ask } from './ask.ts';
 import type { Place } from './data.ts';
 import { doable, holds, mapped, mentioned, THINGS } from './things.ts';
-import { asking, pickTry, trying } from './tries.ts';
+import { asking } from './asks.ts';
+import { pickTry, trying } from './tries.ts';
 import { deal, reason } from './ui.ts';
 
 const noon = new Date('2027-01-05T17:00:00Z');

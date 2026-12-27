@@ -3,7 +3,7 @@
 	import type { Place, Story } from './data.ts';
 	import { dated, opening, unsure } from './opening.ts';
 	import { mapped, mentioned } from './things.ts';
-	import { about, around, directions, heads, look, when, type Mine } from './ui.ts';
+	import { about, around, directions, heads, look, sight, when, type Mine } from './ui.ts';
 	import Cover from './Cover.svelte';
 	import Feed, { type Item } from './Feed.svelte';
 	import MapView from './MapView.svelte';
@@ -61,7 +61,7 @@
 			<p class="quiet">Older words, from 2021 or before. <a href="/about#mentioned">Where this comes from</a></p>
 		{/if}
 
-		{#await import('./Nearby.svelte') then { default: Nearby }}<Nearby {place} />{:catch}<!-- Something nice to have. The rest does not wait for it. -->{/await}
+		{#await sight(place) then got}{#if got?.found}<got.Nearby {...got.found} />{/if}{:catch}<!-- Something nice to have. The rest does not wait for it. -->{/await}
 
 		{#if words && story && words[1] && (words[0] || words[2].length > 1)}
 			<p class="words" dir="auto">{words[0]}<mark style:background={paint}>{words[1]}</mark>{words[2]}</p>

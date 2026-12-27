@@ -10,7 +10,7 @@
 	import { MOMENT_KEYS, MOMENTS, type Eight } from '#lib/moments.ts';
 	import { isHoliday, opening, openNow, unsure } from '#lib/opening.ts';
 	import { holds } from '#lib/things.ts';
-	import { asking, pickTry, trying } from '#lib/tries.ts';
+	import { pickTry, trying } from '#lib/tries.ts';
 	import {
 		about, arrive, beginning, blank, deal, due, few, followers, headline, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, miles, nearest, openFirst, pairs, planHref, reason, together,
 		type Draft, type Mine, type Plan
@@ -46,7 +46,7 @@
 	let moods = $state.raw<Moods | null>(null);
 	/** What somebody typed, how it leans, and the mood it was read as. All of it stays in this page. */
 	let wish = $state('');
-	let typed = $state.raw<{ want: Lean | null; mood: Eight | null }>({ want: null, mood: null });
+	let typed = $state.raw<{ want: Lean | null; mood: Eight | null; deaf?: boolean }>({ want: null, mood: null });
 	let dealing = $state(false);
 	/** Places already dealt, so another try is another place. */
 	let dealt = $state.raw<string[]>([]);
@@ -141,10 +141,13 @@
 		if (!asked || 'waiting' in asked) return null;
 		return { id: asked.id, text: asked.started ?? headline(asked), label: 'What they did', by: asked.example ? 'Made-up example' : 'From a note left here', href: `${ROOT}?story=${asked.id}&do=1`, story: asked.id };
 	});
+	/** Puts a plan as a question. */
+	let asking = $state.raw<(plan: string, where: string) => string>();
 	const ask = $derived.by(() => {
 		const plan = reply?.plan ?? due(plans.filter((p) => places.has(p.place)), asOf.getTime()), p = plan && places.get(plan.place);
-		return plan && p ? { plan, name: p.name } : null;
+		return plan && p && asking ? { plan, name: p.name, says: asking(plan.id, p.name) } : null;
 	});
+	$effect(() => { if (plans.length && !asking) import('#lib/asks.ts').then((m) => { asking = m.asking; }, () => { asking = (_, at) => `Did you make it to ${at}?`; }); });
 	const noteHref = (p: Plan) => (all.some((s) => s.id === p.story) ? `${ROOT}?story=${p.story}&place=${p.place}&leave=same` : `${ROOT}?place=${p.place}&leave=new`);
 	const going = $derived(plans.filter((p) => places.has(p.place)).sort((a, b) => b.at - a.at));
 
@@ -257,15 +260,18 @@
 		said = savedKept ? (had ? 'Removed from saved' : 'Saved') : 'This browser will forget it when you leave.';
 	}
 	function take() {
-		if (!card || !place || plans.some((p) => p.id === card.id)) return;
+		if (!card || !place) return;
 		const { name, street, area, hours, at } = place;
-		plans = [...plans, { where: { name, street, area, hours, at }, id: card.id, place: place.id, text: card.text, story: card.story, at: Date.now() }];
+		// Taken again, it is a new plan for today.
+		plans = [...plans.filter((p) => p.id !== card.id), { where: { name, street, area, hours, at }, id: card.id, place: place.id, text: card.text, story: card.story, at: Date.now() }];
 		planKept = keepPlans(plans);
 	}
 	function change(plan: Plan, to: Partial<Plan>) {
 		plans = plans.map((p) => (p.id === plan.id ? { ...p, ...to } : p));
 		keepPlans(plans);
 	}
+	/** Another tab, or another city before Back, may have changed what is kept. */
+	const recall = () => { plans = loadPlans(); saved = loadSaved(); mine = loadMine(); };
 	/** The only thing that takes a plan away. */
 	async function finish(id: string) {
 		plans = plans.filter((p) => p.id !== id);
@@ -293,6 +299,12 @@
 		said = 'Your plan is under Saved';
 		refocus('main [data-focus]');
 	}
+	/** The button goes away while it tries, so whoever pressed it is put back on it, or on what came. */
+	async function again() {
+		await load();
+		await tick();
+		if (document.activeElement === document.body) refocus(trouble.length ? '.trouble button' : 'main [data-focus]');
+	}
 	async function needMoods() {
 		moods = await loadMoods();
 		if (moods) trouble = trouble.filter((t) => t !== NO_MOODS);
@@ -310,6 +322,8 @@
 	async function surprise() {
 		if (dealing) return;
 		dealing = true;
+		// What to look for on the way, fetched now so that it is there when the card is.
+		import('#lib/Nearby.svelte').then((m) => m.warm(), () => {});
 		try {
 			if (!areas.length) await load();
 			if (want && !moods) await needMoods();
@@ -324,7 +338,7 @@
 			const from = away || asks.borough ? null : me, wants = { ...asks, mood, order, from };
 			const found = deal(places.values(), new Date(), { ...wants, not: dealt });
 			const strange = unknown(wish, asks, CITY.name);
-			const lost = near && !from ? (me ? `You are not in ${CITY.name}, so this is from anywhere in it.` : `We do not know where you are, so this is from all of ${CITY.name}.`) : strange ? `We only know neighborhoods, and not “${strange}”, so this could be anywhere in ${CITY.name}.` : want && !moods ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plainly(asks) ? 'Not sure what that means, but here is somewhere.' : '';
+			const lost = near && !from ? (me ? `You are not in ${CITY.name}, so this is from anywhere in it.` : `We do not know where you are, so this is from all of ${CITY.name}.`) : strange ? `We only know neighborhoods, and not “${strange}”, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plainly(asks)) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plainly(asks) ? 'Not sure what that means, but here is somewhere.' : '';
 			const says = found ? [lost, reason(found, { ...wants, city: CITY.name, has: new Set([...places.values()].map((p) => p.kind)) })].filter(Boolean).join(' ') : '';
 			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined } : null;
 			// Only when something they said no to is what is open.
@@ -442,9 +456,9 @@
 </svelte:head>
 
 <!-- Another tab may take or finish a plan, so this one keeps up instead of writing over it. -->
-<svelte:window onclickcapture={twice} onstorage={() => { plans = loadPlans(); saved = loadSaved(); mine = loadMine(); }} onkeydown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && !(view === 'place' && (e.target as Element).closest('form')) && (view === 'place' || view === 'tell' || view === 'card')) back(); }} />
+<svelte:window onclickcapture={twice} onstorage={recall} onpageshow={(e) => { if (e.persisted) recall(); }} onkeydown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && !(view === 'place' && (e.target as Element).closest('form')) && (view === 'place' || view === 'tell' || view === 'card')) back(); }} />
 
-<svelte:document onvisibilitychange={() => { if (!document.hidden) now = new Date(); }} />
+<svelte:document onvisibilitychange={() => { if (document.hidden) return; now = new Date(); if (now.getTime() - asOf.getTime() > 30 * 60_000) asOf = now; }} />
 
 <main class={view}>
 	<p class="sr" role="status">{loading ? 'Loading' : said}</p>
@@ -452,7 +466,7 @@
 		{#if ask}
 			<section class="ask" aria-labelledby="ask">
 				{#if !reply}
-					<h2 id="ask" tabindex="-1">{asking(ask.plan.id, ask.name)}</h2>
+					<h2 id="ask" tabindex="-1">{ask.says}</h2>
 					<div>
 						<button class="pill" onclick={() => answer(ask.plan, true)}>{ask.plan.story ? 'Yes, I went' : 'I did'}</button>
 						{#if !ask.plan.story}<button class="pill white" onclick={() => answer(ask.plan, true)}>I just looked around</button>{/if}
@@ -480,7 +494,7 @@
 				<h1 tabindex="-1" data-focus>A little thing to try. A real place to try it.</h1>
 				<p class="line">{KINDS} around {CITY.name}. No big plan required.</p>
 			</div>
-			<Wish bind:text={wish} {areas} {mood} busy={dealing} onread={(want, mood) => (typed = { want, mood })} onsurprise={surprise} />
+			<Wish bind:text={wish} {areas} {mood} busy={dealing} onread={(want, mood, deaf) => (typed = { want, mood, deaf })} onsurprise={surprise} />
 			<div class="also">
 				<a class="pill soft" href="{ROOT}?view=map">Browse the map</a>
 				<Cities />
@@ -527,7 +541,7 @@
 	{#if trouble.length}
 		<div class="trouble" role="alert">
 			{#each trouble as t (t)}<p>{t === NO_NOTES && view === 'map' && areas.length ? `Places are available. ${t}` : t}</p>{/each}
-			<button class="pill soft" onclick={load}>Try again</button>
+			<button class="pill soft" onclick={again}>Try again</button>
 		</div>
 	{/if}
 	{#if loading}
@@ -710,7 +724,7 @@
 	.home > h2 { margin: 36px 0 8px; }
 	.home > h2 + :global(ul), .home > .empty { margin-top: 18px; }
 	.trouble { display: grid; justify-items: start; gap: 12px; margin: 0 0 24px; font-weight: 600; }
-	.place > .trouble, .tell > .trouble { margin: 18px var(--edge); }
+	.place > .trouble, .tell > .trouble, .card:is(main) > .trouble { margin: 18px var(--edge); }
 	.map > .trouble { position: absolute; z-index: 3; left: 16px; bottom: 40px; width: min(320px, calc(100% - 32px)); margin: 0; padding: 14px 16px; border-radius: 24px; background: #fff; }
 	.map { position: relative; height: calc(100svh - 84px); min-height: 380px; }
 	.find { position: absolute; z-index: 3; top: 16px; left: 16px; width: min(320px, calc(100% - 32px)); padding: 12px 14px 14px; border-radius: 24px; background: #fff; }

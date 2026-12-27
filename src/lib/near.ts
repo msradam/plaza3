@@ -1,5 +1,5 @@
 import { CITY } from './city.ts';
-import type { Place } from './data.ts';
+import { file, type Place } from './data.ts';
 import { miles } from './ui.ts';
 
 /** What it is, its name if it has one, and where. From OpenStreetMap, by scripts/places.py. */
@@ -19,4 +19,5 @@ export function closest(p: Pick<Place, 'name' | 'at'>, sights: Sight[]): { says:
 	return { says: `On the way, ${DO[what]}${name ? ` “${name}”` : ''}, ${feet < 100 ? 'right next door' : `about ${feet} feet away`}.`, href: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}` };
 }
 let sights: Promise<Sight[]> | undefined;
-export const nearby = async (p: Place) => closest(p, await (sights ??= fetch(`/places/${CITY.slug}-near.json`, { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.json() : [])).catch(() => (sights = undefined, []))));
+export const warm = (): Promise<Sight[]> => (sights ??= file<Sight[]>(`/places/${CITY.slug}-near.json`).catch(() => (sights = undefined, [])));
+export const nearby = async (p: Place) => closest(p, await warm());

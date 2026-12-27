@@ -6,7 +6,7 @@
 	import { CALM, lean, loadWords, only, settle, type Lean } from './mood.ts';
 	import { MOMENTS, type Eight } from './moments.ts';
 	import { ask, plainly } from './ask.ts';
-	import type { Area } from './data.ts';
+	import { within, type Area } from './data.ts';
 	import { MOOD_LOOK } from './ui.ts';
 	import Art from './Art.svelte';
 
@@ -18,7 +18,8 @@
 		mood: Eight | null;
 		/** True while a place is being found. */
 		busy: boolean;
-		onread: (want: Lean | null, mood: Eight | null) => void;
+		/** The last one is true when the word list did not come, so nobody could read a mood. */
+		onread: (want: Lean | null, mood: Eight | null, deaf?: boolean) => void;
 		onsurprise: () => void;
 	};
 	let { text = $bindable(), areas, mood, busy, onread, onsurprise }: Props = $props();
@@ -43,15 +44,16 @@
 	async function read() {
 		clearTimeout(pause);
 		const asked = text;
-		const words = await loadWords().catch(() => null);
+		const words = await within(8000, loadWords().catch(() => null));
 		if (asked !== text) return;
-		done = asked;
+		// Without the list, the next press tries again.
+		if (words) done = asked;
 		const now = words && lean(asked, words, areas);
 		// A cleared box is a fresh start, not a mood that lingers.
 		calm = settle(asked.trim() ? calm : CALM, now);
 		const near = now && calm.mood ? (Object.entries(now) as [Eight, number][]).filter(([m]) => m !== calm.mood).sort((a, b) => b[1] - a[1])[0] : null;
 		other = near && near[1] > 0.35 && near[1] > 0.75 * now![calm.mood!] ? near[0] : null;
-		onread(calm.mood ? now : null, calm.mood);
+		onread(calm.mood ? now : null, calm.mood, !words);
 		clearTimeout(wait);
 		puzzled = '';
 		if (words && asked.trim().length > 2 && !calm.mood && !plainly(ask(asked, areas))) wait = setTimeout(() => (puzzled = asked), 700);

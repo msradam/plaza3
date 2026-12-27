@@ -4,6 +4,9 @@
 
 	/** The map comes when it is needed, so the first page does not wait for it. Its room is held meanwhile. */
 	let props: ComponentProps<typeof Map> = $props();
+	let says = $state('The map did not load.');
+	/** With no connection, starting over would lose the page they are on. */
+	const again = () => (navigator.onLine ? location.reload() : (says = 'There is no connection right now.'));
 </script>
 
 {#await import('./Map.svelte')}
@@ -11,7 +14,7 @@
 {:then { default: Map }}
 	<Map {...props} />
 {:catch}
-	<div role="alert"><p>The map did not load.</p><button class="pill" onclick={() => location.reload()}>Try again</button></div>
+	<div role="alert"><p>{says}</p><button class="pill" onclick={again}>Try again</button></div>
 {/await}
 
 <style>

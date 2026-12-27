@@ -1,13 +1,13 @@
-<script lang="ts">
-	// Card and PlacePage fetch this only when they are open, so the first page stays light.
-	import type { Place } from './data.ts';
-	import { nearby } from './near.ts';
-	let { place }: { place: Place } = $props();
+<script module lang="ts">
+	export { nearby, warm } from './near.ts';
 </script>
 
-{#await nearby(place) then sight}
-	{#if sight}<p class="sight">{sight.says} <a href={sight.href} target="_blank" rel="noopener">See where</a></p>{/if}
-{/await}
+<script lang="ts">
+	// ui.ts fetches this only for an open card or place, so the first page stays light.
+	let { says, href }: { says: string; href: string } = $props();
+</script>
+
+<p class="sight">{says} <a {href} target="_blank" rel="noopener">See where</a></p>
 
 <style>
 	p { margin-top: 10px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }

@@ -16,19 +16,19 @@ const soon = () => AbortSignal.timeout(8000);
 /** For everybody who is not signed in. The full client asks who you are before each query, and nothing can stop that question if it hangs. */
 export const open = () => new PostgrestClient(new URL('rest', import.meta.env.AMPLIFY_BACKEND_URL).href, { headers: { apikey: import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY } });
 
-export async function loadPlaces(city = CITY.slug): Promise<{ areas: Area[]; places: Map<string, Place> }> {
-	try {
-		const r = await fetch(`/places/${city}.json`, { signal: soon() });
-		if (r.ok) {
-			const { areas, places } = await r.json();
-			return { areas, places: new Map(places.map((p: Place) => [p.id, p])) };
-		}
-	} catch { /* Said the same way as a bad answer, below. */ }
-	throw new Error('The places did not load.');
-}
+/** A file of ours, which gets longer: a thin line is slow, but not broken. */
+export const file = <T>(path: string): Promise<T> => fetch(path, { signal: AbortSignal.timeout(30_000) }).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
+/** What a promise brings, or null when it takes longer than this. */
+export const within = <T>(ms: number, it: Promise<T>): Promise<T | null> => Promise.race([it, new Promise<null>((r) => setTimeout(r, ms, null))]);
+type City = { areas: Area[]; places: Map<string, Place> };
+const coming: Record<string, Promise<City> | undefined> = {};
+/** Asked for again while it is still coming, the same download answers both. */
+export const loadPlaces = (city = CITY.slug): Promise<City> => (coming[city] ??= file<{ areas: Area[]; places: Place[] }>(`/places/${city}.json`)
+	.then(({ areas, places }) => ({ areas, places: new Map(places.map((p) => [p.id, p])) }), () => { throw new Error('The places did not load.'); })
+	.finally(() => (coming[city] = undefined)));
 let moods: Promise<Moods | null> | undefined;
 /** Which moods each place suits. Without them every place still works, in no special order. */
-export const loadMoods = (): Promise<Moods | null> => (moods ??= fetch(`/places/${CITY.slug}-moods.json`, { signal: soon() }).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).catch(() => (moods = undefined, null)));
+export const loadMoods = (): Promise<Moods | null> => (moods ??= file<Moods>(`/places/${CITY.slug}-moods.json`).catch(() => (moods = undefined, null)));
 /** Said when the database does not answer. Places come from a file, so they still work. */
 export const NO_NOTES = 'Notes are temporarily unavailable.';
 export const NO_MOODS = 'The moods did not load.';

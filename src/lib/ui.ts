@@ -1,5 +1,5 @@
 import type { Asked } from './ask.ts';
-import type { Area, Kind, Part, Place, Story } from './data.ts';
+import { within, type Area, type Kind, type Part, type Place, type Story } from './data.ts';
 import { ROOT } from './city.ts';
 import { MOMENTS, type Eight } from './moments.ts';
 import { cityTime, dated, openFor, openNow } from './opening.ts';
@@ -378,3 +378,6 @@ export function keepDraft(draft: Draft): void {
 		else sessionStorage.removeItem('third-plaza:draft');
 	} catch { /* The draft still lives in the page. */ }
 }
+
+/** Something to look for on the way to a place. Come too late, it would push the buttons out from under a finger, so then it stays away until the next time. */
+export const sight = async (p: Place) => (typeof document === 'undefined' ? null : within(700, import('./Nearby.svelte').then(async (m) => ({ Nearby: m.default, found: await m.nearby(p) }))));

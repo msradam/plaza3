@@ -54,6 +54,7 @@ test('a plan is kept, asked about once, and answered', async ({ page }) => {
 	await page.getByRole('link', { name: 'Take this with me' }).click();
 	await page.waitForURL(/card=1/);
 	await expect(page.locator('.plan')).toHaveText('Your little plan');
+	const card = page.url().replace(/&card=1/, '');
 	expect(await fits(page)).toBe(true);
 	await page.clock.setFixedTime(new Date('2027-01-11T17:00:00-05:00'));
 	await page.goto('/');
@@ -61,6 +62,13 @@ test('a plan is kept, asked about once, and answered', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: 'Nice. That was the whole plan.' })).toBeVisible();
 	await page.reload();
 	await expect(page.locator('#starters')).toBeVisible();
+	await expect(page.locator('.ask')).toHaveCount(0);
+	// The same one taken again is a new plan, to be done and asked about once more.
+	await page.goto(card);
+	await page.getByRole('link', { name: 'Take this with me' }).click();
+	await page.waitForURL(/card=1/);
+	await page.goto('/');
+	await expect(page.locator('.going')).toHaveCount(1);
 	await expect(page.locator('.ask')).toHaveCount(0);
 });
 test('words that say nothing get a kind answer, and the city menu closes with Escape', async ({ page }) => {
