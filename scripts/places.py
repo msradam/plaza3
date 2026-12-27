@@ -136,8 +136,8 @@ def chess(raw):
 AIRPORTS = [((-73.7825, 40.6440), 1.1), ((-73.8726, 40.7740), 1.05), ((-87.9060, 41.9780), 1.4), ((-87.7405, 41.7868), .6), ((-118.4040, 33.9430), 1.0), ((-71.0180, 42.3660), .9), ((-75.2430, 39.8760), 1.1)]
 # Zoos, islands and studios where the art is behind a ticket, a boat or a guard.
 TICKETED = [((-122.5030, 37.7332), .4), ((-73.9718, 40.7678), .12), ((-74.0445, 40.6892), .3), ((-74.0170, 40.6890), .6), ((-118.3190, 34.0840), .2), ((-122.3520, 47.6685), .42), ((-73.9750, 40.5740), .2), ((-118.5650, 34.0455), .3), ((-118.3550, 34.1380), .6), ((-73.9630, 40.6685), .3)]
-# The cafes inside three zoos. Checked against each zoo's outline on the map, and small enough to keep the ones across the street.
-ZOOS = [((-122.5017, 37.7333), .19), ((-122.3515, 47.6680), .25), ((-73.9721, 40.7672), .05)]
+# What is inside three zoos and an aquarium. Checked against each outline on the map, and small enough to keep the ones across the street.
+ZOOS = [((-122.5017, 37.7333), .19), ((-122.3515, 47.6680), .25), ((-73.9721, 40.7672), .05), ((-73.9759, 40.5742), .1)]
 def gated(at): return any(km(at, middle) < reach for middle, reach in AIRPORTS + ZOOS)
 
 def build(slug, name, zone, ids):
@@ -188,7 +188,7 @@ def build(slug, name, zone, ids):
 assert earns({"name": "Head Hi"}, "cafe") and earns({"name": "Poets House"}, "library") and earns({"name": "Bagel Pub", "indoor_seating": "yes"}, "cafe")
 assert earns({"name": "Rudy's", "opening_hours": "10:00-04:00"}, "bar") and not earns({"name": "Rudy's"}, "bar") and not earns({"name": "Guitar Center", "opening_hours": "10:00-20:00"}, "music") and not earns({"name": "Brooklyn Children's Museum", "opening_hours": "10:00-17:00"}, "museum")
 assert gated((-73.7815, 40.6445)) and not gated((-73.9235, 40.7157))
-assert gated((-122.49991, 37.73314)) and gated((-122.34961, 47.66929)) and not gated((-122.50294, 37.73569)) and not gated((-122.35219, 47.66487))
+assert gated((-73.97587, 40.57425)) and not gated((-73.97268, 40.57581)) and gated((-122.49991, 37.73314)) and gated((-122.34961, 47.66929)) and not gated((-122.50294, 37.73569)) and not gated((-122.35219, 47.66487))
 assert not earns({"name": "10 Below Ice Cream"}, "cafe") and not earns({"name": "Law Library"}, "library") and not earns({"name": "Tea Makers", "takeaway": "only"}, "cafe")
 cities = [build(s, *CITIES[s]) for s in (sys.argv[1:] or CITIES)]
 (ROOT / "src/lib/cities.json").write_text(json.dumps(cities, ensure_ascii=False, indent="\t") + "\n")

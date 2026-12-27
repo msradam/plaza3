@@ -123,11 +123,11 @@ The same script keeps what a place is when the map is more exact ("Tiki bar", "C
 
 ## Limits
 
-- Seven cities and 8,294 places: 4,412 cafés, 2,047 bars and pubs, 644 libraries, 397 bookshops, 262 galleries, 252 museums, 186 spots with outdoor chess tables, 84 record shops and 10 game cafés, 7 of them in New York.
+- Seven cities and 8,293 places: 4,412 cafés, 2,047 bars and pubs, 643 libraries, 397 bookshops, 262 galleries, 252 museums, 186 spots with outdoor chess tables, 84 record shops and 10 game cafés, 7 of them in New York.
 
   | City | Places | With hours | With moods | With things people mentioned |
   | --- | --- | --- | --- | --- |
-  | New York | 3,593 | 2,493 | 824 | 610 |
+  | New York | 3,592 | 2,493 | 824 | 610 |
   | Seattle | 1,082 | 937 | 319 | 268 |
   | Chicago | 963 | 551 | 330 | 203 |
   | San Francisco | 917 | 609 | 364 | 182 |
