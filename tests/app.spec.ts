@@ -82,8 +82,19 @@ test('without scripts the button still deals a place', async ({ browser }) => {
 	await page.goto('/');
 	await page.locator('form.wish button.pill').click();
 	// The server goes by the real time, and late at night nothing may be open.
-	await expect(page).toHaveURL(/\?go=(none|[nwr]\d+&try=\w+-\d+)$/);
+	await expect(page).toHaveURL(/\?go=(none|[nwr]\d+&try=\w+-\w+)$/);
 	await page.context().close();
+});
+test('a place page names something to look for on the way', async ({ page }) => {
+	await page.route('**/places/nyc-near.json', async (r) => {
+		const { places } = await (await page.request.get('/places/nyc.json')).json();
+		await r.fulfill({ json: [['mural', 'A test wall', ...places[0].at]] });
+	});
+	const { places } = await (await page.request.get('/places/nyc.json')).json();
+	await page.goto(`/?place=${places[0].id}`);
+	await expect(page.locator('.sight')).toContainText('On the way, find the mural “A test wall”, right next door.');
+	await expect(page.locator('.sight a')).toHaveAttribute('href', /google\.com\/maps\/search/);
+	expect(await fits(page)).toBe(true);
 });
 test('the first page stays light', async ({ page, browserName }) => {
 	test.skip(browserName !== 'chromium', 'the files are the same in every browser');

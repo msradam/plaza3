@@ -4,7 +4,6 @@
 	import { dated, opening } from './opening.ts';
 	import { mapped, mentioned } from './things.ts';
 	import { about, around, directions, heads, look, when, type Mine } from './ui.ts';
-	import Ask from './Ask.svelte';
 	import Cover from './Cover.svelte';
 	import Feed, { type Item } from './Feed.svelte';
 	import MapView from './Map.svelte';
@@ -59,6 +58,8 @@
 			<p class="quiet">Older words, from 2021 or before. <a href="/about#mentioned">Where this comes from</a></p>
 		{/if}
 
+		{#await import('./Nearby.svelte') then { default: Nearby }}<Nearby {place} />{/await}
+
 		{#if words && story && words[1] && (words[0] || words[2].length > 1)}
 			<p class="words" dir="auto">{words[0]}<mark style:background={paint}>{words[1]}</mark>{words[2]}</p>
 		{/if}
@@ -89,12 +90,14 @@
 			<MapView places={new Map([[place.id, place]])} stories={story ? [story] : []} focus={[place]} />
 		</div>
 
-		<div class="rule">
-			{#if story}{#key story.id}<Ask about="story" id={story.id} summary="Ask us to remove this" />{/key}{/if}
-			<Ask about="place" id={place.id} summary="Not a place to stay?">
-				<p>A place earns its dot when anybody can walk in, sit down and stay, without booking or belonging. We work that out from OpenStreetMap, which has mistakes, so this one may have slipped through. Tell us and we will look.</p>
-			</Ask>
-		</div>
+		{#await import('./Ask.svelte') then { default: Ask }}
+			<div class="rule">
+				{#if story}{#key story.id}<Ask about="story" id={story.id} summary="Ask us to remove this" />{/key}{/if}
+				<Ask about="place" id={place.id} summary="Not a place to stay?">
+					<p>A place earns its dot when anybody can walk in, sit down and stay, without booking or belonging. We work that out from OpenStreetMap, which has mistakes, so this one may have slipped through. Tell us and we will look.</p>
+				</Ask>
+			</div>
+		{/await}
 	</div>
 
 	{#if chain.length || before}

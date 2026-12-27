@@ -43,12 +43,12 @@ export const THINGS: Record<string, Thing> = {
 	tin: { says: 'a tin ceiling', wish: /\btin ceilings?\b/, try: 'Look up and find the pattern in the ceiling.', ask: 'look up' }
 };
 /** What the map itself lists, which is not the same as somebody having mentioned it. */
-const MAPPED = { out: { says: 'seats outside', wish: THINGS.yard.wish! }, wifi: { says: 'wifi', wish: /\b(?:wi ?fi|internet|laptop)\b/ } } as const;
+const MAPPED = { out: { says: 'seats outside', wish: THINGS.yard.wish! }, wifi: { says: 'wifi', wish: /\b(?:wi ?fi|internet|laptop)\b/ }, chair: { says: 'wheelchair access', wish: /\b(?:wheel ?chairs?|step ?free|accessible)\b/ } } as const;
 
 /** The things a sentence asks for by name. Its words are already plain and in lower case. */
 export const wished = (words: string): string[] => [...Object.entries(THINGS), ...Object.entries(MAPPED)].flatMap(([k, t]) => (k !== 'out' && t.wish?.test(words) ? [k] : []));
 /** Whether anybody, or the map, says that a place has it. Seats outside do for a patio. */
-export const holds = (p: Pick<Place, 'has' | 'out' | 'wifi'>, thing: string): boolean => (thing === 'wifi' ? !!p.wifi : !!p.has?.includes(thing) || (thing === 'yard' && (!!p.out || !!p.has?.includes('roof'))));
+export const holds = (p: Pick<Place, 'has' | 'out' | 'wifi' | 'chair'>, thing: string): boolean => (thing === 'chair' ? p.chair === 'yes' : thing === 'wifi' ? !!p.wifi : !!p.has?.includes(thing) || (thing === 'yard' && (!!p.out || !!p.has?.includes('roof'))));
 
 const list = (some: string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(some);
 export const called = (things: string[]): string => list(things.map((k) => (THINGS[k] ?? MAPPED[k as keyof typeof MAPPED]).says));
@@ -57,7 +57,7 @@ export function mentioned({ has = [] }: Pick<Place, 'has'>, first: string[] = []
 	const some = [...has.filter((k) => first.includes(k)), ...has.filter((k) => !first.includes(k))].filter((k) => THINGS[k]).slice(0, most);
 	return some.length ? `People have mentioned ${called(some)}.` : '';
 }
-/** "Seats outside. Wifi." */
-export const mapped = ({ out, wifi }: Pick<Place, 'out' | 'wifi'>): string => [out && 'Seats outside.', wifi && 'Wifi.'].filter(Boolean).join(' ');
+/** "Seats outside. Wifi. Mexican food." */
+export const mapped = ({ out, wifi, food }: Pick<Place, 'out' | 'wifi' | 'food'>): string => [out && 'Seats outside.', wifi && 'Wifi.', food && `${list(food)} food.`].filter(Boolean).join(' ');
 /** The things here with something small to do, as names such as "thing-cat". */
 export const doable = ({ has = [], kind }: Pick<Place, 'has' | 'kind'>): string[] => has.filter((k) => THINGS[k]?.try && !THINGS[k].not?.includes(kind)).map((k) => `thing-${k}`);

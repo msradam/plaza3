@@ -14,7 +14,7 @@ import { holds } from '../src/lib/things.ts';
 import { trying } from '../src/lib/tries.ts';
 import { deal, miles, reason } from '../src/lib/ui.ts';
 
-const ASKED = ['', 'coffee', 'a library', 'chess', 'not a cafe', 'I dont want a cafe', 'books, no coffee', 'anywhere but a library', 'a bar', 'a museum', 'records', 'sober', 'a fireplace', 'a bar with a pool table', 'no cats', 'coffee outside'];
+const ASKED = ['', 'coffee', 'a library', 'chess', 'not a cafe', 'I dont want a cafe', 'books, no coffee', 'anywhere but a library', 'a bar', 'a museum', 'records', 'sober', 'a fireplace', 'a bar with a pool table', 'no cats', 'coffee outside', 'a wheelchair accessible library'];
 const KIND: Record<Kind, RegExp> = { book: /bookstore/, cafe: /cafe(?<!game cafe)/, library: /librar/, game: /game cafe/, bar: /\bbars?\b/, museum: /museum/, gallery: /galler/, music: /record store/, chess: /chess/ };
 let seed = 1;
 const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -40,7 +40,7 @@ test('a simulated week in seven cities', () => {
 				if (!got) continue;
 				count.deals++;
 				const { place } = got, left = openFor(place.hours, now)!, away = area ? miles([area[1], area[2]], place.at) : 0;
-				const could = open.filter((x) => !(day && x.p.kind === 'bar') && !wants.refused.includes(x.p.kind) && (!area || miles([area[1], area[2]], x.p.at) <= 1)), same = could.filter((x) => (!got.kind || wants.kinds.includes(x.p.kind)) && got.things.every((k) => holds(x.p, k) && (k !== 'games' || ['cafe', 'bar', 'library'].includes(x.p.kind)))); // a bookstore sells games
+				const could = open.filter((x) => !(day && x.p.kind === 'bar') && !wants.refused.includes(x.p.kind) && !wants.without.some((k) => holds(x.p, k)) && (!area || miles([area[1], area[2]], x.p.at) <= 1)), same = could.filter((x) => (!got.kind || wants.kinds.includes(x.p.kind)) && got.things.every((k) => holds(x.p, k) && (k !== 'games' || ['cafe', 'bar', 'library'].includes(x.p.kind)))); // a bookstore sells games
 				if (wants.refused.includes(place.kind)) count['refused kinds dealt']++;
 				if (wants.without.some((k) => holds(place, k))) count['refused things dealt']++;
 				if (got.things.some((k) => !holds(place, k)) || got.lacking.some((k) => holds(place, k))) count['things named that nobody mentioned']++;

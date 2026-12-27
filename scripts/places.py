@@ -1,5 +1,5 @@
-"""Build static/places/CITY.json and src/lib/cities.json from OpenStreetMap (ODbL).
-Usage: python scripts/places.py [CITY ...]   (raw answers are kept in data/osm; delete one to fetch it again)"""
+"""Build static/places/CITY.json, CITY-near.json and src/lib/cities.json from OpenStreetMap (ODbL).
+Usage: python scripts/places.py [CITY ...]   (raw answers are kept in data/osm and data/near; delete one to fetch it again)"""
 import collections, json, math, pathlib, re, sys, time, urllib.parse, urllib.request
 ROOT = pathlib.Path(__file__).parent.parent
 CITIES = {  # name, time zone, Wikidata ids of the city limits
@@ -33,13 +33,15 @@ def earns(t, kind):
 THINGS = json.loads(f.read_text()) if (f := ROOT / "scripts/things.json").exists() else {}   # what people have mentioned at each place, from classifier/things.py
 BLOCKED = json.loads(f.read_text()) if (f := ROOT / "scripts/blocked-links.json").exists() else {}   # websites scripts/links.py found taken over or parked
 
-def fetch(slug, ids):
-    f = ROOT / f"data/osm/{slug}.json"
+PLACES = '''nwr["shop"="books"](area.a);nwr["amenity"="cafe"](area.a);nwr["amenity"="library"](area.a);nwr["shop"="games"](area.a);
+nwr["amenity"~"^(bar|pub|biergarten)$"](area.a);nwr["tourism"~"^(museum|gallery)$"](area.a);nwr["shop"="music"](area.a);nwr["leisure"~"^(picnic_table|pitch|table|chess_table)$"]["sport"~"chess"](area.a);
+node["place"~"^(neighbourhood|suburb|quarter)$"]["name"](area.a);'''
+SIGHTS = 'nwr["tourism"~"^(artwork|viewpoint)$"](area.a);nwr["amenity"~"^(fountain|clock|public_bookcase)$"](area.a);'
+def fetch(slug, ids, what=PLACES, into="osm"):
+    f = ROOT / f"data/{into}/{slug}.json"
     if not f.exists():
         area = "(" + "".join(f'area["wikidata"="{i}"]["boundary"="administrative"];' for i in ids) + ")->.a;"
-        q = f'''[out:json][timeout:90];{area}(nwr["shop"="books"](area.a);nwr["amenity"="cafe"](area.a);nwr["amenity"="library"](area.a);nwr["shop"="games"](area.a);
-nwr["amenity"~"^(bar|pub|biergarten)$"](area.a);nwr["tourism"~"^(museum|gallery)$"](area.a);nwr["shop"="music"](area.a);nwr["leisure"~"^(picnic_table|pitch|table|chess_table)$"]["sport"~"chess"](area.a);
-node["place"~"^(neighbourhood|suburb|quarter)$"]["name"](area.a););out center meta;'''
+        q = f"[out:json][timeout:90];{area}({what});out center meta;"
         for host in ("overpass-api.de", "overpass.private.coffee", "overpass-api.de"):
             try:
                 r = urllib.request.Request(f"https://{host}/api/interpreter", urllib.parse.urlencode({"data": q}).encode(), {"User-Agent": "place-build/1.0"})
@@ -61,6 +63,47 @@ def age(e):
     return {"checked": checked[:7]} if checked[:7] >= e["timestamp"][:7] else {"edited": e["timestamp"][:7]}
 assert age({"tags": {"check_date:opening_hours": "2024-05-01"}, "timestamp": "2023-01-02T00:00:00Z"}) == {"checked": "2024-05"}
 assert age({"tags": {"check_date:opening_hours": "soon"}, "timestamp": "2023-01-02T00:00:00Z"}) == {"edited": "2023-01"}
+
+# What a place is, when the map is more exact than "bar" or "museum".
+SORT = {"museum": {"art": "Art museum", "history": "History museum", "local": "Local history museum", "nature": "Nature museum", "science": "Science museum", "technology": "Technology museum", "transport": "Transport museum"},
+        "bar": {"irish": "Irish pub", "tiki": "Tiki bar", "pub": "Pub", "biergarten": "Beer garden"}, "cafe": {"cat": "Cat cafe"},
+        "book": {"comic": "Comic shop", "comics": "Comic shop", "feminist": "Feminist bookstore", "romance": "Romance bookstore", "children": "Children\u2019s bookstore"}}
+FOODS = set("mexican french italian japanese mediterranean vietnamese irish chinese korean indian german thai yemeni spanish turkish greek caribbean georgian colombian argentinian taiwanese ethiopian brazilian cuban guatemalan hawaiian british filipino persian salvadoran peruvian uzbek scandinavian belgian ukrainian russian jamaican haitian senegalese australian lebanese polish portuguese moroccan malaysian indonesian venezuelan".split())
+def details(t, kind):
+    d = {}
+    if kind == "bar" and t.get("lgbtq") == "primary": d["sort"] = "LGBTQ+ bar"
+    elif kind == "book" and t.get("second_hand") == "only": d["sort"] = "Used bookstore"
+    elif sort := next((SORT[kind][v] for k in ("theme", "museum", "books", "amenity") if (v := t.get(k)) in SORT.get(kind, {})), None): d["sort"] = sort
+    if food := [w.strip().capitalize() for w in t.get("cuisine", "").lower().split(";") if w.strip() in FOODS][:2]: d["food"] = food
+    if re.fullmatch(r"-?\d+", t.get("level", "")) and int(t["level"]): d["floor"] = 1 if int(t["level"]) > 0 else -1
+    if t.get("wheelchair") in ("yes", "limited", "no"): d["chair"] = t["wheelchair"]
+    return d
+assert details({"amenity": "pub", "theme": "irish", "cuisine": "irish;burger", "level": "0", "wheelchair": "yes"}, "bar") == {"sort": "Irish pub", "food": ["Irish"], "chair": "yes"}
+assert details({"amenity": "bar", "level": "47"}, "bar") == {"floor": 1} and details({"amenity": "cafe", "level": "-1"}, "cafe") == {"floor": -1}
+
+# Something to look for outside, near a place. Nothing indoors, behind a gate or a ticket, sprayed on last week, or put up in memory of somebody.
+SOLEMN = re.compile(r"(?i)memorial|monument|holocaust|9/11|september 11|victims?|\bwar\b|veterans?|in memory|remembrance|fallen|ghost bike|slave|lynch|massacre|genocide|aids|firefighters?|police|soldiers?|martyr|titanic|cemetery|christ|jesus|virgin|\bour lady|\bsaint\b|\bst\.|confederate|columbus")
+PAID = re.compile(r"(?i)^(edge|one world observatory|summit one vanderbilt|top of the rock|top of the mark|cityscape lounge|hamon tower|central observatory|los angeles temple|foster's pavilion|statue of liberty|free public stargazing|view terrace|kiesza.*|cobra kai.*|.*metro entrance)$")
+UNNAMED = re.compile(r"(?i)^(untitled.*|unknown.*|mural.*?\d*|statue|sculpture|fountain|clock|artwork|public art|art|(the )?little free library.*|lfl.*|free library.*|book ?box|.*charter.*|view ?point|overlook|[\W\d_]+)$")
+ART = {"mural": "mural", "sculpture": "sculpture", "statue": "statue", "mosaic": "mosaic", "installation": "installation", "relief": "relief", "bust": "bust", "stele": None, "graffiti": None}
+def sight(t):
+    """What it is and what it is called, or None when it is no place to send somebody."""
+    if t.get("access") in ("private", "no", "customers", "permit") or t.get("indoor") in ("yes", "room") or t.get("location") in ("indoor", "underground") or t.get("fee") == "yes" or t.get("level", "0") != "0" or t.get("layer", "0").startswith("-"): return None
+    if any(k.startswith(("disused", "abandoned", "was:", "demolished", "removed", "razed")) for k in t) or "historic" in t and t["historic"] != "yes" or "memorial" in t or any(SOLEMN.search(t.get(k, "")) for k in ("name", "description", "inscription", "operator", "note")): return None
+    kind = ART.get(t.get("artwork_type", "artwork").split(";")[0], "artwork" if "artwork_type" not in t else None) if t.get("tourism") == "artwork" else {"viewpoint": "viewpoint", "fountain": "fountain", "clock": "clock", "public_bookcase": "books"}.get(t.get("tourism") if t.get("tourism") == "viewpoint" else t.get("amenity"))
+    name = re.sub("[\"\u201c\u201d]", "", t.get("name:en") or t.get("name", "")).strip()
+    if PAID.match(name): return None
+    return kind and (kind, "" if UNNAMED.match(name) or not 3 <= len(name) <= 60 else name)
+assert sight({"tourism": "artwork", "artwork_type": "mural", "name": "Greetings from Sunnyside"}) == ("mural", "Greetings from Sunnyside") and sight({"amenity": "public_bookcase", "name": "Little Free Library #12"}) == ("books", "")
+assert not sight({"tourism": "artwork", "artwork_type": "statue", "name": "War Memorial"}) and not sight({"tourism": "artwork", "artwork_type": "graffiti"}) and not sight({"tourism": "artwork", "indoor": "yes"})
+def around_here(slug, ids, places, raw):
+    """The sights within a short walk of any place. A sculpture beside a museum may need a ticket, so it is left out."""
+    museums, out = [(c["lon"], c["lat"]) for e in raw if e["tags"].get("tourism") == "museum" for c in [e.get("center", e)]], []
+    for e in fetch(slug, ids, SIGHTS, "near"):
+        c = e.get("center", e); at = (c["lon"], c["lat"]); s = sight(e["tags"])
+        if s and not any(km(at, middle) < reach for middle, reach in TICKETED) and any(km(at, p["at"]) < .3 for p in places) and not (s[0] not in ("viewpoint", "books") and any(km(at, m) < .1 for m in museums)): out.append([*s, round(at[0], 5), round(at[1], 5)])
+    f = ROOT / f"static/places/{slug}-near.json"; f.write_text(json.dumps(sorted(out), ensure_ascii=False, separators=(",", ":")))
+    print(f"         {len(out)} sights {dict(collections.Counter(s[0] for s in out).most_common())}, {sum(bool(s[1]) for s in out)} named, {f.stat().st_size // 1024} KB")
 
 # Postcodes say which borough a neighborhood is in. No other city here needs it.
 BOROUGH = {"100": "Manhattan", "101": "Manhattan", "102": "Manhattan", "103": "Staten Island", "104": "The Bronx", "112": "Brooklyn", "110": "Queens", "111": "Queens", "113": "Queens", "114": "Queens", "116": "Queens"}
@@ -91,6 +134,8 @@ def chess(raw):
 
 # The middle of each airport's terminals inside these city limits, and how far they reach in km. Nobody walks in past security.
 AIRPORTS = [((-73.7825, 40.6440), 1.1), ((-73.8726, 40.7740), 1.05), ((-87.9060, 41.9780), 1.4), ((-87.7405, 41.7868), .6), ((-118.4040, 33.9430), 1.0), ((-71.0180, 42.3660), .9), ((-75.2430, 39.8760), 1.1)]
+# Zoos, islands and studios where the art is behind a ticket, a boat or a guard.
+TICKETED = [((-122.5030, 37.7332), .4), ((-73.9718, 40.7678), .12), ((-74.0445, 40.6892), .3), ((-74.0170, 40.6890), .6), ((-118.3190, 34.0840), .2), ((-122.3520, 47.6685), .42), ((-73.9750, 40.5740), .2), ((-118.5650, 34.0455), .3), ((-118.3550, 34.1380), .6), ((-73.9630, 40.6685), .3)]
 def airside(at): return any(km(at, middle) < reach for middle, reach in AIRPORTS)
 
 def build(slug, name, zone, ids):
@@ -119,6 +164,7 @@ def build(slug, name, zone, ids):
         if kind in ("museum", "gallery") and t.get("fee") in ("yes", "no"): p["fee"] = t["fee"]
         if t.get("outdoor_seating", "no") != "no": p["out"] = 1
         if t.get("internet_access") in ("wlan", "yes", "wifi"): p["wifi"] = 1
+        p |= details(t, kind)
         if p["id"] in THINGS: p["has"] = THINGS[p["id"]][:8]
         out.append(p)
     out += chess(raw)
@@ -132,6 +178,7 @@ def build(slug, name, zone, ids):
         if abs(n[k] - before) > max(3, before * .05): raise SystemExit(f"{slug}: {before} of {k} became {n[k]}. Look at why, then delete {f} to go on.")
     where = boroughs(raw, areas) if slug == "nyc" else {}
     f.write_text(json.dumps({"areas": [[n, *a, *([where[n]] if where else [])] for n, a in sorted(areas.items())], "places": sorted(out, key=lambda p: p["name"].lower())}, ensure_ascii=False, separators=(",", ":")))
+    around_here(slug, ids, out, raw)
     xs, ys = sorted(p["at"][0] for p in out), sorted(p["at"][1] for p in out); k = len(out) // 100   # the frame ignores the farthest 1% on each side
     print(f"{slug:8} {len(out):5} places {dict(n)} | {len(areas)} areas, {sum('area' in p for p in out) / len(out):.0%} placed | hours {sum('hours' in p for p in out) / len(out):.0%} | {f.stat().st_size // 1024} KB")
     return {"slug": slug, "name": name, "zone": zone, "frame": [[xs[k], ys[k]], [xs[-1 - k], ys[-1 - k]]], "places": len(out)}

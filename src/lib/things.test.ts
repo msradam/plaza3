@@ -43,7 +43,8 @@ test('it says what was mentioned and what the map lists, apart', () => {
 	assert.equal(mentioned(p('a', 'cafe', { has: ['cat', 'fire', 'couch'] }), ['fire']), 'People have mentioned a fireplace, a cat, and couches or armchairs.');
 	assert.equal(mentioned(p('a', 'cafe')), '');
 	assert.equal(mentioned(p('a', 'cafe', { has: ['nonsense'] })), '');
-	assert.equal(mapped({ out: 1, wifi: 1 }), 'Seats outside. Wifi.');
+	assert.equal(mapped({ out: 1, wifi: 1, food: ['Mexican'] }), 'Seats outside. Wifi. Mexican food.');
+	assert.ok(holds({ chair: 'yes' }, 'chair') && !holds({ chair: 'limited' }, 'chair'));
 });
 test('wishes for a thing are read, refused and answered', () => {
 	const things = (s: string) => ask(s).things.join(' '), without = (s: string) => ask(s).without.join(' ');
@@ -52,6 +53,7 @@ test('wishes for a thing are read, refused and answered', () => {
 	assert.equal(things('coffee outside with my dog'), 'dogs yard');
 	assert.equal(things('it is cold outside'), '');
 	assert.equal(things('good wifi'), 'wifi');
+	assert.equal(things('a wheelchair accessible cafe'), 'chair');
 	assert.equal(without('no cats please'), 'cat');
 	assert.equal(things('no cats please'), '');
 	const all = [p('plain', 'cafe'), p('warm', 'cafe', { has: ['fire'] }), p('cat', 'cafe', { has: ['cat'] }), p('pub', 'bar', { has: ['fire'] }), p('deck', 'cafe', { out: 1 })];

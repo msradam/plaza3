@@ -21,6 +21,9 @@
 	<h2 id="mentioned">What people have mentioned</h2>
 	<p>A cat, a fireplace, a pool table. We counted words like these in public reviews from 2021 and before, with a fixed list and no AI. A thing is named only when at least three reviews of the same place bring it up, one of them from 2016 or later. It is a hint, not a promise: cats retire and couches wear out. We do not show the reviews, stars or who wrote them. Seats outside and wifi come from OpenStreetMap instead.</p>
 
+	<h2>Things on the way</h2>
+	<p>Murals, sculptures, statues, fountains, clocks, views and little free libraries come from OpenStreetMap too. We name one when it is about three minutes away on foot, measured in a straight line. We leave out memorials and anything we know is indoors or behind a ticket. Murals get painted over, so it may be gone. Wheelchair access, stairs and kinds of food are also as the map lists them, so check with the place if it matters.</p>
+
 	<h2>How a place earns its dot</h2>
 	<p>Anybody can walk in, sit down and stay, without booking or belonging. We work that out from OpenStreetMap, so takeaway counters, chains, schools, members’ clubs and airports are left out, though a few mistakes will slip through. Many bars are 21 and over, and some museums charge, so the card says so. Outdoor chess tables are on the map but never picked, because nobody lists their hours.</p>
 

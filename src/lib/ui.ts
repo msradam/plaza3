@@ -40,8 +40,11 @@ export const REASONS = {
 
 export const KINDS: Record<Kind, string> = { book: 'Bookstore', cafe: 'Cafe', library: 'Library', game: 'Game cafe', bar: 'Bar', museum: 'Museum', gallery: 'Gallery', music: 'Record store', chess: 'Outdoors' };
 /** What to know before going in, when there is something. */
-export const heads = ({ kind, fee }: Pick<Place, 'kind' | 'fee'>): string =>
-	kind === 'bar' ? 'May be 21 and over.' : fee === 'yes' ? 'Entry costs money.' : fee === 'no' ? 'Free to enter.' : kind === 'museum' ? 'Entry may cost money.' : '';
+export const heads = ({ kind, fee, floor, chair }: Pick<Place, 'kind' | 'fee' | 'floor' | 'chair'>): string => [
+	kind === 'bar' ? 'May be 21 and over.' : fee === 'yes' ? 'Entry costs money.' : fee === 'no' ? 'Free to enter.' : kind === 'museum' ? 'Entry may cost money.' : '',
+	floor && (floor > 0 ? 'Upstairs.' : 'Downstairs.'),
+	chair && { yes: 'Wheelchair access.', limited: 'Some wheelchair access.', no: 'No wheelchair access.' }[chair]
+].filter(Boolean).join(' ');
 
 /** The sentences of a note, exactly as written, so that one can go on the cover. */
 export const sentences = (body: string): string[] => (body.match(/[^.!?…\n]+[.!?…]*["'”’)]*/g) ?? []).map((s) => s.trim()).filter((s) => [...s].length >= 2);
@@ -117,7 +120,7 @@ const ended = (s: string) => (/[.!?…]["'”’)]?$/.test(s) ? s : `${s}.`);
 /** "Friday evening. I asked what everyone was playing." */
 export const beginning = (s: Pick<Story, 'started' | 'day' | 'part'>): string =>
 	[when(s), s.started].filter((x): x is string => !!x).map(ended).join(' ');
-export const about = (p: Place): string => [KINDS[p.kind], p.area].filter(Boolean).join(', ');
+export const about = (p: Place): string => [p.sort ?? KINDS[p.kind], p.area].filter(Boolean).join(', ');
 
 /** Every note this page can show, newest first. Once a note is public, the public copy stands in for the one kept here. */
 export const together = (mine: Mine[], approved: Story[]): (Story | Mine)[] =>

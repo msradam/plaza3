@@ -57,7 +57,7 @@
 			<p class="plan" dir="auto">{pocket ? 'Your little plan' : label}</p>
 		</div>
 		<h1 tabindex="-1" data-focus dir="auto" class={{ long: text.length > 70 }}>{text}</h1>
-		<p class="by">{by}</p>
+		<div class="by"><p>{by}</p>{#await import('./Nearby.svelte') then { default: Nearby }}<Nearby {place} />{/await}</div>
 		<div class="art"><Art {drawing} /></div>
 	</div>
 	<div class="step">
