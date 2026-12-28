@@ -58,7 +58,7 @@ export function parseWeek(raw: string): Span[][] | null {
 	return week.some((d) => d.length) ? week : null;
 }
 
-function clock(minute: number): string {
+export function clock(minute: number): string {
 	const m = minute % DAY;
 	if (m === 0) return 'midnight';
 	if (m === 720) return 'noon';

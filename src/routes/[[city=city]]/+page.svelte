@@ -7,7 +7,7 @@
 	import Cities from '#lib/Cities.svelte';
 	import { grave, loadReader, NOTHING, only, suited, type Lean, type Moods } from '#lib/mood.ts';
 	import { MOMENT_KEYS, MOMENTS, type Eight } from '#lib/moments.ts';
-	import { check, doors, isHoliday, openLikely } from '#lib/opening.ts';
+	import { check, cityTime, clock, doors, isHoliday, openLikely } from '#lib/opening.ts';
 	import { holds } from '#lib/things.ts';
 	import { pickTry, trying } from '#lib/tries.ts';
 	import {
@@ -61,7 +61,7 @@
 	snapshot({
 		id: 'wish',
 		capture: () => ({ wish, typed, dealt, tried, because, close, chip }),
-		restore: (was) => { if (!wish && !dealt.length) ({ wish, typed, dealt, tried = [], because, close = false, chip = null } = was); }
+		restore: (was) => { chip = was.chip; if (!wish && !dealt.length) ({ wish, typed, dealt, tried = [], because, close = false } = was); }
 	});
 	/** True when nothing was left after what they said no to. */
 	let picky = $state(false);
@@ -143,10 +143,12 @@
 		const s = all.find((x) => x.id === story?.joins), p = s && places.get(s.place_id);
 		return s && p ? { href: `${ROOT}?story=${s.id}`, says: `It followed “${headline(s)}” ${p.id === place?.id ? 'here' : `at ${p.name}`}` } : undefined;
 	});
+	/** Those, and their own that nobody has checked yet. */
+	const around = $derived(all.filter((s) => places.has(s.place_id)));
 	/** What the notes are, in words that are true of the ones there are. */
 	const intro = $derived.by(() => {
-		const madeUp = local.filter((s) => s.example).length;
-		return local.length > madeUp ? { title: 'Left for the next person', line: madeUp ? 'Some are examples we made up, and they are marked.' : '' } : { title: 'What people could leave here', line: 'plaza³ made these up, to show what a note looks like.' };
+		const madeUp = around.filter((s) => s.example).length;
+		return around.length > madeUp ? { title: 'Left for the next person', line: madeUp ? 'Some are examples we made up, and they are marked.' : '' } : { title: 'What people could leave here', line: 'plaza³ made these up, to show what a note looks like.' };
 	});
 	/** Something small to do at one place: ours, or what a note says somebody did. */
 	const card = $derived.by(() => {
@@ -325,7 +327,7 @@
 		keepPlans(plans);
 		if (view === 'card') await goto(ROOT);
 		else await refocus('main [data-focus]');
-		said = 'That plan is finished';
+		said = 'That plan is gone';
 	}
 	/** Opens a string, and brings both its ends clear of the panel. */
 	async function follow(id: string) {
@@ -588,14 +590,15 @@
 			</section>
 		{/if}
 		{#if mood && order && !fits.length}<p class="quiet nothing">{asks.kinds.length && !asks.kinds.some((k) => ['cafe', 'book', 'library', 'game'].includes(k)) ? 'We have no moods for those, but the button above looks for one.' : `Nothing we would guess for that is open now.${starters.length ? ' The button above looks further.' : ''}`}</p>{/if}
-		{#if !mood && starters.length}
+		{#if !(mood && order) && starters.length}
 			<section class="fits" aria-labelledby="starters">
 				<h2 id="starters">{started.open} around {CITY.name}</h2>
 				<p class="quiet">Each with a little thing to try. {started.check}</p>
 				<Rows rows={errands(starters, madeAt)} />
 			</section>
 		{/if}
-		{#if local.length}
+		{#if !mood && placesDone && !starters.length && !isHoliday(now)}<p class="quiet nothing">It’s {clock(cityTime(now).minute)} in {CITY.name}, and we know of little that stays open for long. Another city may be awake.</p>{/if}
+		{#if around.length}
 			<h2 class="intro">{intro.title}</h2>
 			{#if intro.line}<p class="quiet">{intro.line}</p>{/if}
 		{/if}
@@ -603,8 +606,9 @@
 		<h1 tabindex="-1" data-focus>Saved</h1>
 	{:else if view === 'none'}
 		<div class="empty lost" role="alert">
-			<h1 tabindex="-1" data-focus>{picky ? 'Nothing else is open right now, apart from what you said no to.' : shut && !isHoliday(now) ? `Nothing in ${shut} is open right now, as far as we know.` : isHoliday(now) ? 'It’s a holiday, so we can’t be sure what is open.' : 'Nothing is open right now, as far as we know.'}</h1>
-			<div class="row"><a class="pill" href="{ROOT}?view=map">Browse places anyway</a><a class="pill white" href="{ROOT}?view=near">Try another area</a></div>
+			<h1 tabindex="-1" data-focus>{picky ? 'Nothing else is open right now, apart from what you said no to.' : shut && !isHoliday(now) ? `We know of nothing in ${shut} that stays open long enough right now.` : isHoliday(now) ? 'It’s a holiday, so we can’t be sure what is open.' : 'We know of nothing that stays open long enough right now.'}</h1>
+			<p>It’s {clock(cityTime(now).minute)} in {CITY.name}.</p>
+			<div class="row"><a class="pill" href="{ROOT}?view=map">Browse places anyway</a>{#if shut}<a class="pill white" href="{ROOT}?view=near">Try another area</a>{:else}<Cities />{/if}</div>
 		</div>
 	{:else if view === 'map'}
 		<h1 class="sr" tabindex="-1" data-focus>Map</h1>
@@ -744,7 +748,7 @@
 	<ul class="key">
 		<li><i style:background="#6a5b8f"></i>Open, or hours not listed</li>
 		<li><i style:background="#c3bad6"></i>{PALE}</li>
-		{#if local.length}<li><i class="note"></i>{local.every((s) => s.example) ? 'Notes, all made-up examples' : local.some((s) => s.example) ? 'Notes, some made-up examples' : 'Notes'}</li>{/if}
+		{#if around.length}<li><i class="note"></i>{around.every((s) => s.example) ? 'Notes, all made-up examples' : around.some((s) => s.example) ? 'Notes, some made-up examples' : 'Notes'}</li>{/if}
 		{#if threads.length}<li><i class="thread"></i>Joins two real notes</li>{/if}
 	</ul>
 {/snippet}
@@ -794,6 +798,8 @@
 	.key .note { width: 20px; height: 20px; background: linear-gradient(90deg, #ff6a45 50%, var(--pink) 50%); }
 	.key .thread { width: 22px; height: 4px; border-radius: 9px; background: var(--ink); }
 	.key + .link { margin-top: 6px; }
+	/* The map stays light under a dark contrast theme, so its marks stay on white here too. */
+	@media (forced-colors: active) { .key i { outline: 3px solid #fff; background-clip: padding-box; } }
 	.strings { position: absolute; z-index: 2; left: 16px; bottom: 40px; width: min(320px, calc(100% - 32px)); max-height: calc(100% - 232px); overflow: auto; padding: 16px; border-radius: 24px; background: #fff; }
 	.strings h2 { font-size: 24px; }
 	.strings .link { display: flex; text-align: left; }
@@ -821,6 +827,8 @@
 	.empty p { max-width: 16em; text-wrap: balance; font-size: 30px; font-weight: 750; line-height: 1.06; letter-spacing: -0.025em; }
 	.lost { margin: 18px var(--edge); }
 	.lost h1 { max-width: 9em; font-size: 38px; }
+	.lost p { font-size: 20px; font-weight: 600; letter-spacing: 0; }
+	.lost :global(.cities summary) { background: #fff; }
 	.home > h2 { margin: 36px 0 8px; }
 	.home > h2 + :global(ul), .home > .empty { margin-top: 18px; }
 	.trouble { display: grid; justify-items: start; gap: 12px; margin: 0 0 24px; font-weight: 600; }
@@ -835,11 +843,14 @@
 	footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; padding: 0 var(--edge) 28px; color: var(--quiet); }
 	footer .link { color: var(--ink); }
 	@media (max-width: 899px) { .hero { grid-template: none / minmax(0, 1fr); gap: 24px; } .hero > :global(.wish) { grid-area: auto; } .hero > .also { padding-bottom: 0; } }
+	/* Too narrow for the words, the button and the drawing side by side. */
+	@media (max-width: 799px) {
+		.empty:has(.art) { grid-template: none / minmax(0, 1fr); gap: 14px; }
+		.empty .art { grid-area: auto; justify-self: stretch; height: 170px; margin: 0; }
+	}
 	@media (max-width: 1099px) { .blanks { grid-template-columns: 1fr 1fr; } .blanks div:first-child { grid-column: 1 / -1; } }
 	@media (max-width: 599px) {
 		.home { padding-top: 8px; }
-		.empty:has(.art) { grid-template: none / minmax(0, 1fr); gap: 14px; }
-		.empty .art { grid-area: auto; justify-self: stretch; height: 170px; margin: 0; }
 		.find, .strings { width: calc(100% - 32px); }
 		.hello { display: contents; }
 		.hello h1 { font-size: clamp(36px, 11.4vw, 52px); }

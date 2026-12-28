@@ -36,7 +36,7 @@ test('a cover looks the same every time, and suits its kind', () => {
 	// Nothing red on orange or yellow on yellow, whether the paint was asked for or not.
 	for (const kind of Object.keys(KINDS) as Kind[]) for (let i = 0; i < 60; i++) for (const tint of [undefined, '#ffcf45', '#cdbbff']) {
 		const { paint, drawing } = look(kind, `m${i}`, tint);
-		assert.ok(!/^#ff(6a|cf)45$/.test(paint) || !/many|mugs|tall|board|pictures/.test(drawing), `${kind}: ${drawing} on ${paint}`);
+		assert.ok(!/^#ff(6a|cf)45$/.test(paint) || !/many|mugs|tall|board|pictures/.test(drawing) && !(paint === '#ffcf45' && drawing === 'cup and notebook'), `${kind}: ${drawing} on ${paint}`);
 		assert.ok(paint !== '#ff6a45' || !/two seats|^dice|lamp/.test(drawing), `${kind}: ${drawing} on orange`);
 	}
 	for (let i = 0; i < 50; i++) assert.match(look('library', `s${i}`).drawing, /book|lamp|stack/);
@@ -49,7 +49,7 @@ test('open first, then unknown, then closed, newest first inside each', () => {
 test('contact details are caught, ordinary numbers are not', () => {
 	for (const s of ['write to me@home.net', 'call (212) 555-0142 ok', 'call 212.555.0142', '+1 212 555 0142', 'see my-shop.nyc now', 'www.x', 'http://x', 'FOO.COM', 'bit.ly/abc', 't.me/someone', 'find me @someone'])
 		assert.ok(hasContact(s), s);
-	for (const s of ['212/555/0100', '212\u2013555\u20130100', '212\u00a0555\u00a00100', 'snailband.co']) assert.ok(hasContact(s), s);
+	for (const s of ['212/555/0100', '212\u2013555\u20130100', '212\u00a0555\u00a00100', 'snailband.co', '212/555-0100', '030/12345678', '212 / 555 / 0100', '06/12/34/56/78']) assert.ok(hasContact(s), s);
 	for (const s of ['We met @ 7.', 'From 1998 to 2004, then 2011', 'I sat down.Nobody minded.', '9 to 5, table 12', 'He commented. Community!', 'It was 50.5/50 and/or luck', 'We met 12/24/2026 10 pm', '8/10 9/10 10/10 7/10', 'J.Co donuts', 'We left.Co-workers waved.']) assert.ok(!hasContact(s), s);
 });
 test('a followed link sets the place, and a pick by hand survives reload and Back', () => {
@@ -291,6 +291,9 @@ test('a deal stays close, leaves time, and never gives what was refused', () => 
 	assert.equal(says(one, { mood: 'playful_mood', order: ['x', 'y', 'z', 'in'] }), '', 'a place that suits a mood less than most is not said to suit it');
 	assert.equal(says(one, { kinds: ['game', 'library'] }), 'We have no game cafes in New York. We found no libraries open right now. Here is a cafe instead.');
 	assert.equal(says(one, { from: [-73.95, 40.81] }), 'A cafe 0.2 miles from you.');
+	const vague = (from: [number, number]) => reason(deal(one, now, { from })!, { city: 'New York', has: new Set(['cafe']), rough: true });
+	assert.equal(vague([-73.95, 40.81]), 'A cafe near you.');
+	assert.match(vague([-73.95, 40.91]), /^A cafe about [67] miles from you\.$/);
 	assert.equal(says([all[4], ...one], { areas: [HARLEM], refused: ['cafe'] }), 'Not a cafe, 1.4 miles from Harlem.');
 	assert.equal(says([all[4], ...one], { kinds: ['cafe'], not: ['in'] }), 'You have seen the cafes open right now. Here is a bookstore instead.');
 });

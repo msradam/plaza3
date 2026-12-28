@@ -26,9 +26,11 @@ export function openFirst<T extends { place: Place }>(items: T[], now: Date): T[
 	return items.map((item) => ({ item, r: rank(item) })).sort((a, b) => a.r - b.r).map((x) => x.item);
 }
 
+/** "12/24/2026" or "9/10", by itself. */
+const DATE = /(?<![0-9/])[0-9]{1,2}\/[0-9]{1,2}(?:\/(?:20)?[0-9]{2})?(?![0-9/-])/g;
 /** Emails, phone numbers, web addresses and handles. The database checks most of these again. */
 export const hasContact = (body: string): boolean =>
-	/https?:\/\/|www\./i.test(body) || /[^\s@]+@[^\s@]+\.[a-z]{2,}/i.test(body) || /([0-9][ ().+\u00a0\u202f\u2010-\u2015-]*){10}|\b[0-9]{3}\/[0-9]{3}\/[0-9]{4}\b/.test(body)
+	/https?:\/\/|www\./i.test(body) || /[^\s@]+@[^\s@]+\.[a-z]{2,}/i.test(body) || /([0-9][ ().+/\u00a0\u202f\u2010-\u2015-]*){10}/.test(body.replace(DATE, ', '))
 	|| /(^|[\s(])@[a-z0-9_.]{2,}/i.test(body) || /\b[a-z0-9-]+\.[a-z]{2,}\/\S/i.test(body)
 	|| /\b[a-z0-9-]+\.(com|net|org|info|io|shop|xyz|ru|nyc|app)\b/i.test(body) || /[A-Za-z0-9-]{2}\.co\b(?!-)/.test(body);
 
@@ -100,7 +102,7 @@ export const MOOD_LOOK: Record<Eight, { paint: string; drawing: Drawing }> = {
 /** Things partly made of the paint behind them, which would lose a chair or half a mug to it. */
 const MELTS: Record<string, Drawing[]> = {
 	'#ff6a45': ['two seats', 'many seats', 'mugs', 'tall drink', 'dice', 'board', 'lamp', 'pictures'],
-	'#ffcf45': ['many seats', 'mugs', 'tall drink', 'cup and dice', 'board', 'pictures']
+	'#ffcf45': ['many seats', 'mugs', 'tall drink', 'cup and dice', 'cup and notebook', 'board', 'pictures']
 };
 // Any seed works. This one spreads the paints well over the first stories.
 const SEED = 1253118;
@@ -395,7 +397,7 @@ const BIG = new Set(['Central Park', 'Prospect Park', 'Griffith Park', 'Golden G
 /** Why this place, naming only what had a part in choosing it. Empty when nothing they said did. */
 export function reason({ place, kind, mood, area, far, missing, spent, things, lacking, nowhere, barred, gone, spurned, able }: Dealt, { kinds = [], refused = [], borough, mood: felt, city, has, rough }: Pick<Want, 'kinds' | 'refused' | 'borough' | 'mood'> & { city: string; /** The device only knew roughly where they are, so a distance would be made up. */ rough?: boolean; /** The kinds this city has at all. */ has: Set<Kind> }): string {
 	const by = area ? `near ${the(area)}` : far !== undefined ? 'near you' : borough ? inside(borough.name) : 'right now';
-	const where = far === undefined ? (borough ? inside(borough.name) : '') : area && far <= (BIG.has(area) ? 2 : 1) ? place.area === area ? inside(area) : `near ${the(area)}` : rough && !area ? 'near you' : far < 0.1 ? 'right by you' : `${far.toFixed(1)} miles from ${area ? the(area) : 'you'}`;
+	const where = far === undefined ? (borough ? inside(borough.name) : '') : area && far <= (BIG.has(area) ? 2 : 1) ? place.area === area ? inside(area) : `near ${the(area)}` : rough && !area ? (far < 2 ? 'near you' : `about ${Math.round(far)} miles from you`) : far < 0.1 ? 'right by you' : `${far.toFixed(1)} miles from ${area ? the(area) : 'you'}`;
 	const none = missing.filter((k) => !has.has(k)), shut = missing.filter((k) => has.has(k)), names = (some: Kind[]) => either(some.map((k) => MANY[k]));
 	const no = kinds.length ? `no ${names(kinds)}` : 'nowhere', wanted = (some: string[]) => called(some).replace('dogs being welcome', 'a welcome for dogs'), both = wanted([...things, ...lacking]);
 	const short = gone ? `You have seen the ${kinds.length ? names(kinds) : 'places'} with ${both} open ${by}.`

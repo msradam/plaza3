@@ -323,7 +323,7 @@ test('what is said out loud about a finished plan stays long enough to hear', as
 	await page.getByRole('button', { name: 'Finish with this plan' }).click();
 	await expect(page.locator('form.wish')).toBeVisible();
 	await page.waitForTimeout(400);
-	await expect(page.locator('main > .sr')).toHaveText('That plan is finished');
+	await expect(page.locator('main > .sr')).toHaveText('That plan is gone');
 });
 test('a double tap makes no plan, and a reload keeps what was asked for', async ({ page }) => {
 	await open(page);
@@ -450,6 +450,45 @@ test('a mood picked from the row holds for the next place too', async ({ page })
 	await expect(page.locator('main')).not.toContainText('good for a laugh');
 });
 
+test('a card found again with Back still knows its mood', async ({ page }) => {
+	await open(page);
+	await page.getByRole('link', { name: 'Laugh', exact: true }).click();
+	await page.waitForURL(/moment=/);
+	await page.getByRole('button', { name: 'Surprise me', exact: true }).click();
+	await expect(page.locator('main')).toContainText('good for a laugh');
+	const card = page.url();
+	// The name in the header is hidden on a phone's card, and works all the same.
+	await page.locator('header a').first().evaluate((a: HTMLElement) => a.click());
+	await page.waitForURL((u) => u.search === '');
+	await page.locator('.fits a[href*="go="]').first().click();
+	await page.waitForURL(/go=/);
+	await page.goBack();
+	await page.waitForURL((u) => u.search === '');
+	await page.goBack();
+	await page.waitForURL(card);
+	await page.waitForTimeout(500);
+	await page.getByRole('button', { name: 'Try another place' }).click();
+	await expect(page).not.toHaveURL(card);
+	await expect(page.locator('main')).toContainText('good for a laugh');
+});
+test('the city menu opens where there is room for all of it', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 650 });
+	await open(page);
+	await page.locator('.cities summary').click();
+	for (const name of ['New York', 'Philadelphia']) await expect(page.locator('.cities').getByRole('link', { name })).toBeInViewport({ ratio: 1 });
+});
+test('late at night the page says what time it is there, and offers another city', async ({ page }) => {
+	await page.clock.setFixedTime(new Date('2027-01-27T01:25:00-05:00'));
+	const places = page.waitForResponse(/\/places\/boston\.json$/);
+	await page.goto('/boston');
+	await places;
+	await expect(page.locator('.nothing')).toContainText('It’s 1:25 am in Boston and Cambridge');
+	await page.getByRole('button', { name: 'Surprise me', exact: true }).click();
+	await expect(page.locator('.lost')).toContainText('We know of nothing that stays open long enough right now.');
+	await expect(page.locator('.lost')).toContainText('It’s 1:25 am');
+	await page.locator('.lost summary').click();
+	await expect(page.locator('.lost').getByRole('link', { name: 'Seattle' })).toBeInViewport();
+});
 test('a holiday goes by the usual hours and says to check them', async ({ page }) => {
 	await page.clock.setFixedTime(new Date('2027-01-18T14:00:00-05:00'));
 	const places = page.waitForResponse(/\/places\/nyc\.json$/);

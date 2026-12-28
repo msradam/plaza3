@@ -105,7 +105,7 @@
 	<div class="done">
 		<a class="pill white back" href={ROOT} onclick={onback}>Back</a>
 		<h1 id="tell-title" tabindex="-1" data-focus>Thank you</h1>
-		<p>Your note appears after a quick check. {kept ? 'Until then, only this browser shows it, on the place’s page.' : 'This browser could not keep a copy for you.'}</p>
+		<p>Your note appears after a quick check. {kept ? 'Until then, only this browser shows it.' : 'This browser could not keep a copy for you.'}</p>
 		<Feed items={covers} {now} href={storyHref} />
 		<div class="map"><MapView {places} {areas} stories={covers.map((c) => c.story!)} focus={covers.map((c) => c.place)} /></div>
 	</div>
