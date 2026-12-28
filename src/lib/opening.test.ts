@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { visit } from './city.ts';
 import { check, dated, doors, holiday, hoursOf, openFor, opening, openLikely, parseWeek } from './opening.ts';
 
 // December 2026 in New York is five hours behind UTC. The 21st is a Monday.
@@ -114,4 +115,23 @@ test('on a holiday the usual hours are a guess, and say so', () => {
 	const late = { kind: 'bar', hours: 'Mo-Su 17:00-02:00' } as const, past = (day: number) => new Date(`2027-01-${day}T00:30:00-05:00`);
 	assert.deepEqual([18, 19].map((d) => hoursOf(late, past(d))), ['Open now, until 2 am', 'Usually open until 2 am. Holiday hours may differ, so check before you go.']);
 	assert.ok(check(past(18)).startsWith('It’s a holiday'));
+	// Some write the end of the night under the next day. It is still the same night.
+	const split = { kind: 'bar', hours: 'Mo-Su 00:00-02:00,11:00-24:00' } as const;
+	assert.equal(doors(split, new Date('2027-01-17T21:30:00-05:00')).says, 'Open until 2 am');
+	assert.equal(doors(split, past(18)).says, 'Open until 2 am');
+	assert.equal(doors(split, past(19)).says, 'Usually open until 2 am');
+});
+test('Chicago’s libraries close on two days that others do not keep', () => {
+	const books = { kind: 'library', hours: 'Mo-Sa 09:00-17:00' } as const, on = (s: string) => new Date(`2027-${s}:00-06:00`);
+	assert.ok(doors(books, on('02-12T12:00')).open, 'nowhere else');
+	visit('chicago');
+	try {
+		for (const day of ['02-12', '03-01']) {
+			assert.deepEqual(doors(books, on(`${day}T12:00`)), { says: 'Closed on holidays, as far as we know', open: false, guess: false });
+			assert.equal(openLikely(books, on(`${day}T12:00`)), null);
+		}
+		assert.equal(doors(books, on('02-11T21:00')).says, 'Closed now. A holiday is coming, so hours may differ');
+		assert.equal(doors(books, on('02-13T12:00')).says, 'Open until 5 pm');
+		assert.equal(doors({ ...books, kind: 'cafe' }, on('02-12T12:00')).says, 'Open until 5 pm', 'a cafe does not close for it');
+	} finally { visit('nyc'); }
 });

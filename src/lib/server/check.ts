@@ -1,5 +1,6 @@
 import { MOMENT_KEYS } from '../moments.ts';
-import { hasContact, PARTS, REASONS } from '../ui.ts';
+import { hasContact, PARTS } from '../ui.ts';
+import { REASONS } from '../reasons.ts';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const PLACE = /^[nwr][0-9]{1,15}$/;

@@ -3,7 +3,8 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { prefersReducedMotion } from 'svelte/motion';
-	import { CALM, grave, listen, loadReader, loadWords, only, settle, type Lean } from './mood.ts';
+	import { grave } from './grave.ts';
+	import { CALM, listen, loadReader, loadWords, only, settle, type Lean } from './mood.ts';
 	import { MOMENTS, type Eight } from './moments.ts';
 	import { within, type Area, type Place } from './data.ts';
 	import { MOOD_LOOK } from './ui.ts';

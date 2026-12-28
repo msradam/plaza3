@@ -9,7 +9,8 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: #fff; color: var(--ink); font: 450 17px/1.35 'Gabarito Variable', system-ui, sans-serif; }
+/* Arial is as wide as ours, so nothing wraps differently before ours has come. */
+body { margin: 0; background: #fff; color: var(--ink); font: 450 17px/1.35 'Gabarito Variable', Arial, system-ui, sans-serif; }
 h1, h2, p, ul, figure, fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 h1, h2 { font-weight: 800; letter-spacing: -0.03em; line-height: 1; overflow-wrap: anywhere; text-wrap: balance; }
 h2 { font-size: 30px; }

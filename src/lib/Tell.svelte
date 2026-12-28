@@ -5,7 +5,7 @@
 	import { worrying } from './hints.ts';
 	import { CALM, listen, loadReader, loadWords, settle } from './mood.ts';
 	import type { Moment } from './moments.ts';
-	import { hasContact, headline, PARTS, sentences, WEEK, type Draft, type Mine } from './ui.ts';
+	import { follows, hasContact, headline, PARTS, sentences, WEEK, type Draft, type Mine } from './ui.ts';
 	import Art from './Art.svelte';
 	import Cover from './Cover.svelte';
 	import Feed, { type Item } from './Feed.svelte';
@@ -64,6 +64,9 @@
 		return told.flatMap((story) => { const at = places.get(story.place_id); return at ? [{ place: at, story }] : []; });
 	});
 
+	/** Whether the map will ever draw it, by the same rule that draws it. */
+	const joined = $derived(!!left && !!first && follows(first, left));
+
 	/** Files the note under a mood without asking. Following another note means the same kind of thing happened. The guess is made here, in the page. */
 	async function mood(): Promise<Moment> {
 		if (first) return first.moment;
@@ -105,7 +108,7 @@
 	<div class="done">
 		<a class="pill white back" href={ROOT} onclick={onback}>Back</a>
 		<h1 id="tell-title" tabindex="-1" data-focus>Thank you</h1>
-		<p>Your note appears after a quick check. {kept ? 'Until then, only this browser shows it.' : 'This browser could not keep a copy for you.'}{covers.length > 1 ? ' Then a string joins the two on the map.' : ''}</p>
+		<p>Your note appears after a quick check. {kept ? 'Until then, only this browser shows it.' : 'This browser could not keep a copy for you.'}{joined ? ' Then a string joins the two on the map.' : ''}</p>
 		<Feed items={covers} {now} href={storyHref} />
 		<div class="map"><MapView {places} {areas} stories={covers.map((c) => c.story!)} focus={covers.map((c) => c.place)} /></div>
 	</div>

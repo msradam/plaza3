@@ -34,12 +34,6 @@ export const hasContact = (body: string): boolean =>
 	|| /(^|[\s(])@[a-z0-9_.]{2,}/i.test(body) || /\b[a-z0-9-]+\.[a-z]{2,}\/\S/i.test(body)
 	|| /\b[a-z0-9-]+\.(com|net|org|info|io|shop|xyz|ru|nyc|app)\b/i.test(body) || /[A-Za-z0-9-]{2}\.co\b(?!-)/.test(body);
 
-/** Why somebody asks for a story to go, or says a place should not be here. The database has the same two lists. */
-export const REASONS = {
-	story: { wrote: 'I wrote it', about_me: 'It is about me', my_place: 'It is about my business', other: 'Something else' },
-	place: { closed: 'It has closed', booking: 'You have to book or belong', no_seats: 'There is nowhere to sit', other: 'Something else' }
-} as const;
-
 export const KINDS: Record<Kind, string> = { book: 'Bookstore', cafe: 'Cafe', library: 'Library', game: 'Game cafe', bar: 'Bar', museum: 'Museum', gallery: 'Gallery', music: 'Record store', chess: 'Outdoors' };
 /** Whether there is a way in without steps, when the map says. */
 export const access = ({ chair }: Pick<Place, 'chair'>): string => (chair ? { yes: 'Wheelchair access', limited: 'Some wheelchair access', no: 'No wheelchair access' }[chair] : '');
@@ -61,11 +55,13 @@ export function around(body: string, quote: string): [string, string, string] {
 
 /** Two strangers' notes about the same kind of moment in two places, one following the other. Made-up examples and waiting notes never count. */
 export type Pair = { id: string; from: Story; to: Story };
+/** Whether a string can join the two. The same place twice, a made-up example and a mood we could not tell never get one. */
+export const follows = (from: Story, to: Story | Mine): boolean => !from.example && from.place_id !== to.place_id && from.moment === to.moment && to.moment !== 'other';
 export function pairs(all: (Story | Mine)[]): Pair[] {
 	const real = new Map(all.filter((s): s is Story => !('waiting' in s) && !s.example).map((s) => [s.id, s]));
 	return [...real.values()].flatMap((to) => {
 		const from = real.get(to.joins ?? '');
-		return from && from.place_id !== to.place_id && from.moment === to.moment && to.moment !== 'other' ? [{ id: to.id, from, to }] : [];
+		return from && follows(from, to) ? [{ id: to.id, from, to }] : [];
 	});
 }
 
@@ -378,7 +374,7 @@ export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused =
 	const here = things.filter((k) => holds(one.place, k)), play = games(one) && !here.includes('games') ? ['games'] : [], lacking = things.filter((k) => !here.includes(k));
 	const wide = fair.some(named) ? fair.filter(named) : fair, nowhere = lacking.filter((k) => !choose(wide.filter((x) => holds(x.place, k))));
 	// Nobody wants the patio on a January night or the fire in July, unless they asked for one. Somebody who did gets nothing else from pickTry.
-	const { date, minute } = cityTime(now), month = new Date(date).getUTCMonth(), cold = month > 4 && month < 9 ? ['thing-fire'] : (minute >= 1020 || minute < 300) && (month > 9 || month < 3) ? ['thing-yard', 'thing-roof'] : [];
+	const { date, minute } = cityTime(now), month = new Date(date).getUTCMonth(), cold = warmer(now) ? ['thing-fire'] : (minute >= 1020 || minute < 300) && (month > 9 || month < 3) ? ['thing-yard', 'thing-roof'] : [];
 	const something = () => pickTry(one.place, random(), got.mood ? mood : null, [...things, ...play]);
 	let name = something();
 	for (let n = 0; n < 40 && (cold.includes(name) || (n < 12 && tried.includes(name))); n++) name = something();
@@ -415,13 +411,15 @@ export function reason({ place, kind, mood, area, far, missing, spent, things, l
 	return [...sorry, main && `${main[0].toUpperCase()}${main.slice(1)}${missing.length ? ' instead' : ''}.`, ...there, guess].filter(Boolean).join(' ');
 }
 
+/** June to September, when nobody wants to sit by a fire. */
+const warmer = (now: Date): boolean => { const month = new Date(cityTime(now).date).getUTCMonth(); return month > 4 && month < 9; };
 /** A number from 0 up to 1 that is the same for a whole day in this city and different on the next. */
 const today = (now: Date, id = 0): number => ((cityTime(now).date / 86_400_000) * 0.618034 + id * 0.414214) % 1;
 /** Something small to try at a place on the front page, the same one all day, and none that was `told` already. Nothing about a patio, which may be cold. */
 export function daily(place: Place, now: Date, mood: Eight | null = null, told: string[] = []): string {
 	// Not the number that chose the place, or the chosen ones would all get the first thing in the book.
 	let r = ((cityTime(now).date / 86_400_000) * 0.754878 + (Number(place.id.slice(1)) || 0) * 0.56984) % 1, name = pickTry(place, r, mood);
-	for (let n = 0; n < 20 && (told.includes(name) || /^thing-(?:yard|roof|fire)$/.test(name)); n++) name = pickTry(place, (r = (r + 0.37) % 1), mood);
+	for (let n = 0; n < 20 && (told.includes(name) || /^thing-(?:yard|roof)$/.test(name) || (name === 'thing-fire' && warmer(now))); n++) name = pickTry(place, (r = (r + 0.37) % 1), mood);
 	return name;
 }
 /** A few places that are open for a while, one or two of each kind, from all over the city. The same ones all day for as long as they are open, and others tomorrow. */

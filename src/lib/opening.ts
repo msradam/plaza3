@@ -98,8 +98,9 @@ function next(raw: string | undefined, now: Date, usual = false): { week: Span[]
 	// Minutes counted from last midnight, from two days back to nine days on, with touching spans joined.
 	const spans: Span[] = [], unknown: Span[] = [];
 	for (let d = -2; d < 10; d++) {
-		const known = usual || !holiday(date + d * DAY_MS);
-		for (const [a, b] of week[(day + d + 14) % 7]) (known ? spans : unknown).push([a + d * DAY, b + d * DAY]);
+		// "00:00-02:00" under Monday is the end of Sunday night, when Sunday runs up to midnight.
+		const late = week[(day + d + 13) % 7].some(([, b]) => b === DAY), known = (n: number) => usual || !holiday(date + n * DAY_MS);
+		for (const [a, b] of week[(day + d + 14) % 7]) (known(late && a === 0 && b <= 300 ? d - 1 : d) ? spans : unknown).push([a + d * DAY, b + d * DAY]);
 	}
 	const merged: Span[] = [];
 	for (const [a, b] of spans.sort((x, y) => x[0] - y[0])) {
@@ -132,11 +133,18 @@ function shutOn(off: string[], date: number): boolean {
 	// Those with a weekday fall late in the month, except in September and October. November 11 can be a Thursday too.
 	return off.includes(`${month} ${day}`) || ((Number(day) > 14 || month === 'Sep' || month === 'Oct') && off.includes(`${month} ${weekday.slice(0, 2)}`));
 }
+/** Days on which the city's public libraries close and little else does. Chicago's keep Lincoln's Birthday and Pulaski Day. */
+function noBooks({ kind }: Doors, date: number): boolean {
+	const d = new Date(date), month = d.getUTCMonth(), n = d.getUTCDate();
+	return kind === 'library' && CITY.slug === 'chicago' && ((month === 1 && n === 12) || (month === 2 && n < 8 && d.getUTCDay() === 1));
+}
 /** The same, and on a holiday what it would be on any other such day. Libraries close on holidays, and so do places that say so, so those stay null. */
-export const openLikely = (p: Doors, now: Date): number | null => openFor(p.hours, now) ?? (p.kind === 'library' || shutToday(p, now) ? null : openFor(p.hours, now, true));
+export const openLikely = (p: Doors, now: Date): number | null => noBooks(p, cityTime(now).date) ? null : openFor(p.hours, now) ?? (p.kind === 'library' || shutToday(p, now) ? null : openFor(p.hours, now, true));
 /** What every screen says about a place's hours: "Open until 5 pm", or on a holiday "Usually open until 5 pm" with `guess`. `open` is null when there is nothing to go by. */
 export function doors(p: Doors, now: Date): { says: string; open: boolean | null; guess: boolean } {
-	const sure = opening(p.hours, now);
+	const sure = opening(p.hours, now), { date } = cityTime(now), ahead = p.kind === 'library' ? next(p.hours, now) : null;
+	if (p.hours && noBooks(p, date)) return { says: 'Closed on holidays, as far as we know', open: false, guess: false };
+	if (ahead && ahead.start > ahead.minute && ahead.start < Infinity && noBooks(p, date + Math.floor(ahead.start / DAY) * DAY_MS)) return { says: COMING, open: false, guess: false };
 	if (sure) return { says: sure, open: openNow(p.hours, now), guess: false };
 	const usual = opening(p.hours, now, true);
 	if (!usual) return { says: `${p.hours ? 'Hours are unclear' : 'Hours not listed'}. Check before you go`, open: null, guess: false };

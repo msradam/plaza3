@@ -18,7 +18,7 @@ test('it points at the best thing a short walk away', () => {
 	assert.equal(says(north('submarine', 'U', 100)), '', 'nothing we have no words for');
 	assert.equal(closest(here, [north('viewpoint', 'Hill', 100)], true), null, 'no view in the dark');
 	assert.equal(closest({ ...here, has: ['mural'] }, [north('mural', 'Greetings', 100)]), null, 'one mural is enough');
-	assert.deepEqual(['2027-01-20T16:30:00-05:00', '2027-01-20T17:30:00-05:00', '2027-07-20T19:30:00-04:00', '2027-07-20T21:00:00-04:00'].map((t) => night(new Date(t))), [false, true, false, true]);
+	for (const [when, at, is] of [['2026-12-28T15:50:00-05:00', [-71.06, 42.36], false], ['2026-12-28T16:55:00-05:00', [-71.06, 42.36], true], ['2026-12-28T06:20:00-05:00', [-71.06, 42.36], true], ['2026-12-28T07:30:00-05:00', [-71.06, 42.36], false], ['2026-09-10T17:30:00-04:00', [-73.92, 40.745], false], ['2027-07-20T20:15:00-04:00', [-73.92, 40.745], false], ['2027-07-20T21:15:00-04:00', [-73.92, 40.745], true], ['2027-06-21T21:00:00-07:00', [-122.33, 47.61], false], ['2027-01-20T17:00:00-08:00', [-118.24, 34.05], false]] as [string, [number, number], boolean][]) assert.equal(night(new Date(when), at), is, when);
 	assert.match(closest(here, [north('mural', '', 0)])!.href, /query=40\.745,-73\.92$/);
 });
 test('every city has sights that can be named, and most places are near one', () => {

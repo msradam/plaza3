@@ -13,7 +13,7 @@ No account, no ratings, no tracking.
 - **Surprise me** only picks places whose opening hours we can read and that stay open for at least 45 minutes more, or 90 when there is a choice. Places with unclear hours are never picked. On a public holiday it goes by the usual hours, leaves out libraries and places that say they close, and tells you to check first.
 - **Nearby** does the same from where you are standing, usually within a mile. The device is asked where it is only when you press it, or ask for something "near me", and the answer stays in the page.
 - **What are you in the mood for?** The cover repaints itself when it recognizes a mood, and open places that fit light up in a list and on the map. It knows this city's neighborhoods, so "coffee in Harlem" stays within a mile of Harlem when it can, and 18 to 35 landmarks in each, so "a bar near the High Line" works too, and "not a cafe" never gives a cafe. The card then says only what had a part in the choice.
-- **Bars** say that they may be 21 and over, and before five in the afternoon nobody is sent to one without asking. **Museums** say that entry may cost money, unless the map knows. **Outdoor chess tables** are only on the map, since nobody lists their hours.
+- **Bars** say that they may be 21 and over, and between five in the morning and five in the afternoon nobody is sent to one without asking. **Museums** say that entry may cost money, unless the map knows. **Outdoor chess tables** are only on the map, since nobody lists their hours.
 - **Seven cities**, each at its own address, such as `/la`. Opening hours follow that city's clock. A link to a place opens in the right city, and Near me says when you are closer to another one.
 - **The little models** are drawn by `node scripts/sprites.ts` from shapes in that file, into small pixel sheets. The site plays them as pictures, so there is no 3D library to download. They move for about five seconds, or when pointed at, and stay still for people who ask their device for less motion.
 - **Little plans** stay on your device until you finish with them.
@@ -119,23 +119,23 @@ A Google listing is only paired with a place on the map when it is close, has ne
 
 ## Something close by
 
-A card can add "Before or after, find the mural "Greetings from Sunnyside", about 200 feet away". Those are murals, sculptures, statues, fountains, clocks, viewpoints and little free libraries from OpenStreetMap, within about three minutes' walk in a straight line. `scripts/places.py` leaves out memorials, religious figures, graffiti, anything indoors, private or ticketed, and anything beside a museum. The lists are in `static/places/*-near.json` and load only when a place is open on the page.
+A card can add "Before or after, find the mural "Greetings from Sunnyside", about 200 feet away". Those are murals, sculptures, statues, fountains, clocks, viewpoints and little free libraries from OpenStreetMap, within about three minutes' walk in a straight line. `scripts/places.py` leaves out memorials, religious figures, graffiti, anything indoors, private or ticketed, and artwork beside a museum. The lists are in `static/places/*-near.json` and load only when a place is open on the page.
 
 The same script keeps what a place is when the map is more exact ("Tiki bar", "Comic shop"), its food, whether it is upstairs or downstairs, and wheelchair access.
 
 ## Limits
 
-- Seven cities and 7,791 places: 4,153 cafes, 1,991 bars and pubs, 522 libraries, 367 bookshops, 249 galleries, 230 museums, 186 spots with outdoor chess tables, 80 record shops and 13 game cafes, 6 of them in New York.
+- Seven cities and 7,784 places: 4,148 cafes, 1,990 bars and pubs, 522 libraries, 366 bookshops, 249 galleries, 230 museums, 186 spots with outdoor chess tables, 80 record shops and 13 game cafes, 6 of them in New York.
 
   | City | Places | With hours | With moods | With things people mentioned |
   | --- | --- | --- | --- | --- |
-  | New York | 3,421 | 2,358 | 795 | 595 |
-  | Seattle | 1,026 | 880 | 296 | 260 |
-  | Chicago | 907 | 520 | 311 | 199 |
-  | San Francisco | 868 | 578 | 351 | 176 |
-  | Los Angeles | 744 | 406 | 280 | 143 |
+  | New York | 3,419 | 2,356 | 794 | 595 |
+  | Seattle | 1,025 | 879 | 295 | 258 |
+  | Chicago | 907 | 520 | 311 | 198 |
+  | San Francisco | 867 | 577 | 351 | 175 |
+  | Los Angeles | 743 | 405 | 279 | 143 |
   | Boston and Cambridge | 382 | 263 | 129 | 74 |
-  | Philadelphia | 443 | 343 | 137 | 79 |
+  | Philadelphia | 441 | 341 | 135 | 79 |
 
 - 5,341 places list opening hours, and the site can read 5,170 of them. The rest are on the map but are never picked by Surprise me.
 - Late at night few places are open, so the same one can come up again.

@@ -1,4 +1,3 @@
-import { PostgrestClient } from '@aws-amplifygen3/postgrest-js';
 import { CITY } from './city.ts';
 import type { Moods } from './mood.ts';
 import type { Moment } from './moments.ts';
@@ -12,9 +11,6 @@ export type Part = 'morning' | 'afternoon' | 'evening' | 'late';
 export type Story = { id: string; place_id: string; moment: Moment; body: string; quote: string; joins: string | null; example: boolean; created_at: string; started: string | null; day: number | null; part: Part | null };
 /** Nobody should wait on a server that has stopped answering. */
 const soon = () => AbortSignal.timeout(8000);
-
-/** For everybody who is not signed in. The full client asks who you are before each query, and nothing can stop that question if it hangs. */
-export const open = () => new PostgrestClient(new URL('rest', import.meta.env.AMPLIFY_BACKEND_URL).href, { headers: { apikey: import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY } });
 
 /** A file of ours, which gets longer: a thin line is slow, but not broken. */
 export const file = <T>(path: string): Promise<T> => fetch(path, { signal: AbortSignal.timeout(30_000) }).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
@@ -33,19 +29,16 @@ export const loadMoods = (): Promise<Moods | null> => (moods ??= file<Moods>(`/p
 export const NO_NOTES = 'Notes are temporarily unavailable.';
 export const NO_MOODS = 'The moods did not load.';
 export const STORY = 'id,place_id,moment,body,quote,joins,example,created_at,started,day,part';
-export async function loadStories(signal = soon()): Promise<Story[]> {
-	const { data, error } = await open().from('stories')
-		.select(STORY)
-		.eq('status', 'approved').order('created_at', { ascending: false }).limit(500).abortSignal(signal);
-	if (error) throw new Error(NO_NOTES);
-	return data as Story[];
+/** Approved notes, read the way anybody may. A plain request, because the client library was a tenth of the first page. */
+async function notes(rest: string, signal: AbortSignal): Promise<Story[]> {
+	const found = await fetch(new URL(`rest/stories?select=${STORY}&status=eq.approved&${rest}`, import.meta.env.AMPLIFY_BACKEND_URL), { headers: { apikey: import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY }, signal })
+		.then((r) => (r.ok ? r.json() : null)).catch(() => null);
+	if (!found) throw new Error(NO_NOTES);
+	return found;
 }
+export const loadStories = (signal = soon()): Promise<Story[]> => notes('order=created_at.desc&limit=500', signal);
 /** One approved story by its id, for a link to one older than the newest 500. */
-export async function loadStory(id: string, signal = soon()): Promise<Story[]> {
-	if (!/^[0-9a-f-]{36}$/.test(id)) return [];
-	const { data } = await open().from('stories').select(STORY).eq('status', 'approved').eq('id', id).abortSignal(signal);
-	return (data ?? []) as Story[];
-}
+export const loadStory = async (id: string, signal = soon()): Promise<Story[]> => (/^[0-9a-f-]{36}$/.test(id) ? notes(`id=eq.${id}`, signal) : []);
 export type Ask = { id: string; reason: string; note: string | null } & ({ story_id: string } | { place_id: string });
 /** Said when nobody can tell whether it arrived. The id stays the same, so pressing again is safe. */
 export const UNSURE = 'We could not confirm that was sent. Please press again. It will not be saved twice.';

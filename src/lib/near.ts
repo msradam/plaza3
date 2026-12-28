@@ -1,6 +1,5 @@
 import { CITY } from './city.ts';
 import { file, type Place } from './data.ts';
-import { cityTime } from './opening.ts';
 import { miles } from './ui.ts';
 
 /** What it is, its name if it has one, and where. From OpenStreetMap, by scripts/places.py. */
@@ -21,6 +20,10 @@ export function closest(p: Pick<Place, 'name' | 'at' | 'has'>, sights: Sight[], 
 }
 let sights: Promise<Sight[]> | undefined;
 export const warm = (): Promise<Sight[]> => (sights ??= file<Sight[]>(`/places/${CITY.slug}-near.json`).catch(() => (sights = undefined, [])));
-/** Roughly, by the clock and the season. */
-export const night = (now: Date): boolean => { const { date, minute } = cityTime(now), month = new Date(date).getUTCMonth(); return minute < 360 || minute >= (month > 3 && month < 8 ? 1200 : 1020); };
-export const nearby = async (p: Place) => closest(p, await warm(), night(new Date()));
+/** Whether the sun is well down where this is. Good to about a quarter of an hour, which is all a view needs. */
+export function night(now: Date, [lng, lat]: [number, number]): boolean {
+	const rad = Math.PI / 180, day = (now.getTime() - Date.UTC(now.getUTCFullYear(), 0, 1)) / 86_400_000;
+	const tilt = -23.44 * Math.cos(((day + 10) * 2 * Math.PI) / 365) * rad, turn = ((day % 1) * 360 + lng - 180) * rad;
+	return Math.sin(lat * rad) * Math.sin(tilt) + Math.cos(lat * rad) * Math.cos(tilt) * Math.cos(turn) < Math.sin(-3 * rad);
+}
+export const nearby = async (p: Place) => closest(p, await warm(), night(new Date(), p.at));

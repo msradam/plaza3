@@ -11,11 +11,17 @@
 			// Pressed before the page can read what was typed, or ask where they are: that button waits for the page, and after 15 seconds goes on without the words.
 			addEventListener('submit', (e) => {
 				const form = e.target, root = document.documentElement;
-				if (root.dataset.ready !== undefined || !form.matches('.wish') || !(form.querySelector('textarea').value.trim() || e.submitter?.matches('[data-near]'))) return;
+				if (root.dataset.ready !== undefined || !form.matches('.wish')) return;
+				const go = form.querySelector('button.pill'), was = go.textContent;
+				if (!form.querySelector('textarea').value.trim() && !e.submitter?.matches('[data-near]')) {
+					// The server deals this one. Whoever comes back finds the button as it was.
+					go.textContent = 'Finding a place';
+					return addEventListener('pagehide', () => (go.textContent = was), { once: true });
+				}
 				e.preventDefault();
 				if (form.dataset.waiting !== undefined) return;
 				form.dataset.waiting = e.submitter?.matches('[data-near]') ? 'near' : '';
-				form.querySelector('button.pill').textContent = 'Finding a place';
+				go.textContent = 'Finding a place';
 				setTimeout(() => root.dataset.ready === undefined && form.submit(), 15000);
 			}, true);
 		</script>

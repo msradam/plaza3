@@ -10,7 +10,7 @@
 </script>
 
 {#await import('./Map.svelte')}
-	<div></div>
+	<div><p class="wait">Loading the map</p></div>
 {:then { default: Map }}
 	<Map {...props} />
 {:catch}
@@ -19,4 +19,7 @@
 
 <style>
 	div { display: grid; place-content: center; justify-items: center; gap: 12px; width: 100%; height: 100%; background: var(--soft); }
+	/* Not worth saying when it comes at once. */
+	.wait { font-weight: 600; animation: show 0s 1.5s both; }
+	@keyframes show { from { visibility: hidden; } }
 </style>

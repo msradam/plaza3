@@ -278,6 +278,15 @@ test('a place page names something to look for close by', async ({ page }) => {
 	await expect(page.locator('.sight a')).toHaveAttribute('href', /google\.com\/maps\/search/);
 	expect(await fits(page)).toBe(true);
 });
+test('moods that come after we gave up are still used', async ({ page, browserName }) => {
+	test.skip(browserName !== 'chromium', 'it waits ten seconds, and nothing in it is up to the browser');
+	await page.route('**/places/nyc-moods.json', async (r) => { await new Promise((f) => setTimeout(f, 9500)); await r.continue(); });
+	await open(page);
+	await page.getByRole('link', { name: 'Get talking' }).click();
+	await expect(page.getByText('The moods did not load.')).toBeVisible({ timeout: 9400 });
+	await expect(page.getByText('The moods did not load.')).toHaveCount(0);
+	await expect(page.getByRole('heading', { name: 'Open now, for a conversation' })).toBeVisible();
+});
 test('the first page stays light', async ({ page, browserName }) => {
 	test.skip(browserName !== 'chromium', 'the files are the same in every browser');
 	const scripts = new Map<string, Promise<Buffer>>();

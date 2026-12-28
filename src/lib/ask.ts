@@ -312,7 +312,7 @@ function read(text: string, areas: Area[], capital = new Set<string>()): Asked {
 	// A bar or a cafe has something to pay for, so there it says nothing.
 	const free = (found.kinds.some((k) => k === 'museum' || k === 'gallery') && FREE.test(all.join(' '))) || (found.kinds.every((k) => k === 'museum' || k === 'gallery' || k === 'library') && MONEY.test(plain(text).trim()));
 	// Nobody refuses a way in for a wheelchair: "my friend can't walk far and uses a wheelchair".
-	const need = wished(`${yes} | ${nope.replace(/(?<!\bnot )\b(?:no|without|avoid(?:ing)?|bring(?:ing)?|brought|left|leaving) (?:(?:an?|any|the|my|our|big|huge|double|kids?|child(?:ren)?|baby|babies|toddlers?|dogs?|or) )*(?:stroller|push ?chair)\b(?! (?:up|down|upstairs|downstairs|outside)\b)/.test(plain(text)) ? /\b(?:strollers?|push ?chairs?)\b/g : /\b(?:strollers|push ?chairs)\b/g, ' ')}`).includes('chair');
+	const need = wished(`${yes} | ${nope.replace(/(?<!\b(?:not|never) )\b(?:no|without|avoid(?:ing)?|bring(?:ing)?(?!.*\b(?:inside|through)\b)|brought|left|leaving) (?:(?:an?|any|the|my|our|big|huge|double|kids?|child(?:ren)?|baby|babies|toddlers?|dogs?|or) )*(?:stroller|push ?chair)\b(?! (?:up|down|upstairs|downstairs|outside)\b)/.test(plain(text)) ? /\b(?:strollers?|push ?chairs?)\b/g : /\b(?:strollers|push ?chairs)\b/g, ' ')}`).includes('chair');
 	found.without = wished(nope).filter((k) => k !== 'chair' && !(free && k === 'free'));
 	found.things = [...new Set([...(table ? ['games'] : []), ...wished(yes), ...(need ? ['chair'] : []), ...(free ? ['free'] : [])])].filter((k) => !found.without.includes(k));
 	return found;

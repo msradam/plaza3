@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
 	import { leave, type Ask } from './data.ts';
-	import { REASONS } from './ui.ts';
+	import { REASONS } from './reasons.ts';
 
 	type Props = { about: 'story' | 'place'; id: string; summary: string; waiting?: boolean; children?: Snippet };
 	let { about, id, summary, waiting, children }: Props = $props();

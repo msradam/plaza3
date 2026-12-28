@@ -6,7 +6,8 @@
 	import { worrying } from '#lib/hints.ts';
 	import { person } from '#lib/person.ts';
 	import { says } from '#lib/moments.ts';
-	import { about, around, headline, REASONS, when } from '#lib/ui.ts';
+	import { about, around, headline, when } from '#lib/ui.ts';
+	import { REASONS } from '#lib/reasons.ts';
 
 	type Status = 'pending' | 'approved' | 'declined';
 	type Seen = Story & { status: Status };
@@ -101,8 +102,10 @@
 	}
 	async function signOut() {
 		if (busy) return;
+		busy = true;
 		failed = '';
 		const said = await within(WAIT, backend.auth.signOut().catch(() => null));
+		busy = false;
 		if (!said || said.error) { failed = 'You are still signed in. Please try again.'; return; }
 		waiting = open = declined = asked = [];
 		told = new Map();
@@ -116,7 +119,9 @@
 		if (busy) return;
 		busy = true;
 		failed = '';
-		const went = (await within(WAIT, change().catch(() => 'unsure' as const))) ?? 'unsure';
+		const going = change().catch(() => 'unsure' as const), said = await within(WAIT, going), went = said ?? 'unsure';
+		// It may still go through after we gave up, so the lists are read again when it does.
+		if (!said) going.then(refresh);
 		did = went === 'done' ? next : null;
 		if (went !== 'done') failed = WENT[went];
 		await tick();

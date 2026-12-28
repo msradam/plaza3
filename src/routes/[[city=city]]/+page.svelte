@@ -5,7 +5,8 @@
 	import { NO_MOODS, NO_NOTES, loadMoods, loadPlaces, loadStories, within, type Area, type Place, type Story } from '#lib/data.ts';
 	import { CITY, cityAt, ROOT, rootOf, town } from '#lib/city.ts';
 	import Cities from '#lib/Cities.svelte';
-	import { grave, loadReader, NOTHING, only, suited, type Lean, type Moods } from '#lib/mood.ts';
+	import { grave } from '#lib/grave.ts';
+	import { loadReader, NOTHING, only, suited, type Lean, type Moods } from '#lib/mood.ts';
 	import { MOMENT_KEYS, MOMENTS, type Eight } from '#lib/moments.ts';
 	import { check, cityTime, clock, doors, isHoliday, openLikely } from '#lib/opening.ts';
 	import { holds } from '#lib/things.ts';
@@ -211,7 +212,7 @@
 	const threads = $derived(pairs(local));
 	const pair = $derived(threads.find((t) => t.id === picked));
 	/** Whether something is open after all, on a page that said nothing was and was left standing. */
-	const awake = $derived(view === 'none' && !isHoliday(now) && !!deal(places.values(), now, asks));
+	const awake = $derived(view === 'none' && !!deal(places.values(), now, asks));
 	const PALE = $derived(isHoliday(now) ? 'Usually closed at this hour, or for the holiday' : 'Closed now');
 	const near = $derived(me ? nearest(places.values(), me, now) : null);
 	/** What to call a list of open places. It is about the hours in it and not the date, since last night's run past midnight. */
@@ -357,9 +358,12 @@
 		if (document.activeElement === document.body) refocus(trouble.length ? '.trouble button' : 'main [data-focus]');
 	}
 	async function needMoods() {
-		moods = await within(8000, loadMoods());
-		if (moods) faults = faults.filter((t) => t !== NO_MOODS);
-		else if (!faults.includes(NO_MOODS)) faults.push(NO_MOODS);
+		const coming = loadMoods(), use = (m: Moods | null) => { if (m) { moods = m; faults = faults.filter((t) => t !== NO_MOODS); } };
+		use(await within(8000, coming));
+		if (moods) return;
+		if (!faults.includes(NO_MOODS)) faults.push(NO_MOODS);
+		// They may still come, only late.
+		coming.then(use);
 	}
 	/** A second tap right where the last one was belongs to that one, even when the page has changed and put another button there. The next "Try another place" is the same button to them. */
 	let turned = -Infinity;
@@ -599,7 +603,7 @@
 				<Rows rows={errands(starters, madeAt)} />
 			</section>
 		{/if}
-		{#if !mood && placesDone && areas.length && !starters.length && !isHoliday(now)}<p class="quiet nothing">It’s {clock(cityTime(now).minute)} in {CITY.name}, and we know of little that stays open for long. Another city may be awake.</p>{/if}
+		{#if !mood && placesDone && areas.length && !starters.length}<p class="quiet nothing">It’s {clock(cityTime(now).minute)} in {CITY.name}, and we know of little that stays open for long. Another city may be awake.</p>{/if}
 		{#if around.length}
 			<h2 class="intro">{intro.title}</h2>
 			{#if intro.line}<p class="quiet">{intro.line}</p>{/if}
@@ -608,7 +612,7 @@
 		<h1 tabindex="-1" data-focus>Saved</h1>
 	{:else if view === 'none'}
 		<div class="empty lost" role="alert">
-			<h1 tabindex="-1" data-focus>{awake ? 'Nothing fit when you asked. Some places are open now.' : picky ? 'Nothing else is open right now, apart from what you said no to.' : shut && !isHoliday(now) ? `We know of nothing ${shut} that stays open long enough right now.` : isHoliday(now) ? 'It’s a holiday, so we can’t be sure what is open.' : 'We know of nothing that stays open long enough right now.'}</h1>
+			<h1 tabindex="-1" data-focus>{awake ? `Nothing fit when you asked. Some places are ${isHoliday(now) ? 'usually ' : ''}open now.` : picky ? 'Nothing else is open right now, apart from what you said no to.' : shut && !isHoliday(now) ? `We know of nothing ${shut} that stays open long enough right now.` : isHoliday(now) ? 'It’s a holiday, so we can’t be sure what is open.' : 'We know of nothing that stays open long enough right now.'}</h1>
 			<p>It’s {clock(cityTime(now).minute)} in {CITY.name}.</p>
 			<div class="row">{#if awake}<a class="pill" href={ROOT}>Start again</a>{/if}<a class={['pill', { white: awake }]} href="{ROOT}?view=map">Browse places anyway</a>{#if shut}<a class="pill white" href="{ROOT}?view=near">Try another area</a>{:else}<Cities />{/if}</div>
 		</div>

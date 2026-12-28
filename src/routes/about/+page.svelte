@@ -26,6 +26,7 @@
 
 	<h2 id="guess">How we guess your mood</h2>
 	<p>When you type what you are in the mood for, a list of about three thousand words and word pairs is loaded into the page and adds up which of eight moods your words lean to. It is simple counting. It can be wrong, and you can press the other mood when two are close. The words you type are never sent anywhere.</p>
+	<p>If what you type sounds like you are in danger, the page shows the 988 number instead of a place. That is a list of phrases too, and it will miss some. You can <a href="tel:988">call</a> or <a href="sms:988">text</a> 988 at any hour in the US, whatever this page says.</p>
 	<p>The places have moods too. For those we trained an open 0.8B model, once and offline. It learned from the average scores that two larger open models, Gemma and Muse, gave to public reviews of New York places, written up to 2021. Then it read reviews of about 2,300 of our cafes, bookshops, libraries and game cafes, and we kept only the averages. Museums, galleries, record shops and nearly all bars have no moods yet. It never sees what you type. No review text is on this site, and no model runs here. When a mood has no good match we pick from everything that is open.</p>
 
 	<h2 id="mentioned">What people have mentioned</h2>
