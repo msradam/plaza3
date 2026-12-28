@@ -48,8 +48,8 @@
 	li { grid-column: span var(--w); grid-row: span 2; display: grid; grid-template-rows: subgrid; padding: 0 11px; }
 	a { grid-row: 1 / -1; display: grid; grid-template-rows: subgrid; margin-bottom: 14px; border-radius: 28px; text-decoration: none; }
 	a:hover b { text-decoration: underline; text-underline-offset: 3px; }
-	.under { padding: 13px 4px; }
-	.who { display: flex; justify-content: space-between; gap: 12px; color: var(--quiet); }
+	.under { padding: 13px 4px; container-type: inline-size; }
+	.who { display: flex; justify-content: space-between; gap: 12px; color: var(--quiet); text-wrap: pretty; }
 	.who b { display: block; font-size: 19px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
 	.right { padding-top: 2px; flex: none; max-width: 55%; text-align: right; }
 	.right span { display: block; }
@@ -57,7 +57,7 @@
 		li { grid-column: span 30; }
 		li:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
 	}
-	/* One under the other on a phone, where a long name and its hours would share one narrow line. */
-	@media (max-width: 599px) { .who { display: block; } .right { display: block; padding-top: 0; max-width: none; text-align: left; } }
+	/* One under the other in a narrow card, where a long name and its hours would share one line. */
+	@container (max-width: 440px) { .who { display: block; } .right { display: block; padding-top: 0; max-width: none; text-align: left; } }
 	@media (max-width: 699px) { li, li:first-child:nth-last-child(odd) { grid-column: 1 / -1; } }
 </style>

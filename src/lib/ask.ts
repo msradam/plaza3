@@ -1,6 +1,44 @@
 import type { Area, Kind } from './data.ts';
-import { WISHES, wished } from './things.ts';
 import { miles } from './ui.ts';
+
+/** The words that ask for each thing in things.ts, already plain and in lower case. */
+const WISH: Record<string, RegExp> = {
+	cat: /\b(?:cats?|kitt(?:y|ies|ens?))\b/,
+	dogs: /(?<!\bhot )\b(?:dogs?|pups?|pupp(?:y|ies))\b/,
+	yard: /\b(?:patios?|back ?yards?|court ?yards?|(?<!\b(?:square|lefferts|carroll|kew|gramercy) )gardens?|outdoors?|al fresco|(?:sit|sitting|seats?|seating|tables?|somewhere|be|go|read|work|drinks?|coffee) outside|outside (?:seats?|seating|tables?))\b/,
+	roof: /\broof ?(?:tops?|deck)?\b/,
+	fire: /\b(?:fire ?places?|fire ?pits?|(?:by|near) (?:a|the) fire)\b/,
+	pool: /\b(?:pool (?:tables?|halls?)|billiards?|(?:play|shoot|game of|with|has|some) (?:some |a )?pool)\b/,
+	darts: /\bdarts?\b/,
+	pinball: /\b(?:pin ?ball|arcades?)\b/,
+	jukebox: /\bjuke ?box(?:es)?\b/,
+	photobooth: /\bphoto ?booths?\b/,
+	piano: /\bpianos?\b/,
+	live: /\b(?:live (?:music|bands?|jazz|blues)|jazz|open mics?|concerts?)\b/,
+	karaoke: /\bkaraoke\b/,
+	trivia: /\b(?:trivia|quiz(?:zes)?)\b/,
+	dance: /\b(?:dance|dancing|dance ?floor)\b/,
+	mural: /\bmurals?\b/,
+	plants: /\bplants?\b/,
+	couch: /\b(?:couch(?:es)?|sofas?|arm ?chairs?|comfy chairs?)\b/,
+	window: /\b(?:windows?|window seats?|natural light)\b/,
+	view: /\bviews?\b/,
+	used: /\b(?:used|second ?hand) books?\b/,
+	rare: /\b(?:(?:rare|antique) books?|first editions?)\b/,
+	readings: /\b(?:poetry (?:readings?|nights?|slams?)|(?:book|author) (?:readings?|events?|clubs?|signings?))\b/,
+	fish: /\b(?:fish ?tanks?|aquariums?)\b/,
+	popcorn: /\bpopcorn\b/,
+	typewriter: /\btypewriters?\b/,
+	glass: /\bstained glass\b/,
+	lamps: /\bchandeliers?\b/,
+	tin: /\btin ceilings?\b/,
+	wifi: /\b(?:wi ?fi|internet|laptop)\b/,
+	chair: /\b(?:wheel ?chairs?|(?:step|barrier) ?free|accessible(?! by\b)|disabled|ramps?|rollators?|crutches|mobility scooters?|power ?chairs?|(?:use|uses|using|with|on|has|have) (?:an? |my |her |his |their )?(?:walker|cane|crutches)|(?:is|are|im|hes|shes|theyre) in a chair|strollers?|push ?chairs?|elevators?(?! music)|ground floor)\b/,
+	free: /(?<!\b(?:step|barrier) )\bfree (?:entry|entrance|admission|(?:art )?(?:museums?|galler(?:y|ies))|exhibits?|exhibitions?|art)\b|\b(?:museums?|galler(?:y|ies)) (?:thats? |that is |with )?free\b/
+};
+const WISHES = Object.values(WISH).map((w) => w.source).join('|');
+/** The things a sentence asks for by name. */
+const wished = (words: string): string[] => Object.keys(WISH).filter((k) => WISH[k].test(words));
 
 /** What somebody asked for outright, and the rest of their words. All of it is read here in the page. */
 export type Asked = {
@@ -46,7 +84,7 @@ const INSTEAD = /\b(?:(?:no|nah|nope) (?:wait(?! (?:times?|lists?|staff))|sorry|
 /** "Or if not, a cafe" and "a bar if there's no cafe open" would take either. */
 const ELSE = new RegExp(`(?:,? ?\\bor )?\\bif (?:there ?(?:s|is|are) )?(?:not|no),? (?=(?:an? |any |the )?(?:${KINDS}))(?!(?:an? |any |the )?games? (?:on|today|tonight)\\b)`, 'g');
 /** Steps somebody cannot use are a wish for a way in without them. "No stairs or bars" goes on to refuse bars. */
-const STEPS = /\b(?:(?:no|avoid|without|nothing with|trouble with|too many|(?:cant|cannot|can not|dont) (?:use|do|climb|manage|handle|take|like|(?:go|walk|get) (?:up|down))) (?:any |the |many |more )?(?:steps?|stairs)|not upstairs|(?:bad|sore|hurt|injured|broken) (?:knees?|legs?|hips?|ankles?|foot|feet)|(?:knees?|legs?|hips?|ankles?|feet) (?:is|are) (?:really |so |very |pretty )?(?:bad|sore|hurt|hurting|killing me|broken))\b( (?:n?or|and)\b(?! (?:an?|the|some|i|we|want|need)\b))?/g;
+const STEPS = /\b(?:(?:no|avoid|hate|without|nothing with|trouble with|too many|(?:cant|cannot|can not|dont) (?:use|do|climb|manage|handle|take|like|(?:go|walk|get) (?:up|down))) (?:any |the |many |more )?(?:steps?|stairs)|not upstairs|(?:bad|sore|hurt|injured|broken) (?:knees?|legs?|hips?|ankles?|foot|feet)|(?:knees?|legs?|hips?|ankles?|feet) (?:is|are) (?:really |so |very |pretty )?(?:bad|sore|hurt|hurting|killing me|broken))\b( (?:n?or|and)\b(?! (?:an?|the|some|i|we|want|need)\b))?/g;
 /** Somebody who has nothing to spend: "I have no money", "broke today", "somewhere free". */
 const MONEY = /\b(?:(?:no|not|without|out of|dont have|havent got|zero) (?:any |much |a lot of )?(?:money|cash)\b(?!,? (?:(?:just|only|but|i|ive|got|have|can|pay|by|with|use|an?|my) )*(?:cards?|credit|debit|venmo|apple pay|plastic)\b)|low on (?:money|cash|funds)|(?:im|i am|were|we are|so|totally|completely|flat|being|feeling|(?<!\b(?:fell|dropped|cracked|slipped) )and|^) ?broke\b(?! (?:up|my|his|her|their|the|our|down|off|a|an)\b)|cant afford (?:anything|much|it)|(?:dont|not|without) (?:want to |wanna |have to |to )?(?:spend|spending) (?:any |much )?(?:money|anything)|(?:somewhere|something|anything|anywhere|stuff|things) (?:thats |that is |is )?free\b(?! (?:time|wi ?fi|parking|of(?! charge)|from|range|spirited|tonight|today|now|at|on|after|until)\b)|(?<!gluten |sugar |dairy |nut |smoke |alcohol |kid )free (?:stuff|things)|(?:somewhere|something|anything|stuff|things) for free|an? (?:(?:nice|cute|cozy|quiet|warm|good|completely|totally|fun|chill|calm|cool|small|little|big|new|pretty|lovely|comfy|peaceful|relaxing|random|decent|nearby|different) )*free (?:place|spot|things?)|costs? nothing|nothing (?:that |which )?costs?|(?:dont want to|without|not) pay(?:ing)?\b(?! (?:much|a lot|attention|a visit|for|my|extra)\b)|^(?:for )?free(?= ?(?:$|and\b|but\b|,(?! ?(?:un)?till?\b| ?(?:for|at|now|tonight|today|after|from|around|before|this)\b)| (?:places?|spots?|some\w+|any\w+|things?|stuff|entry)\b)))(?!\w)/;
 /** Asking for a museum that charges nothing, however far "free" is from the word. "A free afternoon" is something else. */
@@ -164,7 +202,7 @@ function read(text: string, areas: Area[], capital = new Set<string>()): Asked {
 	const names = areas.flatMap((area) => [area[0], ...(area[4] ?? [])].map((name) => ({ area, parts: split(name).filter(isWord) }))), boroughs = new Set(areas.flatMap((a) => a[3] || []));
 	/** "The Brooklyn Museum" is one we know, and not a museum in Brooklyn. */
 	const known = (it: string) => { const from = it.replace(/^.*? the /, ''); return names.some((n) => { const name = n.parts.join(' ').replace(/^the /, ''); return n.area[5] && from.startsWith(name) && !/\w/.test(from[name.length] ?? ''); }); };
-	const all = split(plain(text).replace(EITHER, ' ').replace(ELSE, ' ; ').replace(/\bno cover(?: charges?)?\b(?: n?or (?:(?:low|small|cheap) cover|(?:(?:a |any )?drinks? )?min(?:imum)?s?|(?=(?:bars|pubs|clubs|cafes|coffee|museums|galleries|libraries|drinking|alcohol)\b)))?/g, (it) => (/or $/.test(it) ? ' no ' : ' ')).replace(STEPS, (it, more = '', at, whole: string) => ` step free , ${!/^(?:bad|sore|hurt|injured|broken|knee|leg|hip|ankle|feet)/.test(it) && (more ? !/^ (?:coffee|tea)\b/.test(whole.slice(at + it.length)) : /^ ?, ?(?:bars|pubs|cafes|museums|libraries|galleries|bookstores|bookshops)\b/.test(whole.slice(at + it.length)) && goesOn(split(whole.slice(at + it.length)).slice(1))) ? 'no' : ''}`).replace(/\b(?:not|isnt|nt) (?:(?:too|very|that|so) )?far(?: away)? from\b/g, 'near').replace(/\bhate elevators?\b/g, ' ').replace(IDLE, ' ').replace(SOBER, ' without alcohol , ').replace(/\b(dog|cat|kid|child|pet)s?[ -]free\b/g, ' without $1s , ').replace(/\brather (?!than\b)([^.,;]+?) than\b/g, '$1 without ').replace(RATHER, ' without ').replace(LANDMARK, (it, near, called = '', at, whole) => (known(whole.slice(at)) ? it : !called ? ' ' : !new RegExp(KINDS).test(whole.slice(0, at) + '|' + whole.slice(at + it.length)) ? it : ` ${near} the ${called}`)).replace(NEAR, ` ${HERE} `));
+	const all = split(plain(text).replace(EITHER, ' ').replace(ELSE, ' ; ').replace(/\bno cover(?: charges?)?\b(?: n?or (?:(?:low|small|cheap) cover|(?:(?:a |any )?drinks? )?min(?:imum)?s?|(?!(?:an?|the|some\w*|any(?:where|thing)|cheap|free|maybe|just|else|at|in|near|by|with)\b)))?/g, (it) => (/or $/.test(it) ? ' no ' : ' ')).replace(STEPS, (it, more = '', at, whole: string) => ` step free , ${!/^(?:bad|sore|hurt|injured|broken|knee|leg|hip|ankle|feet)/.test(it) && (more ? !/^ (?:coffee|tea)\b/.test(whole.slice(at + it.length)) : /^ ?, ?(?:bars|pubs|cafes|museums|libraries|galleries|bookstores|bookshops)\b/.test(whole.slice(at + it.length)) && goesOn(split(whole.slice(at + it.length)).slice(1))) ? 'no' : ''}`).replace(/\b(?:not|isnt|nt) (?:(?:too|very|that|so) )?far(?: away)? from\b/g, 'near').replace(/(?<!nt )\bhate elevators?\b/g, ' ').replace(IDLE, ' ').replace(SOBER, ' without alcohol , ').replace(/\b(dog|cat|kid|child|pet)s?[ -]free\b/g, ' without $1s , ').replace(/\brather (?!than\b)([^.,;]+?) than\b/g, '$1 without ').replace(RATHER, ' without ').replace(LANDMARK, (it, near, called = '', at, whole) => (known(whole.slice(at)) ? it : !called ? ' ' : !new RegExp(KINDS).test(whole.slice(0, at) + '|' + whole.slice(at + it.length)) ? it : ` ${near} the ${called}`)).replace(NEAR, ` ${HERE} `));
 	const found: Asked = { kinds: [], refused: [], areas: [], avoid: [], borough: null, near: false, things: [], without: [], rest: [] };
 	/** The neighborhoods of a borough they said no to, and those around a sight they did. */
 	const out: string[] = [], own: string[] = [];
@@ -274,7 +312,7 @@ function read(text: string, areas: Area[], capital = new Set<string>()): Asked {
 	// A bar or a cafe has something to pay for, so there it says nothing.
 	const free = (found.kinds.some((k) => k === 'museum' || k === 'gallery') && FREE.test(all.join(' '))) || (found.kinds.every((k) => k === 'museum' || k === 'gallery' || k === 'library') && MONEY.test(plain(text).trim()));
 	// Nobody refuses a way in for a wheelchair: "my friend can't walk far and uses a wheelchair".
-	const need = wished(`${yes} | ${nope.replace(/\b(?:strollers?|push ?chairs?)\b/g, ' ')}`).includes('chair');
+	const need = wished(`${yes} | ${nope.replace(/(?<!\bnot )\b(?:no|without) (?:an? )?(?:stroller|push ?chair)\b/.test(plain(text)) ? /\b(?:strollers?|push ?chairs?)\b/g : /\b(?:strollers|push ?chairs)\b/g, ' ')}`).includes('chair');
 	found.without = wished(nope).filter((k) => k !== 'chair' && !(free && k === 'free'));
 	found.things = [...new Set([...(table ? ['games'] : []), ...wished(yes), ...(need ? ['chair'] : []), ...(free ? ['free'] : [])])].filter((k) => !found.without.includes(k));
 	return found;

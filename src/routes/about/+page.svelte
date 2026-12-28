@@ -75,7 +75,7 @@
 	th, td { padding: 6px 12px 6px 0; text-align: left; vertical-align: top; overflow-wrap: break-word; }
 	tbody th { font-weight: 450; }
 	@media (max-width: 374px) { th, td { padding-right: 8px; font-size: 14px; } }
-	@media (min-width: 700px) { th, td { white-space: nowrap; } th, td { padding-right: 24px; } }
+	@media (min-width: 700px) { th, td { padding-right: 20px; } }
 	/* Headings beside what they are about, where there is room. */
 	@media (min-width: 1000px) {
 		main { display: grid; grid-template-columns: 17em minmax(0, 66ch); column-gap: 40px; max-width: none; align-content: start; }

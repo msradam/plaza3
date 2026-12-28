@@ -11,7 +11,7 @@
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: #fff; color: var(--ink); font: 450 17px/1.35 'Gabarito Variable', system-ui, sans-serif; }
 h1, h2, p, ul, figure, fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
-h1, h2 { font-weight: 800; letter-spacing: -0.03em; line-height: 1; overflow-wrap: anywhere; }
+h1, h2 { font-weight: 800; letter-spacing: -0.03em; line-height: 1; overflow-wrap: anywhere; text-wrap: balance; }
 h2 { font-size: 30px; }
 ul { list-style: none; }
 a { color: inherit; }
@@ -34,6 +34,7 @@ mark { color: inherit; border-radius: 4px; }
 	font-weight: 700;
 	line-height: 1.2;
 	text-align: center;
+	text-wrap: balance;
 	text-decoration: none;
 	cursor: pointer;
 }
@@ -45,7 +46,7 @@ mark { color: inherit; border-radius: 4px; }
 .pill.white:hover { background: var(--soft); }
 .link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: 0; border: 0; background: none; font-weight: 600; text-underline-offset: 3px; cursor: pointer; }
 button.link { text-decoration: underline; }
-.label { display: block; margin-bottom: 6px; font-weight: 700; }
+.label { display: block; margin-bottom: 6px; font-weight: 700; text-wrap: balance; }
 .field { display: block; width: 100%; min-height: 50px; padding: 12px 14px; border: 1.5px solid #857b9c; border-radius: 16px; background: #f7f5fa; }
 .field::placeholder { color: var(--quiet); opacity: 1; }
 .wrong { margin-top: 6px; font-weight: 700; }

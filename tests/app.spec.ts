@@ -307,6 +307,15 @@ test('search follows the keys, and a form that fails keeps focus and words', asy
 	if (browserName !== 'webkit') await expect(send).toBeFocused();
 	await expect(page.getByLabel(/What happened/)).toHaveValue('We compared the covers for an hour.');
 });
+test('a very long word stays inside the note form', async ({ page }) => {
+	await page.goto('/?leave=new&place=n1853451181');
+	const wide = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), long = `g${'o'.repeat(200)}d`;
+	await expect(async () => { await page.getByLabel(/What happened/).fill(`It was so ${long}. I had two.`); await expect(page.locator('.lines')).toBeVisible(); }).toPass();
+	expect(await wide()).toBeLessThanOrEqual(0);
+	await page.getByText('Add how it started, or when').click();
+	await page.getByLabel('How did it start?').fill(long);
+	expect(await wide()).toBeLessThanOrEqual(0);
+});
 test('what is said out loud about a finished plan stays long enough to hear', async ({ page }) => {
 	await open(page);
 	await wish(page, '');
@@ -429,6 +438,16 @@ test('a mood picked from the row holds for the next place too', async ({ page })
 	await page.getByRole('button', { name: 'Try another place' }).click();
 	await expect(page).not.toHaveURL(first);
 	await expect(page.locator('main')).toContainText('good for a laugh');
+	// It is the button on the page they came from that counts, and not one from before.
+	await page.getByRole('link', { name: 'Back', exact: true }).click();
+	await page.getByRole('link', { name: 'Anything', exact: true }).click();
+	await page.waitForURL((u) => u.search === '');
+	await page.locator('.fits a[href*="go="]').first().click();
+	await page.waitForURL(/go=/);
+	const row = page.url();
+	await page.getByRole('button', { name: 'Try another place' }).click();
+	await expect(page).not.toHaveURL(row);
+	await expect(page.locator('main')).not.toContainText('good for a laugh');
 });
 
 test('a holiday goes by the usual hours and says to check them', async ({ page }) => {

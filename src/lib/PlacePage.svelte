@@ -60,8 +60,6 @@
 			<p class="quiet">Older words, from 2021 or before. <a href="/about#mentioned">Where this comes from</a></p>
 		{/if}
 
-		{#await sight(place) then got}{#if got?.found}<got.Nearby {...got.found} />{/if}{:catch}<!-- Something nice to have. The rest does not wait for it. -->{/await}
-
 		{#if words && story && words[1] && (words[0] || words[2].length > 1)}
 			<p class="words" dir="auto">{words[0]}<mark style:background={paint}>{words[1]}</mark>{words[2]}</p>
 		{/if}
@@ -88,6 +86,8 @@
 				<a class="pill soft" href="{ROOT}?place={place.id}&leave=new">{story ? 'Leave another note' : 'Leave the first note'}</a>
 			{/if}
 		</div>
+		<!-- Under the buttons, since it comes a moment later and must not move them. -->
+		{#await sight(place) then got}{#if got?.found}<div class="by"><got.Nearby {...got.found} /></div>{/if}{:catch}<!-- Something nice to have. The rest does not wait for it. -->{/await}
 		<div class="map">
 			<MapView places={new Map([[place.id, place]])} stories={story ? [story] : []} focus={[place]} />
 		</div>
@@ -130,6 +130,7 @@
 	.row :first-child:not(:nth-last-child(2)) { grid-column: 1 / -1; }
 	.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 20px 0; }
 	.row .pill { padding: 12px 8px; }
+	.by { margin: -4px 0 18px; }
 	.map { height: 220px; border-radius: 24px; overflow: hidden; }
 	.rule { margin-top: 12px; }
 	/* Beside the place on a wide screen, under the cover. After the place on a narrow one. */

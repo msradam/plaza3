@@ -115,7 +115,8 @@
 <style>
 	.wish { display: grid; grid-template-rows: auto auto minmax(150px, 1fr) auto; min-height: 480px; padding: 24px 24px 20px; border-radius: 34px; overflow: hidden; transition: background-color 220ms; }
 	label { font-weight: 700; }
-	textarea { width: 100%; margin-top: 10px; padding: 0; border: 0; border-radius: 10px; background: none; font-size: clamp(32px, 3.3vw, 44px); font-weight: 750; line-height: 1.04; letter-spacing: -0.03em; resize: none; field-sizing: content; min-height: 2.1em; max-height: 4.2em; caret-color: var(--ink); }
+	textarea { width: 100%; margin-top: 10px; padding: 0; border: 0; border-radius: 10px; background: none; font-size: clamp(32px, 3.3vw - 8px, 44px); font-weight: 750; line-height: 1.04; letter-spacing: -0.03em; resize: none; field-sizing: content; min-height: 2.1em; max-height: 4.2em; caret-color: var(--ink); }
+	textarea:focus-visible { outline-offset: 8px; }
 	textarea::placeholder { color: var(--ink); opacity: 0.72; }
 	.art { position: relative; min-height: 0; }
 	.art > div { position: absolute; inset: 0; }
@@ -123,6 +124,8 @@
 	.mood { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; min-height: 44px; }
 	/* Nothing to say yet, so the drawing gets the room. */
 	.mood:not(:has(button, .called)):has(p:empty) { min-height: 0; }
+	/* Kept for what it may say next, without the gap beside it. */
+	.mood > p:empty { margin-right: -12px; }
 	.puzzled { font-weight: 600; }
 	.mood > p:not(:empty, .puzzled) { padding: 8px 16px; border-radius: 99px; background: #fff; font-weight: 700; }
 	.called { font-weight: 600; overflow-wrap: anywhere; }

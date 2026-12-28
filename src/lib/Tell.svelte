@@ -135,7 +135,7 @@
 					{#key bodyWrong}<span>{bodyWrong || (count >= MAX - 60 ? `${MAX - count} character${MAX - count === 1 ? '' : 's'} left` : '')}</span>{/key}
 				</p>
 			</div>
-			{#if lines.length > 1}
+			{#if lines.length > 1 && count <= MAX}
 				<fieldset class="lines">
 					<legend class="label">Which line goes on the cover?</legend>
 					{#each lines as line, i (i)}
@@ -180,7 +180,8 @@
 	.art, .preview { grid-row: 4; }
 	.art { width: 100%; min-height: 0; position: relative; }
 	.art :global(svg) { position: absolute; inset: 0; width: auto; max-width: 100%; aspect-ratio: 5 / 3; margin: 0 auto; }
-	form { display: grid; gap: 16px; align-content: start; padding: 24px; border-radius: 30px; background: #fff; }
+	/* A long word breaks in its box instead of pushing the box off the page. */
+	form { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; padding: 24px; border-radius: 30px; background: #fff; }
 	#what { resize: none; field-sizing: content; min-height: 120px; max-height: 300px; font-size: 20px; }
 	textarea::placeholder { color: var(--quiet); opacity: 1; }
 	#how { resize: none; field-sizing: content; min-height: 74px; max-height: 200px; }
@@ -188,7 +189,8 @@
 	select { min-width: 0; appearance: none; padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%231d1433' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; background-size: 12px; }
 	details .label { margin-top: 10px; }
 	summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-	.preview { width: 100%; margin-top: 20px; align-self: end; }
+	/* A white edge, since one of the covers is as pink as the page. */
+	.preview { width: 100%; margin-top: 20px; align-self: end; border: 6px solid #fff; border-radius: 34px; background: #fff; }
 	/* Under each other where "Late at night" would be cut off. */
 	.when { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8.6em, 100%), 1fr)); gap: 8px 10px; }
 	@media (forced-colors: active) { select { appearance: auto; background-image: none; } }
@@ -205,14 +207,14 @@
 	.quiet { color: var(--quiet); font-size: 15px; }
 	.done { padding: 18px var(--edge) 48px; }
 	.done .back { background: var(--soft); }
-	.done > p { margin: 12px 4px 24px; }
+	.done h1 { margin-inline: 0; }
+	.done > p { margin: 12px 0 24px; }
 	.done .map { height: 340px; margin-top: 12px; border-radius: 28px; overflow: hidden; }
 	/* The two stories stay side by side on a phone too. */
 	@media (max-width: 699px) {
 		.done :global(ul) { margin: 0 -5px; }
-		.done :global(li:not(:only-child)) { grid-column: span 30; padding: 0 5px; }
-		.done :global(li:not(:only-child) .who) { flex-direction: column; justify-content: start; gap: 0; }
-		.done :global(li:not(:only-child) .right) { max-width: none; text-align: left; }
+		.done :global(li) { padding: 0 5px; }
+		.done :global(li:not(:only-child)) { grid-column: span 30; }
 	}
 	@media (max-width: 899px) {
 		.tell { grid-template-columns: minmax(0, 1fr); }

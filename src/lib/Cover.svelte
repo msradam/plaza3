@@ -22,10 +22,10 @@
 <style>
 	.cover { display: grid; container-type: inline-size; border-radius: 28px; overflow: hidden; }
 	.in { display: grid; grid-template-rows: auto auto minmax(180px, 1fr); gap: 14px; min-height: 440px; padding: 26px 0 0; }
-	p { padding: 0 26px; max-width: 13.5em; font-weight: 750; font-size: 30px; line-height: 1.06; letter-spacing: -0.025em; overflow-wrap: anywhere; }
+	p { padding: 0 26px; max-width: 13.5em; font-weight: 750; font-size: 30px; line-height: 1.06; letter-spacing: -0.025em; overflow-wrap: anywhere; text-wrap: balance; }
 	.medium p { font-size: 25px; max-width: none; }
 	.long p { font-size: 20px; line-height: 1.2; letter-spacing: -0.01em; max-width: none; }
-	.art { grid-row: 3; position: relative; min-height: 0; }
+	.art { grid-row: 3; position: relative; min-height: 0; margin-bottom: 8px; }
 	/* How it started, on a slip of paper left on the table. */
 	.in .slip { place-self: start; margin: 0 22px; padding: 6px 0; max-width: calc(100% - 44px); font-size: 19px; font-weight: 600; line-height: 1.72; letter-spacing: -0.01em; text-wrap: balance; rotate: -1.6deg; }
 	/* Each line gets a slip as long as its words. */

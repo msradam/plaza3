@@ -2,7 +2,7 @@
 
 **A little thing to try, somewhere you can walk in.**
 
-Say it "plaza cubed". It is for anybody with a free hour and no plan, in New York, Los Angeles, Chicago, San Francisco, Seattle, Boston or Philadelphia. Press "Surprise me" and it picks a café, bookshop, library, bar, museum, gallery or record shop that is open right now, with one small thing to try there: *Find the tiniest book on one shelf.* Take the card with you. If you go, leave a note for the next person.
+Say it "plaza cubed". It is for anybody with a free hour and no plan, in New York, Los Angeles, Chicago, San Francisco, Seattle, Boston or Philadelphia. Press "Surprise me" and it picks a cafe, bookshop, library, bar, museum, gallery or record shop that is open right now, with one small thing to try there: *Find the tiniest book on one shelf.* Take the card with you. If you go, leave a note for the next person.
 
 No account, no ratings, no tracking.
 
@@ -125,19 +125,19 @@ The same script keeps what a place is when the map is more exact ("Tiki bar", "C
 
 ## Limits
 
-- Seven cities and 7,832 places: 4,179 cafés, 1,996 bars and pubs, 528 libraries, 368 bookshops, 253 galleries, 232 museums, 186 spots with outdoor chess tables, 80 record shops and 10 game cafés, 6 of them in New York.
+- Seven cities and 7,791 places: 4,153 cafes, 1,991 bars and pubs, 522 libraries, 367 bookshops, 249 galleries, 230 museums, 186 spots with outdoor chess tables, 80 record shops and 13 game cafes, 6 of them in New York.
 
   | City | Places | With hours | With moods | With things people mentioned |
   | --- | --- | --- | --- | --- |
-  | New York | 3,437 | 2,391 | 800 | 596 |
-  | Seattle | 1,035 | 891 | 302 | 261 |
-  | Chicago | 909 | 524 | 311 | 199 |
-  | San Francisco | 870 | 580 | 353 | 177 |
-  | Los Angeles | 750 | 410 | 280 | 143 |
-  | Boston and Cambridge | 386 | 265 | 129 | 74 |
-  | Philadelphia | 445 | 345 | 137 | 79 |
+  | New York | 3,421 | 2,358 | 795 | 595 |
+  | Seattle | 1,026 | 880 | 296 | 260 |
+  | Chicago | 907 | 520 | 311 | 199 |
+  | San Francisco | 868 | 578 | 351 | 176 |
+  | Los Angeles | 744 | 406 | 280 | 143 |
+  | Boston and Cambridge | 382 | 263 | 129 | 74 |
+  | Philadelphia | 443 | 343 | 137 | 79 |
 
-- 5,406 places list opening hours, and the site can read 5,234 of them. The rest are on the map but are never picked by Surprise me.
+- 5,348 places list opening hours, and the site can read 5,177 of them. The rest are on the map but are never picked by Surprise me.
 - Late at night few places are open, so the same one can come up again.
 - Hours and places come from OpenStreetMap and can be out of date. For 35% of the places with hours, nobody has touched the map entry or checked the hours for two years. The card says so, and those places come up less often.
 - Places without moods still turn up in Surprise me. Moods come from reviews written up to 2021, so newer places have none. Bars, museums, galleries, record shops and chess tables have none yet either, because no reviews of them have been scored.

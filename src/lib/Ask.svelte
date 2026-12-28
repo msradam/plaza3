@@ -48,7 +48,7 @@
 	<summary>{summary}</summary>
 	{@render children?.()}
 	{#if done}
-		<p tabindex="-1" bind:this={thanks}>Thank you. A person will read this. {about === 'story' && !waiting ? 'The note stays up until they do.' : ''}</p>
+		<p tabindex="-1" bind:this={thanks}>Thank you. A person will read this. {about === 'story' ? (waiting ? 'Your note is not public yet. This device keeps your own copy.' : 'The note stays up until they do.') : ''}</p>
 	{:else}
 		<form bind:this={form} onsubmit={submit} novalidate>
 			<fieldset>
@@ -70,7 +70,7 @@
 
 <style>
 	summary { display: flex; align-items: center; width: fit-content; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-	form { display: grid; gap: 14px; justify-items: start; margin: 10px 0 18px; padding: 18px 20px; border-radius: 24px; border: 2px solid var(--soft); }
+	form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; justify-items: start; margin: 10px 0 18px; padding: 18px 20px; border-radius: 24px; border: 2px solid var(--soft); }
 	form > :not(.pill) { width: 100%; }
 	fieldset { padding: 0; border: 0; margin: 0; min-width: 0; }
 	legend { padding: 0; }

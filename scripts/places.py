@@ -91,7 +91,10 @@ def fetch(slug, ids, what=PLACES, into="osm"):
         f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(d)); time.sleep(3)
     return json.loads(f.read_text())["elements"]
 
-SKIP = {"Old Place", "The Hole", "Washington Square Village", "University Village", "Manhattan", "Brooklyn", "Queens", "The Bronx", "Staten Island"}   # housing blocks and boroughs, not what people call the area
+SKIP = {"Old Place", "The Hole", "Washington Square Village", "University Village", "Manhattan", "Brooklyn", "Queens", "The Bronx", "Staten Island",
+        "Philip Murray Homes", "Winchester-Hood Garden Homes", "Potrero Terrace", "San Fernando Gardens",
+        "Gravers", "Allen Lane", "Carpenter", "Saint Martins", "Pencoyd", "Sentous", "Raymer", "Hewitt", "Garnsey", "Alla", "Ironsides", "Pacific Junction",
+        "Avon Hill", "Church Green", "Landsdown", "Pulaski Park", "South Branch Addition", "West Bucktown", "Smith Park", "Jackowo", "Polish Village", "Wac\u0142awowo", "Ranch Triangle", "Martin Luther", "Arcade Row", "Jewelers Row", "Whiskey Point", "West Edge", "Van Asselt"}   # housing blocks, train stops, old parishes and boroughs, not what people call the area
 def km(a, b): return math.hypot((a[0] - b[0]) * 111.3 * math.cos(math.radians(a[1])), (a[1] - b[1]) * 110.6)
 
 TODAY = time.strftime("%Y-%m-%d")
@@ -158,14 +161,14 @@ LOCAL = {"Center City": "Downtown", "Central Business District": "Downtown", "Th
          "Flatiron District": "Flatiron", "Meatpacking District": "Meatpacking", "Koreatown": "K-Town", "Bedford-Stuyvesant": "Bedstuy", "East Harlem": "Spanish Harlem", "NoPa": "North of Panhandle", "Noe Valley": "Noe", "Bernal Heights": "Bernal", "Pacific Heights": "Pac Heights", "Hayes Valley": "Hayes",
          "Fulton Market District": "Fulton Market", "Atwater Village": "Atwater", "Chinatown-International District": "International District", "Green Lake": "Greenlake", "Phinney Ridge": "Phinney", "Inman Square": "Inman", "West Mount Airy": "Mount Airy", "Passyunk Square": "Passyunk", "Washington Square West": "Wash West", "Graduate Hospital": "Grad Hospital"}
 # Better known by its short name.
-RENAME = {"North of Panhandle": "NoPa"}
+RENAME = {"North of Panhandle": "NoPa", "Central Business District": "Downtown"}
 # The map puts the name of a long neighborhood at one end. This is where its other end is.
-ALSO_AT = {"nyc": [("Greenpoint", [-73.9545, 40.7352]), ("Greenpoint", [-73.9420, 40.7279]), ("Long Island City", [-73.9505, 40.7515]), ("Morningside Heights", [-73.9640, 40.8035]), ("Roosevelt Island", [-73.9560, 40.7555]), ("Bushwick", [-73.9235, 40.7055]), ("Astoria", [-73.9250, 40.7570]), ("Tribeca", [-74.0040, 40.7185]), ("Chelsea", [-73.9965, 40.7455]), ("Battery Park City", [-74.0178, 40.7065]), ("Sunset Park", [-74.0060, 40.6560]), ("Chinatown", [-73.9990, 40.7155]), ("Lower East Side", [-73.9885, 40.7200]), ("East Village", [-73.9875, 40.7245]), ("SoHo", [-74.0025, 40.7225])], "sf": [("Mission", [-122.4219, 37.7695]), ("North Beach", [-122.4068, 37.7980])],
-           "boston": [("Fenway-Kenmore", [-71.0985, 42.3385]), ("Charlestown", [-71.0550, 42.3735]), ("Jamaica Plain", [-71.1085, 42.3225]), ("South End", [-71.0660, 42.3430]), ("South Boston", [-71.0555, 42.3425])], "philly": [("Spruce Hill", [-75.2085, 39.9495])], "seattle": [("Wallingford", [-122.3335, 47.6480]), ("Georgetown", [-122.3215, 47.5475]), ("Capitol Hill", [-122.3212, 47.6148]), ("Capitol Hill", [-122.3165, 47.6142]), ("Capitol Hill", [-122.3240, 47.6190])]}
+ALSO_AT = {"nyc": [("Greenpoint", [-73.9545, 40.7352]), ("Greenpoint", [-73.9420, 40.7279]), ("Long Island City", [-73.9505, 40.7515]), ("Morningside Heights", [-73.9640, 40.8035]), ("Roosevelt Island", [-73.9560, 40.7555]), ("Bushwick", [-73.9235, 40.7055]), ("Astoria", [-73.9250, 40.7570]), ("Tribeca", [-74.0040, 40.7185]), ("Chelsea", [-73.9965, 40.7455]), ("Battery Park City", [-74.0178, 40.7065]), ("Sunset Park", [-74.0060, 40.6560]), ("Chinatown", [-73.9990, 40.7155]), ("Lower East Side", [-73.9885, 40.7200]), ("East Village", [-73.9875, 40.7245]), ("SoHo", [-74.0025, 40.7225])], "sf": [("Mission", [-122.4219, 37.7695]), ("Mission", [-122.4100, 37.7510]), ("Mission", [-122.4190, 37.7505]), ("Bernal Heights", [-122.4105, 37.7455]), ("Bernal Heights", [-122.4180, 37.7450]), ("North Beach", [-122.4068, 37.7980])],
+           "boston": [("Fenway-Kenmore", [-71.0985, 42.3385]), ("Charlestown", [-71.0550, 42.3735]), ("Jamaica Plain", [-71.1085, 42.3225]), ("South End", [-71.0660, 42.3430]), ("South Boston", [-71.0555, 42.3425])], "philly": [("Spruce Hill", [-75.2085, 39.9495])], "seattle": [("Wallingford", [-122.3335, 47.6480]), ("Georgetown", [-122.3215, 47.5475]), ("Georgetown", [-122.3185, 47.5480]), ("SoDo", [-122.3340, 47.5900]), ("Capitol Hill", [-122.3212, 47.6148]), ("Capitol Hill", [-122.3165, 47.6142]), ("Capitol Hill", [-122.3240, 47.6190])]}
 # The other city on the Boston page, as its neighborhoods.
-CAMBRIDGE = {"Avon Hill", "Baldwin", "Cambridge Highlands", "Cambridgeport", "Central Square", "Coolidge Hill", "East Cambridge", "Harlow Square", "Harvard Square", "Huron Village", "Inman Square", "Larchwood", "MIT", "Mid-Cambridge", "Neighborhood Nine", "North Cambridge", "Old Cambridge", "Riverside", "Strawberry Hill", "The Port", "Wellington-Harrington", "West Cambridge"}
+CAMBRIDGE = {"Baldwin", "Cambridge Highlands", "Cambridgeport", "Central Square", "Coolidge Hill", "East Cambridge", "Harlow Square", "Harvard Square", "Huron Village", "Inman Square", "Larchwood", "MIT", "Mid-Cambridge", "Neighborhood Nine", "North Cambridge", "Old Cambridge", "Porter Square", "Riverside", "Strawberry Hill", "The Port", "Wellington-Harrington", "West Cambridge"}
 # Names everybody uses that the map does not have as a neighborhood.
-MORE = {"nyc": {"Downtown Brooklyn": [-73.9855, 40.6925], "Nolita": [-73.9952, 40.7225]}, "sf": {"Presidio": [-122.4620, 37.7990]}, "philly": {"Italian Market": [-75.1582, 39.9385]}, "boston": {"Harvard Square": [-71.1190, 42.3734]}, "seattle": {"Pioneer Square": [-122.3340, 47.6015]}}
+MORE = {"nyc": {"Downtown Brooklyn": [-73.9855, 40.6925], "Nolita": [-73.9952, 40.7225]}, "sf": {"Presidio": [-122.4620, 37.7990]}, "philly": {"Italian Market": [-75.1582, 39.9385]}, "boston": {"Harvard Square": [-71.1190, 42.3734], "Porter Square": [-71.1190, 42.3884]}, "seattle": {"Pioneer Square": [-122.3340, 47.6015], "SoDo": [-122.3340, 47.5810]}}
 def also(t, areas):
     """Other names for a neighborhood, from the map: SoMa, Bed-Stuy, Southie. Not one that belongs to another neighborhood here."""
     some = [x.strip().removeprefix("The ") for k in ("short_name", "alt_name", "loc_name") for x in t.get(k, "").split(";")] + LOCAL.get(t["name"], "").split(";")
@@ -265,7 +268,7 @@ def build(slug, name, zone, ids):
     for p in out:
         far, near = nearest(slug, p["at"], areas)
         if near in ("Ridgewood", "Bushwick"): near = {"11385": "Ridgewood", "11237": "Bushwick"}.get(post.get(p["id"]), near)   # the line between them is also the one between Queens and Brooklyn
-        if far < 1.5: p["area"] = near
+        if far < (3 if slug == "la" else 1.5): p["area"] = near   # Los Angeles has fewer names on the map, farther apart
         # A library is named after its neighborhood more often than after anybody.
         if p["kind"] == "library" and (own := [a for a in areas if a not in MORE.get(slug, {}) and re.search(rf"\b{re.escape(a)}\b", p["name"]) and km(p["at"], areas[a]) < 2.5]) and not any(p.get("area", "").startswith(a) for a in own): p["area"] = max(own, key=len)
     assert len(out) > 100 and len({p["id"] for p in out}) == len(out), (slug, len(out))

@@ -173,7 +173,7 @@
 	/** The newest plan still to do. */
 	const ahead = $derived(going.find((p) => !p.went));
 
-	/** The mood button they had pressed when the first card was dealt. The address of a card does not say. */
+	/** The mood button that was pressed on the page a card was opened from. The address of a card does not say. */
 	let chip = $state<Eight | null>(null);
 	const pressed = $derived(moment ?? (view === 'card' ? chip : null));
 	const mood = $derived(wish.trim() ? typed.mood : pressed);
@@ -261,6 +261,7 @@
 		}
 		turned = performance.now();
 		if (type === 'enter' || !from) return;
+		if (type !== 'popstate' && q.has('go') && !from.url.searchParams.has('go')) chip = MOMENT_KEYS.find((m) => m === from.url.searchParams.get('moment')) ?? null;
 		steps += went.type === 'popstate' ? went.delta : replacing ? 0 : 1;
 		replacing = false;
 		left = null;
@@ -377,7 +378,6 @@
 		pending = here;
 		// Those words are not a wish, so whoever asks for a place somewhere else on the site gets any.
 		if (view !== 'home' && grave(wish)) wish = '';
-		if (view !== 'card') chip = moment;
 		dealing = true;
 		// What to look for on the way, fetched now so that it is there when the card is.
 		import('#lib/Nearby.svelte').then((m) => m.warm(), () => {});
@@ -403,8 +403,8 @@
 			const found = deal(places.values(), new Date(), { ...wants, not: dealt, tried });
 			const strange = reader?.unknown(wish, asks, CITY.name), plain = !!reader?.plainly(asks);
 			const scope = asks.areas.length || asks.borough ? 'goes by the place you typed' : `is from ${!me ? `all of ${CITY.name}` : closer ? `anywhere in ${CITY.name}` : 'anywhere there'}`;
-			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this ${scope}.` : `We do not know where you are, so this ${scope}.`) : from && rough ? ROUGH : strange && !(close && from) ? `We do not know where “${strange}” is, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain ? 'Not sure what that means, but here is somewhere.' : '';
-			const says = found ? [lost, found.missing.length && isHoliday(new Date()) && 'It’s a holiday.', reason(found, { ...wants, city: CITY.name, has: new Set([...places.values()].map((p) => p.kind)) })].filter(Boolean).join(' ') : '';
+			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this ${scope}.` : `We do not know where you are, so this ${scope}.`) : strange && !(close && from) ? `We do not know where “${strange}” is, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain ? 'Not sure what that means, but here is somewhere.' : from && rough ? ROUGH : '';
+			const says = found ? [lost, found.missing.length && isHoliday(new Date()) && 'It’s a holiday.', reason(found, { ...wants, city: CITY.name, rough, has: new Set([...places.values()].map((p) => p.kind)) })].filter(Boolean).join(' ') : '';
 			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined } : null;
 			// The word list may have come since, so only the first card says it did not.
 			if (typed.deaf) typed = { ...typed, deaf: false };
@@ -491,8 +491,8 @@
 	$effect(() => keepDraft($state.snapshot(draft)));
 	$effect(() => { if (placesDone) delete document.documentElement.dataset.plan; });
 
-	/** Only New York has enough game cafés on the map to promise one. */
 	const ROUGH = 'We only know roughly where you are.';
+	/** Only New York has enough game cafes on the map to promise one. */
 	const KINDS = 'Cafes, bookshops, bars, museums and record shops';
 	const TAGLINE = 'A little thing to try, somewhere you can walk in.';
 	/** The picture of a shared card or place. */
@@ -587,7 +587,7 @@
 				<a class="pill soft" href="{ROOT}?view=map{moment ? `&moment=${moment}` : ''}">See them on the map</a>
 			</section>
 		{/if}
-		{#if mood && order && !fits.length}<p class="quiet nothing">{asks.kinds.length && !asks.kinds.some((k) => ['cafe', 'book', 'library', 'game'].includes(k)) ? 'We have no moods for those, but the button above finds one.' : `Nothing we would guess for that is open now.${starters.length ? ' The button above looks further.' : ''}`}</p>{/if}
+		{#if mood && order && !fits.length}<p class="quiet nothing">{asks.kinds.length && !asks.kinds.some((k) => ['cafe', 'book', 'library', 'game'].includes(k)) ? 'We have no moods for those, but the button above looks for one.' : `Nothing we would guess for that is open now.${starters.length ? ' The button above looks further.' : ''}`}</p>{/if}
 		{#if !mood && starters.length}
 			<section class="fits" aria-labelledby="starters">
 				<h2 id="starters">{started.open} around {CITY.name}</h2>
@@ -644,7 +644,7 @@
 						<a href={planHref(p)}><b dir="auto">{p.text}</b> {places.get(p.place)?.name}</a>
 						<span>
 							{#if p.told}You left a note{:else}{#if p.went}You went. {/if}<a class="link" href={noteHref(p)}>Leave a note</a>{/if}
-							<button class="link" onclick={() => finish(p.id)}>Finish<span class="sr"> with “{p.text}”</span></button>
+							<button class="link" onclick={() => finish(p.id)}>Remove<span class="sr"> the plan “{p.text}”</span></button>
 						</span>
 					</li>
 				{/each}
@@ -695,7 +695,7 @@
 			{places} {areas} stories={all} {now} pairs={threads} {picked} lit={mood ? fits.map((p) => p.id) : []} glow={mood ? MOOD_LOOK[mood].paint : undefined}
 			{spot} show={show ?? lighted} aim={show ? String(show) : `${moment} ${wish}`} onpick={(id) => goto(`${ROOT}?place=${id}`)} panel={strings} onpair={follow}
 		/>
-		{#if !trouble.includes(NO_NOTES)}<section class="strings" aria-label="Strings" bind:this={strings}>
+		{#if !trouble.length}<section class="strings" aria-label="Strings" bind:this={strings}>
 			{#if pair}
 				<h2 id="pair" tabindex="-1">Two places. One kind of moment.</h2>
 				<Rows rows={[pair.from, pair.to].map((s) => ({ id: s.id, href: `${ROOT}?story=${s.id}`, paint: look(places.get(s.place_id)?.kind ?? 'cafe', s.id).paint, kind: places.get(s.place_id)?.kind, title: `“${headline(s)}”`, more: [places.get(s.place_id)?.name ?? '', 'A note from a visitor'] }))} />
@@ -735,7 +735,7 @@
 			/>
 		{/key}
 	{:else if view !== 'none' && !trouble.length}
-		<div class="empty lost"><h1 tabindex="-1" data-focus>{at.get('story') || lost ? 'That note is not here' : 'That place is not here'}</h1><a class="pill" href={ROOT}>Back to plaza³</a></div>
+		<div class="empty lost"><h1 tabindex="-1" data-focus>{at.get('story') || lost ? 'That note is not here.' : 'That place is not here.'}</h1><div class="art"><Art drawing="globe" /></div><a class="pill" href={ROOT}>Back to plaza³</a></div>
 	{/if}
 </main>
 {#if view === 'home' || view === 'saved' || view === 'near'}<footer><a class="link" href="/about">About</a><p>Places and hours from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p></footer>{/if}
@@ -767,8 +767,9 @@
 	.fits, .nothing { margin-bottom: 44px; }
 	.fits > .quiet { margin: 8px 0 6px; }
 	/* Four are two and two, so none sits in a row of its own. */
-	@media (min-width: 900px) { .fits :global(ol:has(> li:nth-child(4):last-child)) { grid-template-columns: 1fr 1fr; } }
 	.fits :global(ol) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); column-gap: 32px; margin-bottom: 10px; }
+	@media (min-width: 900px) { .fits :global(ol:has(> li:nth-child(3))) { grid-template-columns: repeat(3, 1fr); } .fits :global(ol:has(> li:nth-child(4):last-child)) { grid-template-columns: 1fr 1fr; } }
+	@media (max-width: 899px) { .fits :global(ol:has(> li:nth-child(odd):last-child)) { grid-template-columns: 1fr; } }
 	.going { margin-bottom: 20px; }
 	:global([data-plan]) .home:not(:has(> .going, > .ask))::before { content: ''; display: block; height: 76px; margin-bottom: 20px; }
 	.going a { display: block; padding: 14px 22px; border-radius: 28px; background: var(--soft); text-decoration: none; overflow-wrap: anywhere; }
@@ -783,6 +784,7 @@
 	.plans li > span { display: flex; align-items: center; gap: 22px; color: var(--quiet); }
 	.plans .link { color: var(--ink); }
 	.row { display: flex; flex-wrap: wrap; gap: 10px; }
+	.empty .row .pill { min-height: 48px; }
 	.lit { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-weight: 600; }
 	.lit a { padding: 11px 0; margin: -11px 0; }
 	.lit i { flex: none; forced-color-adjust: none; width: 16px; height: 16px; border: 2.5px solid var(--ink); border-radius: 50%; }
@@ -818,7 +820,7 @@
 	.empty .art { grid-area: 1 / 2 / 3; align-self: end; height: 220px; margin: -6px 0 -14px; }
 	.empty p { max-width: 16em; text-wrap: balance; font-size: 30px; font-weight: 750; line-height: 1.06; letter-spacing: -0.025em; }
 	.lost { margin: 18px var(--edge); }
-	.lost h1 { font-size: 38px; }
+	.lost h1 { max-width: 9em; font-size: 38px; }
 	.home > h2 { margin: 36px 0 8px; }
 	.home > h2 + :global(ul), .home > .empty { margin-top: 18px; }
 	.trouble { display: grid; justify-items: start; gap: 12px; margin: 0 0 24px; font-weight: 600; }
@@ -828,6 +830,8 @@
 	.find { position: absolute; z-index: 3; top: 16px; left: 16px; width: min(320px, calc(100% - 32px)); padding: 14px 16px 16px; border-radius: 24px; background: #fff; }
 	/* The map moves both ends of an open string clear of the panel, and on a short screen there is no room for the search box as well. Map.svelte knows these numbers. */
 	@media (max-width: 699px) and (max-height: 799px) { .map:has(.strings h2) .find { display: none; } }
+	/* A phone held sideways has room for all of the key when it stands closer together. */
+	@media (max-height: 479px) { .strings:not(:has(h2)) { bottom: 30px; max-height: calc(100% - 222px); padding: 10px 16px 4px; } .strings:not(:has(h2)) .key { gap: 3px; } .strings:not(:has(h2)) .key + .link { margin-top: 0; } }
 	footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; padding: 0 var(--edge) 28px; color: var(--quiet); }
 	footer .link { color: var(--ink); }
 	@media (max-width: 899px) { .hero { grid-template: none / minmax(0, 1fr); gap: 24px; } .hero > :global(.wish) { grid-area: auto; } .hero > .also { padding-bottom: 0; } }
