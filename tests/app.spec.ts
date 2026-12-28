@@ -179,7 +179,7 @@ test('a plan is kept, asked about once, and answered', async ({ page }) => {
 	await wish(page, '');
 	await page.getByRole('link', { name: 'Take this with me' }).click();
 	await page.waitForURL(/card=1/);
-	await expect(page.locator('.plan')).toHaveText('Your little plan');
+	await expect(page.locator('.plan')).toHaveText('Got it. Your little plan');
 	const card = page.url().replace(/&card=1/, '');
 	expect(await fits(page)).toBe(true);
 	await page.clock.setFixedTime(new Date('2027-01-11T17:00:00-05:00'));
@@ -194,7 +194,7 @@ test('a plan is kept, asked about once, and answered', async ({ page }) => {
 	await page.goto(`${card}&card=1`);
 	const before = await kept();
 	await page.context().route(/google\.com/, (r) => r.abort());
-	await page.getByRole('link', { name: 'Open directions' }).click();
+	await page.getByRole('link', { name: 'Get directions' }).click();
 	expect(await kept()).toBe(before);
 	// The same one taken again is a new plan, to be done and asked about once more.
 	await page.goto(card);
@@ -254,7 +254,7 @@ test('another place is another card on a translated page', async ({ page }) => {
 	await look(page);
 	const second = await name.innerText();
 	await page.getByRole('link', { name: 'Take this with me' }).click();
-	await expect(page.locator('.plan')).toHaveText('Your little plan');
+	await expect(page.locator('.plan')).toHaveText('Got it. Your little plan');
 	expect(await page.evaluate(() => JSON.parse(localStorage.getItem('third-plaza:plans')!)[0].where.name)).toBe(second);
 });
 test('a note that was taken down is gone', async ({ page }) => {
@@ -487,7 +487,11 @@ test('late at night the page says what time it is there, and offers another city
 	await expect(page.locator('.lost')).toContainText('We know of nothing that stays open long enough right now.');
 	await expect(page.locator('.lost')).toContainText('It’s 1:25 am');
 	await page.locator('.lost summary').click();
-	await expect(page.locator('.lost').getByRole('link', { name: 'Seattle' })).toBeInViewport();
+	for (const name of ['New York', 'Philadelphia']) expect(await page.locator('.lost').getByRole('link', { name }).evaluate((a) => a.getBoundingClientRect().top + scrollY)).toBeGreaterThan(0);
+	// Left standing until places open, it no longer says that there are none.
+	await page.clock.setFixedTime(new Date('2027-01-27T10:25:00-05:00'));
+	await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+	await expect(page.locator('.lost')).toContainText('Some places are open now.');
 });
 test('a holiday goes by the usual hours and says to check them', async ({ page }) => {
 	await page.clock.setFixedTime(new Date('2027-01-18T14:00:00-05:00'));

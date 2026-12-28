@@ -57,7 +57,7 @@
 
 		{#if place.has}
 			<p class="told">{mentioned(place, [], 8)}</p>
-			<p class="quiet">Older words, from 2021 or before. <a href="/about#mentioned">Where this comes from</a></p>
+			<p class="quiet">That was in 2021 or before. <a href="/about#mentioned">Where this comes from</a></p>
 		{/if}
 
 		{#if words && story && words[1] && (words[0] || words[2].length > 1)}

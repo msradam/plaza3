@@ -3,11 +3,11 @@
 	/** Keeps somebody on the map, or on what they saved, when they change city. */
 	let { view }: { view?: 'map' | 'saved' } = $props();
 	let menu: HTMLDetailsElement;
-	/** Opens where there is room, above the button or below it. The button wraps to the other side when the city's name is long, so the list is moved back onto the screen too. */
+	/** Opens above the button when only there is room, and otherwise below, where the page can scroll to it. The button wraps to the other side when the city's name is long, so the list is moved back onto the screen too. */
 	function ontoggle() {
 		const list = menu.querySelector('ul')!;
 		list.style.translate = '';
-		const button = menu.getBoundingClientRect(), under = innerHeight - button.bottom, up = under < list.offsetHeight + 14 && button.top > under;
+		const button = menu.getBoundingClientRect(), under = innerHeight - button.bottom, tall = list.offsetHeight + 14, up = under < tall && button.top >= tall;
 		list.style.top = up ? 'auto' : 'calc(100% + 6px)';
 		list.style.bottom = up ? 'calc(100% + 6px)' : 'auto';
 		const { left, right } = list.getBoundingClientRect(), wide = document.documentElement.clientWidth;

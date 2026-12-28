@@ -56,7 +56,7 @@
 	<div class="say">
 		<div class="why">
 			{#if rolled && !pocket}{#key `${seed} ${place.id}`}<Die />{/key}{/if}
-			<p class="plan" id="why" dir="auto">{pocket ? 'Your little plan' : label}</p>
+			<p class="plan" id="why" dir="auto">{pocket ? `${planned ? 'Got it. ' : ''}Your little plan` : label}</p>
 		</div>
 		<!-- What we could not find is said before the heading, which is where a screen reader starts. -->
 		<h1 tabindex="-1" data-focus dir="auto" aria-describedby="why" class={{ long: text.length > 70 }}>{text}</h1>
@@ -66,11 +66,11 @@
 	<div class="step">
 		<h2><a href="{ROOT}?place={place.id}">{place.name}</a></h2>
 		<p>{[pocket ? address || about(place) : about(place), town].filter(Boolean).join(', ')}</p>
-		<p>{hoursOf(place, now).replace(/^Open /, 'Open now, ').replace(/^Opens/, 'Closed now. Opens')}</p>
+		<p>{hoursOf(place, now)}</p>
 		{#if heads(place)}<p>{heads(place).replace(/\.$/, '')}</p>{/if}
 		{#if mentioned(place)}<p class="told">{mentioned(place)}</p>{/if}
 		{#if pocket}
-			<a class={['pill', { soft: open === false }]} href={directions(place)} target="_blank" rel="noopener" onclick={() => { if (!planned) onplan(); }}>Open directions</a>
+			<a class={['pill', { soft: open === false }]} href={directions(place)} target="_blank" rel="noopener" onclick={() => { if (!planned) onplan(); }}>Get directions</a>
 			<a class="pill soft" href={ROOT}>Back to plaza³</a>
 			<p class="easy">You can change your mind.</p>
 			<div role="status">{#if planned}<p class="quiet">{kept ? 'This device keeps the plan until you finish with it.' : 'This browser cannot keep the plan after you leave.'}</p>{/if}</div>

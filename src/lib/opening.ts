@@ -152,7 +152,7 @@ const COMING = 'Closed now. A holiday is coming, so hours may differ';
 /** All of it in sentences, with how old the hours are. */
 export const hoursOf = (p: Doors & Parameters<typeof dated>[0], now: Date): string => {
 	const { says, guess } = doors(p, now);
-	return [says, guess && check(now).slice(0, -1), dated(p, now)].filter(Boolean).join('. ').replace(/(?<=\. .*[^.])$/, '.');
+	return [says.replace(/^Open /, 'Open now, ').replace(/^Opens/, 'Closed now. Opens'), guess && check(now).slice(0, -1), dated(p, now)].filter(Boolean).join('. ').replace(/(?<=\. .*[^.])$/, '.');
 };
 
 /**
@@ -180,5 +180,5 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 export function dated({ hours, checked, edited }: { hours?: string; checked?: string; edited?: string }, now: Date): string {
 	const [year, month] = (checked ?? edited ?? '').split('-').map(Number);
 	if (!hours || !year || (now.getUTCFullYear() - year) * 12 + now.getUTCMonth() + 1 - month <= 24) return '';
-	return checked ? `Hours checked ${MONTHS[month - 1]} ${year}.` : `Map entry last updated ${year}.`;
+	return checked ? `Hours checked ${MONTHS[month - 1]} ${year}.` : `These hours are from ${year} or before.`;
 }

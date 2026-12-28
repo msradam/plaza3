@@ -50,7 +50,7 @@
 
 	<h2>The eight moods</h2>
 	<table>
-		<thead><tr><th scope="col">What you want</th><th scope="col">What happened</th><th scope="col">In the paper</th></tr></thead>
+		<thead><tr><th scope="col">What you want</th><th scope="col">What happened</th><th scope="col">Name in the study it comes from</th></tr></thead>
 		<tbody>
 			{#each MOMENT_KEYS as m (m)}<tr><th scope="row">{MOMENTS[m].wants}</th><td>{MOMENTS[m].says}</td><td>{MOMENTS[m].paper}</td></tr>{/each}
 		</tbody>
@@ -59,7 +59,7 @@
 
 	<h2>Sources</h2>
 	<ul>
-		<li>Places and map: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL, with tiles from <a href="https://openfreemap.org">OpenFreeMap</a>. Where the landmarks are comes from Wikipedia.</li>
+		<li>Places and map: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL, with tiles from <a href="https://openfreemap.org">OpenFreeMap</a>. The positions of landmarks come from Wikipedia.</li>
 		<li>Moods of places and what people have mentioned: averages and counts from Google Local Data 2021, UC San Diego (Li, Shang and McAuley 2022; Yan et al. 2023).</li>
 		<li>The cover that changes while you type was inspired by <a href="https://github.com/anishfn/shapeshift">ShapeShift</a> by Anish Gupta.</li>
 	</ul>

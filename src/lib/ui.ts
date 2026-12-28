@@ -26,8 +26,8 @@ export function openFirst<T extends { place: Place }>(items: T[], now: Date): T[
 	return items.map((item) => ({ item, r: rank(item) })).sort((a, b) => a.r - b.r).map((x) => x.item);
 }
 
-/** "12/24/2026" or "9/10", by itself. */
-const DATE = /(?<![0-9/])[0-9]{1,2}\/[0-9]{1,2}(?:\/(?:20)?[0-9]{2})?(?![0-9/-])/g;
+/** "12/24/2026", "2026/12/24", "2019/2020", "9/10" or "95/100", by itself. */
+const DATE = /(?<![0-9/])(?:[0-9]{1,2}\/[0-9]{1,2}(?:\/(?:19|20)?[0-9]{2})?|(?:19|20)[0-9]{2}\/[0-9]{1,2}\/[0-9]{1,2}|(?:19|20)[0-9]{2}(?:\/(?:19|20)[0-9]{2})+|[0-9]{1,3}\/100)(?![0-9/-])/g;
 /** Emails, phone numbers, web addresses and handles. The database checks most of these again. */
 export const hasContact = (body: string): boolean =>
 	/https?:\/\/|www\./i.test(body) || /[^\s@]+@[^\s@]+\.[a-z]{2,}/i.test(body) || /([0-9][ ().+/\u00a0\u202f\u2010-\u2015-]*){10}/.test(body.replace(DATE, ', '))
@@ -101,7 +101,7 @@ export const MOOD_LOOK: Record<Eight, { paint: string; drawing: Drawing }> = {
 };
 /** Things partly made of the paint behind them, which would lose a chair or half a mug to it. */
 const MELTS: Record<string, Drawing[]> = {
-	'#ff6a45': ['two seats', 'many seats', 'mugs', 'tall drink', 'dice', 'board', 'lamp', 'pictures'],
+	'#ff6a45': ['stack', 'two seats', 'many seats', 'mugs', 'tall drink', 'dice', 'board', 'lamp', 'pictures'],
 	'#ffcf45': ['many seats', 'mugs', 'tall drink', 'cup and dice', 'cup and notebook', 'board', 'pictures']
 };
 // Any seed works. This one spreads the paints well over the first stories.
@@ -391,7 +391,7 @@ const either = (some: string[]) => (some.length > 2 ? `${some.slice(0, -1).join(
 /** A neighborhood the way people say it: "in the Mission", "near the Upper West Side", "in Harlem". */
 const the = (name: string) => (/^The /.test(name) ? `t${name.slice(1)}` : / (?:Side|District|Triangle|Addition|Mile|Corridor|Yard|Bronx)$|^(?:Gayborhood|Seaport|Waterfront|(?:Inner|Outer) (?:Sunset|Richmond)|(?:East|West) Village|(?:South|West) Loop|(?:Outer )?Mission|Tenderloin|Gold Coast|(?:North|South|West) End)$/.test(name) ? `the ${name}` : name);
 /** "On the Upper West Side", "at MIT", "in Harlem". */
-const inside = (name: string) => `${name === 'MIT' ? 'at' : / (?:Side|Mile|Row)$|^(?:Waterfront|Staten Island|Roosevelt Island|City Island)$/.test(name) ? 'on' : 'in'} ${the(name)}`;
+export const inside = (name: string) => `${name === 'MIT' ? 'at' : / (?:Side|Mile|Row)$|^(?:Waterfront|Staten Island|Roosevelt Island|City Island)$/.test(name) ? 'on' : 'in'} ${the(name)}`;
 /** Sights so large that a mile from the middle can still be inside them. */
 const BIG = new Set(['Central Park', 'Prospect Park', 'Griffith Park', 'Golden Gate Park', 'Discovery Park', 'FDR Park', 'Venice Beach', 'The Walk of Fame', 'The Magnificent Mile', 'Navy Pier']);
 /** Why this place, naming only what had a part in choosing it. Empty when nothing they said did. */

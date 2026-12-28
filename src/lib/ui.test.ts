@@ -50,7 +50,7 @@ test('contact details are caught, ordinary numbers are not', () => {
 	for (const s of ['write to me@home.net', 'call (212) 555-0142 ok', 'call 212.555.0142', '+1 212 555 0142', 'see my-shop.nyc now', 'www.x', 'http://x', 'FOO.COM', 'bit.ly/abc', 't.me/someone', 'find me @someone'])
 		assert.ok(hasContact(s), s);
 	for (const s of ['212/555/0100', '212\u2013555\u20130100', '212\u00a0555\u00a00100', 'snailband.co', '212/555-0100', '030/12345678', '212 / 555 / 0100', '06/12/34/56/78']) assert.ok(hasContact(s), s);
-	for (const s of ['We met @ 7.', 'From 1998 to 2004, then 2011', 'I sat down.Nobody minded.', '9 to 5, table 12', 'He commented. Community!', 'It was 50.5/50 and/or luck', 'We met 12/24/2026 10 pm', '8/10 9/10 10/10 7/10', 'J.Co donuts', 'We left.Co-workers waved.']) assert.ok(!hasContact(s), s);
+	for (const s of ['We met @ 7.', 'From 1998 to 2004, then 2011', 'I sat down.Nobody minded.', '9 to 5, table 12', 'He commented. Community!', 'It was 50.5/50 and/or luck', 'We met 12/24/2026 10 pm', 'We got married here 10/12/1998 22 years ago', 'Open since 2019/2020/2021', 'scores 100/100 99/100 100/100', '8/10 9/10 10/10 7/10', 'J.Co donuts', 'We left.Co-workers waved.']) assert.ok(!hasContact(s), s);
 });
 test('a followed link sets the place, and a pick by hand survives reload and Back', () => {
 	let d = arrive(blank(), null, 'A', true);

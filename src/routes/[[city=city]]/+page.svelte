@@ -11,7 +11,7 @@
 	import { holds } from '#lib/things.ts';
 	import { pickTry, trying } from '#lib/tries.ts';
 	import {
-		about, access, arrive, beginning, blank, deal, due, daily, few, followers, LEFT, headline, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, miles, nearest, openFirst, pairs, planHref, reason, titled, together,
+		about, access, arrive, beginning, blank, deal, due, daily, few, followers, LEFT, headline, inside, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, miles, nearest, openFirst, pairs, planHref, reason, titled, together,
 		type Draft, type Mine, type Plan
 	} from '#lib/ui.ts';
 	import Art from '#lib/Art.svelte';
@@ -115,7 +115,7 @@
 		return local.every((s) => s.example) ? some : some.slice(0, 3);
 	});
 	// The list stays as it is while it is true, and is made again once something in it has closed.
-	$effect(() => { if (now > madeAt && starters.some((p) => !openLikely(p, now))) closed = now; });
+	$effect(() => { if (now > madeAt && (starters.length ? starters.some((p) => !openLikely(p, now)) : placesDone)) closed = now; });
 	const shown = $derived(moment ? feed.filter((x) => x.story?.moment === moment) : feed);
 	/** For a mood with no stories: others that are open now, or any others when none are. */
 	const elsewhere = $derived.by(() => {
@@ -210,6 +210,8 @@
 
 	const threads = $derived(pairs(local));
 	const pair = $derived(threads.find((t) => t.id === picked));
+	/** Whether something is open after all, on a page that said nothing was and was left standing. */
+	const awake = $derived(view === 'none' && !picky && !shut && !isHoliday(now) && few(places.values(), now).length > 0);
 	const PALE = $derived(isHoliday(now) ? 'Usually closed at this hour, or for the holiday' : 'Closed now');
 	const near = $derived(me ? nearest(places.values(), me, now) : null);
 	/** What to call a list of open places. It is about the hours in it and not the date, since last night's run past midnight. */
@@ -412,7 +414,7 @@
 			if (typed.deaf) typed = { ...typed, deaf: false };
 			// Only when something they said no to is what is open.
 			picky = !found && asks.refused.length > 0 && !!deal(places.values(), new Date(), { ...wants, refused: [], kinds: asks.refused });
-			shut = found ? '' : (asks.borough?.name.replace(/^The /, 'the ') ?? '');
+			shut = found ? '' : (asks.borough ? inside(asks.borough.name) : '');
 			reply = null;
 			// A card they were sent stays one step back. One they were dealt here does not.
 			replacing = view === 'card' && dealt.includes(at.get('go') ?? '');
@@ -597,7 +599,7 @@
 				<Rows rows={errands(starters, madeAt)} />
 			</section>
 		{/if}
-		{#if !mood && placesDone && !starters.length && !isHoliday(now)}<p class="quiet nothing">It’s {clock(cityTime(now).minute)} in {CITY.name}, and we know of little that stays open for long. Another city may be awake.</p>{/if}
+		{#if !mood && placesDone && !trouble.length && !starters.length && !isHoliday(now)}<p class="quiet nothing">It’s {clock(cityTime(now).minute)} in {CITY.name}, and we know of little that stays open for long. Another city may be awake.</p>{/if}
 		{#if around.length}
 			<h2 class="intro">{intro.title}</h2>
 			{#if intro.line}<p class="quiet">{intro.line}</p>{/if}
@@ -606,9 +608,9 @@
 		<h1 tabindex="-1" data-focus>Saved</h1>
 	{:else if view === 'none'}
 		<div class="empty lost" role="alert">
-			<h1 tabindex="-1" data-focus>{picky ? 'Nothing else is open right now, apart from what you said no to.' : shut && !isHoliday(now) ? `We know of nothing in ${shut} that stays open long enough right now.` : isHoliday(now) ? 'It’s a holiday, so we can’t be sure what is open.' : 'We know of nothing that stays open long enough right now.'}</h1>
+			<h1 tabindex="-1" data-focus>{picky ? 'Nothing else is open right now, apart from what you said no to.' : shut && !isHoliday(now) ? `We know of nothing ${shut} that stays open long enough right now.` : isHoliday(now) ? 'It’s a holiday, so we can’t be sure what is open.' : awake ? 'Nothing fit when you asked. Some places are open now.' : 'We know of nothing that stays open long enough right now.'}</h1>
 			<p>It’s {clock(cityTime(now).minute)} in {CITY.name}.</p>
-			<div class="row"><a class="pill" href="{ROOT}?view=map">Browse places anyway</a>{#if shut}<a class="pill white" href="{ROOT}?view=near">Try another area</a>{:else}<Cities />{/if}</div>
+			<div class="row">{#if awake}<a class="pill" href={ROOT}>Start again</a>{/if}<a class={['pill', { white: awake }]} href="{ROOT}?view=map">Browse places anyway</a>{#if shut}<a class="pill white" href="{ROOT}?view=near">Try another area</a>{:else}<Cities />{/if}</div>
 		</div>
 	{:else if view === 'map'}
 		<h1 class="sr" tabindex="-1" data-focus>Map</h1>
@@ -661,7 +663,7 @@
 			<div class="empty"><p>Places you save will be here, on this device only.</p><div class="art"><Art drawing="two seats" /></div><a class="pill" href={ROOT}>Find a place</a></div>
 		{/if}
 		{#if places.size > 200 && [...saved, ...plans.map((p) => p.place)].some((id) => !places.has(id))}
-			<div class="also other"><p>Missing something? It may be in another city.</p><Cities view="saved" /></div>
+			<div class="also other"><p>Missing something? It may be in another city, or gone from our map.</p><Cities view="saved" /></div>
 		{/if}
 	{:else if view === 'near'}
 		<div class="near">

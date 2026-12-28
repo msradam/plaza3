@@ -7,7 +7,7 @@ export type Tried = Exclude<Kind, 'chess'> | 'any';
 export const TRIES: Record<Tried, string[]> = {
 	book: [
 		'Find a cover that matches the sky.', 'Read the first line of a book at random.', 'Find the tiniest book on one shelf.', 'Choose a book by its spine color.',
-		'Find a title that sounds like a secret.', 'Read one poem. No need to finish the book.', 'Ask for a staff pick, only if they’re free.', 'Find a book about something you know nothing about.'
+		'Find a title that sounds like a secret.', 'Read one poem. No need to finish the book.', 'Ask for a staff pick, if they’re not busy.', 'Find a book about something you know nothing about.'
 	],
 	cafe: [
 		'Give your cup a very serious name.', 'Notice three different cup shapes.', 'Take three slow sips and do nothing else.', 'Find the quietest color in the room.',
@@ -35,7 +35,7 @@ export const TRIES: Record<Tried, string[]> = {
 	],
 	music: [
 		'Pick a record by its cover alone.', 'Find a band name that sounds like a dessert.', 'Find an album from the year you were born.', 'Find the funniest face on a cover.',
-		'Look through one crate from front to back.', 'Notice what’s playing. Would you keep it?', 'Find a cover that matches your shoes.', 'Ask what they’d play right now, if they’re free.'
+		'Look through one crate from front to back.', 'Notice what’s playing. Would you keep it?', 'Find a cover that matches your shoes.', 'Ask what they’d play right now, if they’re not busy.'
 	],
 	any: [
 		'Find something shaped like a tiny moon.', 'Count three shades of blue.', 'Notice one sound that isn’t a voice.', 'Picture the room as a tiny map.',
@@ -58,9 +58,9 @@ const HUSH = new Set(['cafe-3', 'cafe-4', 'game-8', 'library-5', 'library-7', 'm
 const COMPANY = new Set<Eight | null>(['playful_mood', 'communication_activity', 'relationship_initiation', 'equalizer', 'people_over_place']);
 /** Things to do from a chair, and the places that seldom have one to spare. */
 const SEATED = new Set(['any-6', 'any-7']), STANDING = new Set<Place['kind']>(['book', 'music', 'gallery', 'museum']);
-/** A name for something to try at this place. What they asked for comes first. Otherwise it is about something people have mentioned there two times in three, when there is any, and then three times in four one made for the kind. `r` is from 0 up to 1. */
+/** A name for something to try at this place. What they asked for comes first. Otherwise it is about something people have mentioned there five times in six, when there is any, and then three times in four one made for the kind. `r` is from 0 up to 1. */
 export function pickTry(here: Here, r: number, mood: Eight | null = null, things: string[] = []): string {
-	const { kind } = here, own = doable(here), asked = own.filter((k) => things.includes(k.slice(6))), some = asked.length ? asked : own, much = asked.length ? 1 : some.length ? 2 / 3 : 0;
+	const { kind } = here, own = doable(here), asked = own.filter((k) => things.includes(k.slice(6))), some = asked.length ? asked : own, much = asked.length ? 1 : some.length ? 5 / 6 : 0;
 	if (r < much) return some[Math.floor((r / much) * some.length)];
 	r = (r - much) / (1 - much);
 	const of = r < 0.75 && kind !== 'chess' ? kind : 'any', part = r < 0.75 ? r / 0.75 : (r - 0.75) / 0.25;

@@ -35,7 +35,7 @@ test('a suggestion about a thing is only made where somebody mentioned it', () =
 	assert.equal(trying('thing-cat', p('Other', 'book')), null);
 	assert.deepEqual(doable(p('Records', 'music', { has: ['vinyl', 'cat'] })), ['thing-cat']);
 	const names = Array.from({ length: 300 }, (_, i) => pickTry(cat, i / 300));
-	assert.equal(names.filter((n) => n.startsWith('thing-')).length, 200);
+	assert.equal(names.filter((n) => n.startsWith('thing-')).length, 250);
 	for (const n of names) assert.ok(trying(n, cat), n);
 	assert.equal(asking('thing-cat@n1', 'Shop'), 'Did you meet the cat at Shop?');
 	assert.equal(asking('thing-toString@n1', 'Shop'), 'Did you make it to Shop?');

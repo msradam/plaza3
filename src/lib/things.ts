@@ -10,8 +10,8 @@ type Thing = {
 };
 export const THINGS: Record<string, Thing> = {
 	cat: { says: 'a cat', try: 'Say hello to the cat, if it’s in today.', ask: 'meet the cat' },
-	dogs: { says: 'dogs being welcome', try: 'Count the dogs. Zero counts, too.', ask: 'count any dogs' },
-	yard: { says: 'a patio or garden', try: 'Find the patio or garden. A peek counts, too.', ask: 'find the patio or garden' },
+	dogs: { says: 'dogs being welcome', try: 'Count the dogs. Zero is a fine number.', ask: 'count any dogs' },
+	yard: { says: 'a patio or garden', try: 'Find the patio or garden. A peek is plenty.', ask: 'find the patio or garden' },
 	roof: { says: 'a rooftop', try: 'Go up, if it’s open, and pick a favorite roof.', ask: 'pick a favorite roof' },
 	fire: { says: 'a fireplace', try: 'Sit near the fire, if it’s lit.', ask: 'find the fire' },
 	games: { says: 'games to play', try: 'Pick a game you haven’t played in years.', ask: 'pick a game', not: ['game'] },
