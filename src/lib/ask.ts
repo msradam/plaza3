@@ -1,5 +1,6 @@
 import type { Area, Kind } from './data.ts';
 import { WISHES, wished } from './things.ts';
+import { miles } from './ui.ts';
 
 /** What somebody asked for outright, and the rest of their words. All of it is read here in the page. */
 export type Asked = {
@@ -35,7 +36,7 @@ const KINDS = Object.values(KIND).map((k) => k.source).join('|');
 /** "It doesn't have to be a bar" neither asks for one nor refuses one. The list goes on only up to its "or". */
 const EITHER = new RegExp(`\\b(?:doesnt|does not|dont|do not|neednt|need not) (?:(?:have|need) to )?be an? (?:\\w+ )?(?:${KINDS})(?:(?: ?, (?:an? )?(?:${KINDS}))*(?: ?,)? n?or (?:an? )?(?:${KINDS}))?`, 'g');
 /** "A bar near the library" is a bar, and so is "a bar near the Whitney Museum". */
-const LANDMARK = /\b(near|by|beside|behind|next to|close to|across from|around the corner from|before|after) the (?:(?:public|local|art|science|main) |((?:(?!(?:an?|and|or|with|for|in|on|at|of)\b)\w+ ){1,2}))?(?:museum|library|gallery|book ?(?:shop|store)|cafe|coffee ?shop|bar|pub)\b/g;
+const LANDMARK = /\b(near|by|beside|behind|next to|close to|across from|around the corner from|before|after) the (?:(?:public|local|art|science|main) |((?:(?!(?:an?|and|or|with|for|in|on|at|of)\b)\w+ ){1,3}))?(?:museum|library|gallery|book ?(?:shop|store)|cafe|coffee ?shop|bar|pub)\b/g;
 /** Phrases that refuse what follows without a "not" in them. */
 const RATHER = /\b(?:(?:anything|anywhere|everything|somewhere) but|(?:instead|sick|tired) of|(?:bored|sick|tired|done|fed up) (?:of|with)(?= (?:all |the |these |those )*(?:bars?|pubs?|drinking|cafes?|coffee|museums?|galler|librar|books|game))|too (?:many|much) (?=bars|pubs|drinking|beer|wine|cafes|coffee|museums|galleries)|no (?:thanks|thank you) to|(?:rather|other) than|(?:allergic to|(?:afraid|scared|terrified|frightened) of)(?= (?:the |my |any |big )?(?:cat|dog|kitt|pup)))\b/g;
 /** Somebody who says so wants no bar. The comma ends what is refused there. */
@@ -46,21 +47,28 @@ const NEAR = /\b(?:near ?by|near (?:me|here)|close ?by|close to (?:me|here)|arou
 
 /** Stands in for all of those, and is no word anybody types. */
 const HERE = 'zznearzz';
+const MUSEUM = /\b(museum|library)\b/;
 
 /** Neighborhoods whose names are ordinary words. "A mission" and "a lake view" are not places, but "in the Mission" is. */
 const ORDINARY = new Set(['admiral', 'carpenter', 'cascade', 'city hall', 'clearing', 'corona', 'excelsior', 'fishers', 'high point', 'highland', 'hillside', 'lake view', 'loop', 'magnolia', 'marina', 'meridian', 'mission', 'nomad', 'ocean view', 'old city', 'old town', 'palms', 'poplar', 'riverside', 'south shore', 'sunset', 'the aquarium', 'the bean', 'the broad', 'the common', 'the farmers market', 'the flats', 'the grove', 'the loop', 'the met', 'the observatory', 'the port', 'the wharf', 'utopia']);
 /** "A Mission cafe" is in the Mission. */
 const ROOM = '(?:(?:wine|dive|cocktail|sports|jazz|coffee|art|book|record) )?(?:cafe|coffee|bar|pub|library|museum|gallery|book ?(?:shop|store)|(?:shop|store)\\b)';
 /** What stands before a neighborhood that somebody wants to be out of. */
-const AWAY = /(?:^| )(?:outside(?: of)?|far(?: away)? from|away from|out of|escape|escaping|leave|leaving)(?: the)?$/;
+const AWAY = /(?:^| )(?:outside(?: of)?|far(?: away)? from|away from|out of|escape|escaping|leave|leaving)(?: the)?(?: (?:crowds?|crowding|tourists?|noise|chaos|hustle|bustle|rush|madness|mess|traffic) (?:of|in|at|on|around|near))?(?: the)?$/;
+/** "Just leaving the Met" and "coming out of Penn Station" say where somebody is, and a sight is not a part of town to get away from. */
+const THERE = /(?:^| )(?:leaving|(?:coming|came|walking|walked|stepping|stepped|getting|got|just) out of)(?: the)?$/;
+/** "Not as crowded as Times Square" and "less touristy than Midtown" do not ask for either. */
+const THAN = /(?:^| )(?:as|than)(?: the)?$/;
+/** Ordinary words that only start like a sight: "the common area", "in the broad sense". */
+const NO_SIGHT = /^(?:the )?(?:common (?:areas?|rooms?|ground|tables?|sense)|broad (?:sense|daylight|terms|strokes|range))\b/;
 /** Words that look like a slip for a neighborhood, and neighborhoods that are people's names, too. */
-const WORDS = new Set(['jamaican', 'ballad']), FRIEND = /^(?:friend|sister|brother|cousin|boyfriend|girlfriend|wife|husband|partner|named|called)$/, PERSON = new Set('austin baldwin beverly bryant chelsea clifton clinton crawford douglas florence graham hayes jefferson logan melrose noe ravenna sheridan stanton sutton travis whitman'.split(' '));
+const WORDS = new Set(['jamaican', 'ballad']), FRIEND = /^(?:friend|sister|brother|cousin|boyfriend|girlfriend|wife|husband|partner|named|called|with|meet|meeting|seeing|bring|bringing|taking)$/, PERSON = new Set('austin baldwin beverly bryant chelsea clifton clinton crawford douglas florence graham hayes jefferson kendall logan melrose noe ravenna sheridan stanton sutton travis whitman whitney'.split(' '));
 const TO = new Set(['in', 'near', 'around', 'at', 'by', 'to', 'from', 'within', 'into']);
 
 /** "Not in Harlem" and "I don't want to go to Harlem" refuse Harlem. "Not a cafe in Harlem" does not. */
-const GO = new Set([...TO, 'the', 'want', 'wanna', 'like', 'go', 'going', 'be', 'stay', 'too', 'anywhere', 'somewhere', 'or', 'send', 'take', 'bring', 'me', 'us', 'really']);
+const GO = new Set([...TO, 'on', 'the', 'want', 'wanna', 'like', 'go', 'going', 'be', 'stay', 'too', 'anywhere', 'somewhere', 'or', 'send', 'take', 'bring', 'me', 'us', 'really']);
 
-const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/(?<=\p{L})['’](?=\p{L})/gu, '').replace(/\bw\/o\b/g, 'without').replace(/\bw\/ ?/g, 'with ').replace(/(?<=\p{L}) ?\/ ?(?=\p{L})/gu, ' or ').replace(/\p{Extended_Pictographic}/gu, ' . ').replace(/\bst\b\.?/g, 'saint').replace(/\bsq\b\.?/g, 'square');
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/(?<=\p{L})['’](?=\p{L})/gu, '').replace(/\bcoff?ee?\b/g, 'coffee').replace(/\bw\/o\b/g, 'without').replace(/\bw\/ ?/g, 'with ').replace(/(?<=\p{L}) ?\/ ?(?=\p{L})/gu, ' or ').replace(/\p{Extended_Pictographic}/gu, ' . ').replace(/\bst\b\.?/g, 'saint').replace(/\bsq\b\.?/g, 'square');
 const split = (s: string) => plain(s).match(/[\p{L}\p{N}]+|[.,;:!?()\n]/gu) ?? [];
 const isWord = (s: string | undefined): s is string => !!s && /[\p{L}\p{N}]/u.test(s);
 
@@ -141,8 +149,10 @@ function read(text: string, areas: Area[], capital = new Set<string>()): Asked {
 	const known = (it: string) => { const from = it.replace(/^.*? the /, ''); return names.some((n) => { const name = n.parts.join(' ').replace(/^the /, ''); return n.area[5] && from.startsWith(name) && !/\w/.test(from[name.length] ?? ''); }); };
 	const all = split(plain(text).replace(EITHER, ' ').replace(/\b(?:not|isnt|nt) (?:(?:too|very|that|so) )?far(?: away)? from\b/g, 'near').replace(IDLE, ' ').replace(SOBER, ' without alcohol , ').replace(/\b(dog|cat|kid|child|pet)s?[ -]free\b/g, ' without $1s , ').replace(/\brather (?!than\b)([^.,;]+?) than\b/g, '$1 without ').replace(RATHER, ' without ').replace(LANDMARK, (it, near, called = '', at, whole) => (known(whole.slice(at)) ? it : !called ? ' ' : !new RegExp(KINDS).test(whole.slice(0, at) + '|' + whole.slice(at + it.length)) ? it : ` ${near} the ${called}`)).replace(NEAR, ` ${HERE} `));
 	const found: Asked = { kinds: [], refused: [], areas: [], avoid: [], borough: null, near: false, things: [], without: [], rest: [] };
-	/** The neighborhoods of a borough they said no to. */
+	/** The neighborhoods of a borough they said no to, and those around a sight they did. */
 	const out: string[] = [];
+	/** The kind of a museum or library they named as the place to go: "the Brooklyn Museum", though not "near the Brooklyn Museum". */
+	let itself: Kind | undefined;
 	const stop = () => { if (found.rest.at(-1)?.word) found.rest.push({ word: '', no: false }); };
 	/** `no` is true after a "not", and `whole` while nothing but going somewhere has been refused yet. */
 	let no = false, whole = false;
@@ -165,6 +175,9 @@ function read(text: string, areas: Area[], capital = new Set<string>()): Asked {
 			if (n.parts.length <= (best?.parts.length ?? 0) || !n.parts.every((p, k) => all[i + k] === p || (p.length > 6 && isWord(all[i + k]) && !WORDS.has(all[i + k]) && slip(all[i + k], p)))) continue;
 			const before = all[i - 1] === 'the' ? all[i - 2] : all[i - 1];
 			const called = n.parts.join(' '), next = all.slice(i + n.parts.length).join(' '), the = before !== all[i - 1];
+			if (NO_SIGHT.test(all.slice(i, i + 4).join(' '))) continue;
+			// "A natural history museum" is any of them, and "the Natural History Museum" is one.
+			if (n.area[5] && MUSEUM.test(called) && /^(?:an?|any|some)$/.test(all[i - 1] ?? '') && !A_KIND.test(next)) continue;
 			if ((PERSON.has(called) && FRIEND.test(all[i - 1] ?? '')) || (called === 'hollywood' && all[i - 1] === 'west')) continue;
 			if (ORDINARY.has(called) && !capital.has(called)) {
 				const on = called === 'sunset' ? the || before === 'in' : true;
@@ -176,8 +189,13 @@ function read(text: string, areas: Area[], capital = new Set<string>()): Asked {
 			best = n;
 		}
 		if (best) {
-			if (refuses(i)) found.avoid.push(best.area[5] ?? best.area[0]);
-			else if (!found.areas.includes(best.area)) found.areas.push(best.area);
+			const before = all.slice(0, i).join(' '), than = THAN.test(before);
+			if (than ? /(?:^| )(?:not|less|more|\w+er|\w+nt)(?= )/.test(before) : refuses(i) && !(best.area[5] && !no && THERE.test(before))) {
+				if (best.area[5]) out.push(best.area[5], ...areas.filter((a) => !a[5] && miles([a[1], a[2]], [best.area[1], best.area[2]]) < 0.5).map((a) => a[0]));
+				else found.avoid.push(best.area[0]);
+			}
+			else if (!than && !found.areas.includes(best.area)) found.areas.push(best.area);
+			if (best.area[5] && !/(?:^| )(?:near|by|around|from|of|beside|behind|to|as|than)(?: the)?$/.test(before)) itself ??= MUSEUM.exec(best.parts.join(' '))?.[1] as Kind | undefined;
 			i += best.parts.length - 1;
 			stop();
 			if (no && !stillNo(after(i))) end();
@@ -211,7 +229,7 @@ function read(text: string, areas: Area[], capital = new Set<string>()): Asked {
 		}
 	}
 	// "Williamsburg, not Brooklyn" is still Williamsburg.
-	found.avoid.push(...out.filter((x) => !found.areas.some((a) => a[0] === x)));
+	found.avoid.push(...new Set(out.filter((x) => !found.areas.some((a) => a[0] === x))));
 	if (found.areas.length) found.borough = null;
 	// A game cafe is one kind of place, and so is an art gallery.
 	const said = (no: boolean, less = /^$/g) => found.rest.map((r) => (r.word && r.no === no ? r.word : '|')).join(' ').replace(/\b(games?) (?:cafes?|bars?)\b/g, '$1').replace(less, '$1').replace(/\bart (?=galler|museum)/g, '');
@@ -220,6 +238,7 @@ function read(text: string, areas: Area[], capital = new Set<string>()): Asked {
 		if (KIND[k].test(nope)) found.refused.push(k);
 		else if (KIND[k].test(yes)) found.kinds.push(k);
 	}
+	if (itself && !found.kinds.length && !found.refused.includes(itself)) found.kinds.push(itself);
 	// "A cafe with board games" is a cafe that has some, or a game cafe.
 	const table = /\bwith (?:\w+ )?games?\b/.test(yes) && found.kinds.some((k) => k === 'cafe' || k === 'bar');
 	// "I don't drink coffee, tea please" refuses one drink and asks for the other.

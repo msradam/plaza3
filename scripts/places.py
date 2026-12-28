@@ -57,6 +57,14 @@ def plain(hours):
 assert plain("Mo-Th 10:00-19:00; Fr,Sa 10:00-17:00; PH off") == "Mo-Th 10:00-19:00; Fr,Sa 10:00-17:00" and plain("Mo-Fr 07:00-12:00; Sa,Su,PH off") == "Mo-Fr 07:00-12:00; Sa,Su off"
 assert plain("Th-Su 11:00-18:00; Jan 1 off, Jun 19 off, Dec 24-25 off") == "Th-Su 11:00-18:00" and plain("PH,Mo-Su 07:00-19:00") == "Mo-Su 07:00-19:00" and plain("Mo-Fr 08:00-15:00; PH 10:00-12:00") == "Mo-Fr 08:00-15:00; PH 10:00-12:00"
 
+def closes(hours):
+    """The holidays it says it closes on: 1 for all of them, or their names, such as "Dec 25" and "Nov Th" for the holiday Thursday in November."""
+    if re.search(r"\bPH\b[^;]*\b(off|closed)\b", hours): return 1
+    named = [d for r in hours.split(";") if re.fullmatch(rf"{HOLIDAY}(\s*(off|closed)?\s*,\s*{HOLIDAY})*\s*(off|closed)", r.strip()) for d in re.findall(HOLIDAY, r.replace("Dec 24-25", "Dec 24, Dec 25"))]
+    return sorted({re.sub(r"\[.*", "", d[0]).replace(" 0", " ") for d in named}) or None
+assert closes("Mo-Fr 07:00-12:00; Sa,Su,PH off") == 1 and closes("Mo-Fr 08:00-15:00; PH 10:00-12:00") is None and closes("Su off") is None
+assert closes("Th-Su 11:00-18:00; Jan 01 off, Dec 24-25 off; Nov Th[4] off") == ["Dec 24", "Dec 25", "Jan 1", "Nov Th"]
+
 THINGS = json.loads(f.read_text()) if (f := ROOT / "scripts/things.json").exists() else {}   # what people have mentioned at each place, from classifier/things.py
 LEFT_OUT = {i for some in json.loads((ROOT / "scripts/left-out.json").read_text()).values() for i in some}   # looked at one by one: no rule here finds them, and they are no place to wander into
 WRONG_HOURS = {"n5457035870", "w439036343", "n13563215324", "n6925129153", "w1106481263", "n9439993879", "n13088669685", "n5567714035", "n1949982645", "n6030861392", "n4843833623", "n3985401493", "n2547241713", "n12047551069", "n2396891149", "w87325391", "n6680708848", "n4161865223", "n11918740847"}   # hours nobody could mean, such as a bakery open until three in the morning, a bar that never closes where the law says it must, a gallery open every day of the week, or a summer museum in winter
@@ -168,7 +176,7 @@ def boroughs(slug, raw, areas):
 # Tagged as a cafe or a bar, and known as the other.
 REALLY = {"n2268954771": "bar", "n2159323127": "bar", "n12790135024": "bar", "n679520105": "bar", "n4181508248": "bar", "n4843833623": "cafe", "n6197156486": "gallery"}
 # Slips on the map: a name misspelled, a free museum with a price, a film museum filed under art.
-SPELL = {"Anat Egbi": "Anat Ebgi", "McnNally Jackson": "McNally Jackson", "Michael Rosenfield Art": "Michael Rosenfeld Art", "Reena Spauldings Fine Art": "Reena Spaulings Fine Art", "Luz De Jesus": "La Luz de Jesus", "Tashcen": "Taschen", "The Dial Boomshop": "The Dial Bookshop"}
+SPELL = {"The Seattle Public Library - International District / Chinatown Branch Branch": "The Seattle Public Library - International District / Chinatown Branch", "Anat Egbi": "Anat Ebgi", "McnNally Jackson": "McNally Jackson", "Michael Rosenfield Art": "Michael Rosenfeld Art", "Reena Spauldings Fine Art": "Reena Spaulings Fine Art", "Luz De Jesus": "La Luz de Jesus", "Tashcen": "Taschen", "The Dial Boomshop": "The Dial Bookshop"}
 FIX = {"w427817500": {"fee": "no"}, "w430894601": {"fee": "no"}, "w913293590": {"sort": None}, "n12188861257": {"sort": None}, "w265357846": {"street": "Pier 86"}}
 def kind_of(t):
     if "chess" in t.get("sport", "") and t.get("leisure") in ("picnic_table", "pitch", "table", "chess_table"): return "chess"
@@ -236,7 +244,7 @@ def build(slug, name, zone, ids):
         if re.match(r"https?://", site) and p["id"] not in BLOCKED: p["site"] = site
         if kind == "cafe" and t.get("opening_hours:cafe"): t = t | {"opening_hours": t["opening_hours:cafe"]}   # the rest is a laundry's
         if t.get("opening_hours") and not slip(t["opening_hours"], kind) and pid not in WRONG_HOURS: p |= {"hours": plain(t["opening_hours"]), **age(e)}
-        if "hours" in p and re.search(r"\bPH\b[^;]*\b(off|closed)\b", t["opening_hours"]): p["off"] = 1
+        if "hours" in p and (off := closes(t["opening_hours"])): p["off"] = off
         if street := " ".join(x for x in (t.get("addr:housenumber"), t.get("addr:street")) if x and ";" not in x) if t.get("addr:street") else "": p["street"] = street
         if kind in ("museum", "gallery") and t.get("fee") in ("yes", "no"): p["fee"] = t["fee"]
         if t.get("outdoor_seating", "no") != "no": p["out"] = 1

@@ -117,9 +117,9 @@ A card can say "People have mentioned a fireplace", suggest "Sit near the fire, 
 
 A Google listing is only paired with a place on the map when it is close, has nearly the same name and is a fitting kind of business. Words such as "patio" can still be about the bar next door, and anything may have changed since 2021, so the site says "people have mentioned" and never "there is".
 
-## Something on the way
+## Something close by
 
-A card can add "On the way, find the mural "Greetings from Sunnyside", about 200 feet away". Those are murals, sculptures, statues, fountains, clocks, viewpoints and little free libraries from OpenStreetMap, within about three minutes' walk in a straight line. `scripts/places.py` leaves out memorials, religious figures, graffiti, anything indoors, private or ticketed, and anything beside a museum. The lists are in `static/places/*-near.json` and load only when a place is open on the page.
+A card can add "Before or after, find the mural "Greetings from Sunnyside", about 200 feet away". Those are murals, sculptures, statues, fountains, clocks, viewpoints and little free libraries from OpenStreetMap, within about three minutes' walk in a straight line. `scripts/places.py` leaves out memorials, religious figures, graffiti, anything indoors, private or ticketed, and anything beside a museum. The lists are in `static/places/*-near.json` and load only when a place is open on the page.
 
 The same script keeps what a place is when the map is more exact ("Tiki bar", "Comic shop"), its food, whether it is upstairs or downstairs, and wheelchair access.
 

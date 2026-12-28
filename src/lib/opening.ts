@@ -113,6 +113,8 @@ function next(raw: string | undefined, now: Date, usual = false): { week: Span[]
 	return { week, day, minute, start: after.length ? Infinity : start, end };
 }
 
+/** The date it is, and until five in the morning the one before as well, because last night's hours still run. */
+const tonight = ({ date, minute }: { date: number; minute: number }) => (minute < 300 ? [date, date - DAY_MS] : [date]);
 export const isHoliday = (now: Date): boolean => holiday(cityTime(now).date);
 
 /** Minutes until it closes. 0 when it is closed, and null when we cannot be sure. */
@@ -121,15 +123,30 @@ export function openFor(raw: string | undefined, now: Date, usual = false): numb
 	return span && (span.start <= span.minute ? span.end - span.minute : 0);
 }
 type Doors = Pick<Place, 'kind' | 'hours' | 'off'>;
+const NAMED = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', weekday: 'short' });
+/** Whether it says that it closes on today's holiday. */
+const shutToday = ({ off }: Doors, now: Date): boolean => off === 1 || (!!off && tonight(cityTime(now)).filter(holiday).some((date) => {
+	const { month, day, weekday } = Object.fromEntries(NAMED.formatToParts(date).map((p) => [p.type, p.value]));
+	return off.includes(`${month} ${day}`) || off.includes(`${month} ${weekday.slice(0, 2)}`);
+}));
 /** The same, and on a holiday what it would be on any other such day. Libraries close on holidays, and so do places that say so, so those stay null. */
-export const openLikely = ({ kind, hours, off }: Doors, now: Date): number | null => openFor(hours, now) ?? (off || kind === 'library' ? null : openFor(hours, now, true));
-/** "Usually open until 9 pm", when only a holiday keeps us from being sure. */
-export const guess = (p: Doors, now: Date): string | null => (openFor(p.hours, now) === null && openLikely(p, now) ? opening(p.hours, now, true)!.replace('Open', 'Usually open') : null);
-/** Said where there are no hours we can be sure of. */
-export function unsure(p: Doors, now: Date): string {
-	if (!p.hours || !parseWeek(p.hours)) return `${p.hours ? 'Hours are unclear' : 'Hours not listed'}. Check before you go.`;
-	return p.off ? 'Closed on holidays, as far as we know.' : `${[guess(p, now), 'Holiday hours may differ'].filter(Boolean).join('. ')}, so check before you go.`;
+export const openLikely = (p: Doors, now: Date): number | null => openFor(p.hours, now) ?? (p.kind === 'library' || shutToday(p, now) ? null : openFor(p.hours, now, true));
+/** What every screen says about a place's hours: "Open until 5 pm", or on a holiday "Usually open until 5 pm" with `guess`. `open` is null when there is nothing to go by. */
+export function doors(p: Doors, now: Date): { says: string; open: boolean | null; guess: boolean } {
+	const sure = opening(p.hours, now);
+	if (sure) return { says: sure, open: openNow(p.hours, now), guess: false };
+	const usual = opening(p.hours, now, true);
+	if (!usual) return { says: `${p.hours ? 'Hours are unclear' : 'Hours not listed'}. Check before you go`, open: null, guess: false };
+	if (p.kind === 'library' || shutToday(p, now)) return { says: `Closed ${p.kind === 'library' || p.off === 1 ? 'on holidays' : 'today'}, as far as we know`, open: false, guess: false };
+	return { says: `Usually ${usual[0].toLowerCase()}${usual.slice(1)}`, open: openFor(p.hours, now, true)! > 0, guess: true };
 }
+/** Goes with every guess. Past midnight it is no longer the holiday, though last night's hours began on it. */
+export const check = (now: Date): string => `${isHoliday(now) ? 'It’s a holiday' : 'Holiday hours may differ'}, so check before you go.`;
+/** All of it in sentences, with how old the hours are. */
+export const hoursOf = (p: Doors & Parameters<typeof dated>[0], now: Date): string => {
+	const { says, guess } = doors(p, now);
+	return [says, guess && check(now).slice(0, -1), dated(p, now)].filter(Boolean).join('. ').replace(/(?<=\. .*[^.])$/, '.');
+};
 
 /**
  * "Open until 11 pm" or "Opens at 10 am tomorrow", from OpenStreetMap opening hours. Null when we cannot be sure.
@@ -143,7 +160,7 @@ export function opening(raw: string | undefined, now: Date, usual = false): stri
 		const ahead = Math.floor(at / DAY);
 		return ahead < 1 ? '' : ahead === 1 ? ' tomorrow' : ` ${LONG[(day + ahead) % 7]}`;
 	};
-	if (start === Infinity) return 'Closed now. Holiday hours may differ';
+	if (start === Infinity) return 'Closed now. A holiday is coming, so hours may differ';
 	if (start > minute) return `Opens at ${clock(start)}${when(start)}`;
 	if (week.every((d) => d.some(([a, b]) => a === 0 && b >= DAY))) return 'Open 24 hours';
 	return `Open until ${clock(end)}${end - minute > DAY ? when(end) : ''}`;

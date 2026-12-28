@@ -9,8 +9,8 @@ const here: Pick<Place, 'name' | 'at'> = { name: 'Moa Coffee', at: [-73.92, 40.7
 const north = (what: string, name: string, feet: number): Sight => [what, name, -73.92, 40.745 + feet / 364_000];
 test('it points at the best thing a short walk away', () => {
 	const says = (...s: Sight[]) => closest(here, s)?.says ?? '';
-	assert.equal(says(north('mural', 'Greetings', 210)), 'On the way, find the mural “Greetings”, about 200 feet away.');
-	assert.equal(says(north('statue', '', 20)), 'On the way, say hello to the statue, right next door.');
+	assert.equal(says(north('mural', 'Greetings', 210)), 'Before or after, find the mural “Greetings”, about 200 feet away.');
+	assert.equal(says(north('statue', '', 20)), 'Before or after, say hello to the statue, right next door.');
 	assert.match(says(north('fountain', '', 300), north('mural', 'Greetings', 500)), /Greetings/, 'a name is worth a little more walking');
 	assert.match(says(north('fountain', '', 100), north('mural', 'Greetings', 700)), /fountain/);
 	assert.equal(says(north('mural', 'Greetings', 1200)), '', 'too far');

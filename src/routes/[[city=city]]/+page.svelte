@@ -7,7 +7,7 @@
 	import Cities from '#lib/Cities.svelte';
 	import { loadReader, NOTHING, only, suited, type Lean, type Moods } from '#lib/mood.ts';
 	import { MOMENT_KEYS, MOMENTS, type Eight } from '#lib/moments.ts';
-	import { guess, isHoliday, openLikely, opening, openNow, unsure } from '#lib/opening.ts';
+	import { check, doors, isHoliday, openLikely } from '#lib/opening.ts';
 	import { holds } from '#lib/things.ts';
 	import { pickTry, trying } from '#lib/tries.ts';
 	import {
@@ -51,14 +51,14 @@
 	let typed = $state.raw<{ want: Lean | null; mood: Eight | null; deaf?: boolean }>({ want: null, mood: null });
 	let dealing = $state(false);
 	/** Places already dealt, so another try is another place. */
-	let dealt = $state.raw<string[]>([]);
+	let dealt = $state.raw<string[]>([]), tried: string[] = [];
 	/** Why the last place was dealt, when what they asked for had a part in it. */
 	let because = $state.raw<{ place: string; says: string; paint?: string } | null>(null);
 	// A phone may throw a tab away and load it again. What was asked for is still there then, in this tab only.
 	snapshot({
 		id: 'wish',
-		capture: () => ({ wish, typed, dealt, because }),
-		restore: (was) => { if (!wish && !dealt.length) ({ wish, typed, dealt, because } = was); }
+		capture: () => ({ wish, typed, dealt, tried, because, close }),
+		restore: (was) => { if (!wish && !dealt.length) ({ wish, typed, dealt, tried = [], because, close = false } = was); }
 	});
 	/** True when nothing was left after what they said no to. */
 	let picky = $state(false);
@@ -105,7 +105,7 @@
 	/** For a mood with no stories: others that are open now, or any others when none are. */
 	const elsewhere = $derived.by(() => {
 		const others = feed.filter((x) => x.story?.moment !== 'other');
-		const open = others.filter((x) => openNow(x.place.hours, asOf));
+		const open = others.filter((x) => doors(x.place, asOf).open);
 		return open.length ? { says: 'Open now, about something else', items: open } : { says: 'Notes about something else', items: others };
 	});
 
@@ -131,7 +131,7 @@
 	/** What the notes are, in words that are true of the ones there are. */
 	const intro = $derived.by(() => {
 		const madeUp = local.filter((s) => s.example).length;
-		return local.length > madeUp ? { title: 'Left for the next person', line: madeUp ? 'The made-up ones say so.' : '' } : { title: 'What people could leave here', line: 'plaza³ made these up, to show what a note looks like.' };
+		return local.length > madeUp ? { title: 'Left for the next person', line: madeUp ? 'Some are examples we made up, and they are marked.' : '' } : { title: 'What people could leave here', line: 'plaza³ made these up, to show what a note looks like.' };
 	});
 	/** Something small to do at one place: ours, or what a note says somebody did. */
 	const card = $derived.by(() => {
@@ -150,6 +150,8 @@
 		return plan && p && asking ? { plan, name: p.name, says: asking(plan.id, p.name) } : null;
 	});
 	$effect(() => { if (plans.length && !asking) within(700, import('#lib/asks.ts')).catch(() => null).then((m) => { asking = m?.asking ?? ((_, at) => `Did you make it to ${at}?`); }); });
+	// Asked once and left alone, it waits a week.
+	$effect(() => { if (ask && view === 'home' && !reply && !(asOf.getTime() - (ask.plan.shown ?? 0) < 3_600_000)) change(ask.plan, { shown: asOf.getTime() }); });
 	const noteHref = (p: Plan) => (all.some((s) => s.id === p.story) ? `${ROOT}?story=${p.story}&place=${p.place}&leave=same` : `${ROOT}?place=${p.place}&leave=new`);
 	const going = $derived(plans.filter((p) => places.has(p.place)).sort((a, b) => b.at - a.at));
 
@@ -181,14 +183,16 @@
 
 	const threads = $derived(pairs(local));
 	const pair = $derived(threads.find((t) => t.id === picked));
+	const PALE = $derived(`${isHoliday(now) ? 'Pale dots are usually closed at this hour, or closed for the holiday.' : 'Pale dots are closed now.'} Dark ones are open, or we don’t know their hours.`);
 	const near = $derived(me ? nearest(places.values(), me, now) : null);
-	const hoursOf = (p: Place, at: Date) => opening(p.hours, at) ?? guess(p, at) ?? unsure(p, at);
-	const holiday = $derived(isHoliday(now)), open = $derived(holiday ? 'Usually open now' : 'Open now');
+	/** What to call a list of open places. It is about the hours in it and not the date, since last night's run past midnight. */
+	const listed = (list: Place[], at: Date) => { const guesses = list.filter((p) => doors(p, at).guess).length; return { open: guesses * 2 > list.length ? 'Usually open now' : 'Open now', check: guesses ? check(at) : '' }; };
+	const nearby = $derived(listed((near?.found ?? []).slice(0, limit).map((x) => x.place), now)), started = $derived(listed(starters, asOf));
 	const nearRows = $derived((near?.found ?? []).slice(0, limit).map(({ place: p, far }): Row => {
 		const s = all.find((x) => x.place_id === p.id);
 		return {
 			id: p.id, href: s ? `${ROOT}?story=${s.id}` : `${ROOT}?place=${p.id}`, paint: look(p.kind, s?.id ?? p.id).paint, kind: p.kind, title: p.name,
-			more: [about(p), [far < 0.1 ? 'Under 0.1 miles' : `${far.toFixed(1)} miles`, hoursOf(p, now)].join('. '), s ? `“${headline(s)}”${s.example ? ' Made-up example' : ''}` : ''].filter(Boolean)
+			more: [about(p), [far < 0.1 ? 'Under 0.1 miles' : `${far.toFixed(1)} miles`, doors(p, now).says].join('. '), s ? `“${headline(s)}”${s.example ? ' Made-up example' : ''}` : ''].filter(Boolean)
 		};
 	}));
 	const first = $derived((at.get('leave') === 'joined' || at.get('leave') === 'same') && asked && !('waiting' in asked) ? asked : null);
@@ -329,9 +333,10 @@
 	/** True after "Nearby", so "Try another place" stays near them too. */
 	let close = false;
 	/** Deals a place that is surely open, and something small to try there. Nothing about it is sent anywhere. */
-	async function surprise(how = close) {
+	async function surprise(how?: boolean) {
 		if (dealing) return;
-		close = how;
+		close = how ?? close;
+		const here = page.url.href;
 		dealing = true;
 		// What to look for on the way, fetched now so that it is there when the card is.
 		import('#lib/Nearby.svelte').then((m) => m.warm(), () => {});
@@ -347,12 +352,15 @@
 			}
 			// The device is asked where it is only when they pressed Nearby, or wrote that they want somewhere near.
 			const near = close || (asks.near && !asks.areas.length && !asks.borough);
-			if (near && !me) await locate();
-			const from = away || (asks.borough && !close) ? null : me, wants = { ...asks, mood, order, from, ...(close && from && { areas: [], borough: undefined }) };
-			const found = deal(places.values(), new Date(), { ...wants, not: dealt });
+			// They may have walked on since the last time they asked.
+			if (near && (!me || how !== undefined)) await locate();
+			// Whoever has gone to another page meanwhile is left there.
+			if (page.url.href !== here) return;
+			const from = !near || away ? null : me, wants = { ...asks, mood, order, from, ...(close && from && { areas: [], borough: undefined }) };
+			const found = deal(places.values(), new Date(), { ...wants, not: dealt, tried });
 			const strange = reader?.unknown(wish, asks, CITY.name), plain = !!reader?.plainly(asks);
-			const lost = near && !from ? (me ? `You are not in ${CITY.name}, so this is from anywhere in it.` : `We do not know where you are, so this is from all of ${CITY.name}.`) : strange && !(close && from) ? `We do not know where “${strange}” is, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain ? 'Not sure what that means, but here is somewhere.' : '';
-			const says = found ? [lost, reason(found, { ...wants, city: CITY.name, has: new Set([...places.values()].map((p) => p.kind)) })].filter(Boolean).join(' ') : '';
+			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this is from anywhere in ${CITY.name}.` : `We do not know where you are, so this is from all of ${CITY.name}.`) : strange && !(close && from) ? `We do not know where “${strange}” is, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain ? 'Not sure what that means, but here is somewhere.' : '';
+			const says = found ? [lost, found.missing.length && isHoliday(new Date()) && 'It’s a holiday.', reason(found, { ...wants, city: CITY.name, has: new Set([...places.values()].map((p) => p.kind)) })].filter(Boolean).join(' ') : '';
 			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined } : null;
 			// The word list may have come since, so only the first card says it did not.
 			if (typed.deaf) typed = { ...typed, deaf: false };
@@ -362,7 +370,7 @@
 			reply = null;
 			// A card they were sent stays one step back. One they were dealt here does not.
 			replacing = view === 'card' && dealt.includes(at.get('go') ?? '');
-			if (found) dealt = [...dealt, found.place.id].slice(-40);
+			if (found) { dealt = [...dealt, found.place.id].slice(-40); tried = [...tried, found.name].slice(-40); }
 			await goto(found ? `${ROOT}?go=${found.place.id}&try=${found.name}` : `${ROOT}?go=none`, { replaceState: replacing });
 		} finally {
 			dealing = false;
@@ -380,11 +388,13 @@
 	function locate(): Promise<void> {
 		if (!navigator.geolocation) { finding = 'failed'; return Promise.resolve(); }
 		finding = 'looking';
-		return new Promise((done) => navigator.geolocation.getCurrentPosition(
-			({ coords }) => { me = [coords.longitude, coords.latitude]; finding = ''; asOf = new Date(); done(); },
-			(e) => { finding = e.code === e.PERMISSION_DENIED ? 'refused' : 'failed'; done(); },
+		const found = new Promise<true>((done) => navigator.geolocation.getCurrentPosition(
+			({ coords }) => { me = [coords.longitude, coords.latitude]; finding = ''; asOf = new Date(); done(true); },
+			(e) => { me = null; finding = e.code === e.PERMISSION_DENIED ? 'refused' : 'failed'; done(true); },
 			{ timeout: 10_000, maximumAge: 60_000 }
 		));
+		// That limit does not count while the browser's own question is open, and nobody has to answer it.
+		return within(20_000, found).then((ok) => { if (!ok) { me = null; finding = 'failed'; } });
 	}
 	async function share(path: string, text: string, where: Place): Promise<boolean> {
 		const url = location.origin + path;
@@ -437,7 +447,6 @@
 
 	/** Only New York has enough game cafés on the map to promise one. */
 	const KINDS = 'Cafés, bookshops, bars, museums and record shops';
-	const CHECK = 'It’s a holiday, so check the hours before you go.';
 	const TAGLINE = 'A little thing to try, somewhere you can walk in.';
 	/** The picture of a shared card or place. */
 	const pictured = $derived(!place || !['card', 'place'].includes(view) ? null : card && !card.story ? `/card.png?go=${place.id}&try=${at.get('try')}` : `/card.png?place=${place.id}`);
@@ -469,7 +478,7 @@
 	<meta property="og:image" content="{page.url.origin}{pictured ?? '/og.png'}" />
 	<meta property="og:image:width" content="1200" />
 	<meta property="og:image:height" content="630" />
-	<meta property="og:image:alt" content={pictured && place ? `${card && !card.story ? `${card.text} ` : ''}${place.name}, ${about(place)}, ${CITY.name}` : 'plaza³. A little thing to try. A real place to try it.'} />
+	<meta property="og:image:alt" content={pictured && place ? `${card && !card.story ? `${card.text} ` : ''}${place.name}, ${about(place)}, ${town()}` : 'plaza³. A little thing to try. A real place to try it.'} />
 	<meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 
@@ -526,17 +535,17 @@
 		</nav>
 		{#if mood && fits.length}
 			<section class="fits" aria-labelledby="fits">
-				{#key mood}<h2 id="fits">{open}, {MOMENTS[mood].good}</h2>{/key}
-				<p class="quiet">{holiday ? CHECK : ''} Our best guess. <a href="/about#guess">How we guess</a></p>
-				<Rows rows={fits.slice(0, 4).map((p) => ({ id: p.id, href: `${ROOT}?place=${p.id}`, paint: MOOD_LOOK[mood].paint, kind: p.kind, title: p.name, more: [`${about(p)}. ${hoursOf(p, now)}`] }))} />
+				{#key mood}<h2 id="fits">{listed(fits, now).open}, {MOMENTS[mood].good}</h2>{/key}
+				<p class="quiet">{listed(fits.slice(0, 4), now).check} Our best guess. <a href="/about#guess">How we guess</a></p>
+				<Rows rows={fits.slice(0, 4).map((p) => ({ id: p.id, href: `${ROOT}?place=${p.id}`, paint: MOOD_LOOK[mood].paint, kind: p.kind, title: p.name, more: [`${about(p)}. ${doors(p, now).says}`] }))} />
 				<a class="pill soft" href="{ROOT}?view=map{moment ? `&moment=${moment}` : ''}">See them on the map</a>
 			</section>
 		{/if}
 		{#if !mood && starters.length}
 			<section class="fits" aria-labelledby="starters">
-				<h2 id="starters">{open} around {CITY.name}</h2>
-				{#if holiday}<p class="quiet">{CHECK}</p>{/if}
-				<Rows rows={starters.map((p) => ({ id: p.id, href: `${ROOT}?place=${p.id}`, paint: look(p.kind, p.id).paint, kind: p.kind, title: p.name, more: [`${about(p)}. ${hoursOf(p, asOf)}`] }))} />
+				<h2 id="starters">{started.open} around {CITY.name}</h2>
+				{#if started.check}<p class="quiet">{started.check}</p>{/if}
+				<Rows rows={starters.map((p) => ({ id: p.id, href: `${ROOT}?place=${p.id}`, paint: look(p.kind, p.id).paint, kind: p.kind, title: p.name, more: [`${about(p)}. ${doors(p, asOf).says}`] }))} />
 			</section>
 		{/if}
 		{#if local.length}
@@ -611,7 +620,7 @@
 				{:else if finding === 'failed'}<p>We could not find where you are. Search for a neighborhood instead.</p>
 				{:else if away}<p>{closer ? `You look closer to ${closer.name}.` : `plaza³ is not where you are yet. You can still explore ${CITY.name} from here.`}</p>
 				{:else if near && !near.sure}<p>{isHoliday(now) ? 'It’s a holiday, so we can’t be sure what is open near here.' : 'Nothing near here is open right now, as far as we know.'}</p>
-				{:else if near}<p>{open}, nearest first. {holiday ? CHECK : ''}</p>{/if}
+				{:else if near}<p>{nearby.open}, nearest first. {nearby.check}</p>{/if}
 			</div>
 			{#if away}
 				{#if closer}<a class="pill" data-sveltekit-reload href={rootOf(closer)}>Go to {closer.name}</a>{/if}
@@ -624,7 +633,7 @@
 				{:else}
 					{#if near}<a class="pill" href="{ROOT}?view=map">Browse places anyway</a>{/if}
 					<PlaceSearch {places} {areas} label={near ? 'Try another area' : 'Find a place or neighborhood'} onpick={(id) => id && goto(`${ROOT}?place=${id}`)} onarea={area} />
-					{#if !near && finding !== 'looking'}<button class="pill soft" onclick={locate}>{finding ? 'Try again' : 'Use my location'}</button>{/if}
+					{#if !near && finding !== 'looking'}<button class="pill soft" onclick={() => { locate(); refocus('main [data-focus]'); }}>{finding ? 'Try again' : 'Use my location'}</button>{/if}
 				{/if}
 				<p class="quiet">Your location stays on this device, and is forgotten when you leave.</p>
 			{/if}
@@ -633,7 +642,7 @@
 		<div class="find">
 			<PlaceSearch {places} {areas} label="Find a place or neighborhood" onpick={(id) => id && goto(`${ROOT}?place=${id}`)} onarea={area} />
 			{#if !mood}<Cities view="map" />{/if}
-			{#if mood && fits.length}<p class="lit"><i style:background={MOOD_LOOK[mood].paint}></i>{open}, {MOMENTS[mood].good}</p>{/if}
+			{#if mood && fits.length}<p class="lit"><i style:background={MOOD_LOOK[mood].paint}></i>{listed(fits, now).open}, {MOMENTS[mood].good}</p>{/if}
 		</div>
 		<MapView
 			{places} {areas} stories={all} {now} pairs={threads} {picked} lit={mood ? fits.map((p) => p.id) : []} glow={mood ? MOOD_LOOK[mood].paint : undefined}
@@ -645,10 +654,10 @@
 				<Rows rows={[pair.from, pair.to].map((s) => ({ id: s.id, href: `${ROOT}?story=${s.id}`, paint: look(places.get(s.place_id)?.kind ?? 'cafe', s.id).paint, kind: places.get(s.place_id)?.kind, title: `“${headline(s)}”`, more: [places.get(s.place_id)?.name ?? '', 'A note from a visitor'] }))} />
 				<button class="link" onclick={() => { picked = null; refocus('.strings button'); }}>Close</button>
 			{:else if threads.length}
-				<p>Each string joins two real notes. Pale dots are closed now. Dark ones are open, or we don’t know their hours.</p>
+				<p>Each string joins two real notes. {PALE}</p>
 				{#each threads.slice(0, 3) as t (t.id)}<button class="link" onclick={() => follow(t.id)}>{places.get(t.from.place_id)?.name} to {places.get(t.to.place_id)?.name}</button>{/each}
 			{:else}
-				<p>Pale dots are closed now. Dark ones are open, or we don’t know their hours. When a note leads to the same kind of moment somewhere else, a string joins the two.</p>
+				<p>{PALE} When a note leads to the same kind of moment somewhere else, a string joins the two.</p>
 			{/if}
 			{#if !pair && local.some((s) => s.example)}<p class="quiet">{local.every((s) => s.example) ? 'The round pictures are made-up examples.' : 'Some round pictures are made-up examples.'}</p>{/if}
 		</section>{/if}
@@ -662,7 +671,7 @@
 			<Card
 				{place} text={card.text} label={!card.story && because?.place === place.id ? because.says : card.label} by={card.by} seed={card.story ?? card.id}
 				tint={!card.story && because?.place === place.id ? because.paint : undefined} rolled={!card.story} pocket={at.has('card') && (!looked || plans.some((p) => p.id === card.id))} {now} kept={planKept}
-				planned={plans.some((p) => p.id === card.id)} town={card.story || dealt.includes(place.id) ? '' : town()} back={card.story ? `${ROOT}?story=${card.story}` : ROOT} card={`${card.href}&card=1`} href={card.href}
+				planned={plans.some((p) => p.id === card.id)} town={dealt.includes(place.id) ? '' : town()} back={card.story ? `${ROOT}?story=${card.story}` : ROOT} card={`${card.href}&card=1`} href={card.href}
 				onback={back} onplan={take} onfinish={() => finish(card.id)} onanother={() => surprise()} onshare={() => share(card.href, `${card.text} ${place.name}`, place)}
 			/>
 		{/key}
@@ -763,6 +772,9 @@
 		.hero { gap: 14px; }
 		.strings:not(:has(h2)) { padding: 10px 16px; font-size: 15px; }
 		.ask { padding: 20px; }
+		.ask h2 { font-size: 24px; }
+		/* Somebody who has been here before knows what this is, and the main button matters more. */
+		.home:has(> .ask) .line { display: none; }
 		nav { flex-wrap: nowrap; margin: 14px calc(var(--edge) * -1); padding: 6px var(--edge); overflow-x: auto; scrollbar-width: none; }
 		nav a { flex: none; }
 		.blanks { grid-template-columns: 1fr; }

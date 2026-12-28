@@ -16,7 +16,7 @@ export function closest(p: Pick<Place, 'name' | 'at'>, sights: Sight[]): { says:
 		.map((x) => ({ ...x, cost: x.far + (x.s[1] ? 0 : 0.06) + (x.s[0] === 'books' ? 0.04 : 0) })).sort((a, b) => a.cost - b.cost);
 	if (!best) return null;
 	const { s: [what, name, lng, lat], far } = best, feet = Math.round((far * 5280) / 50) * 50;
-	return { says: `On the way, ${DO[what]}${name ? ` “${name}”` : ''}, ${feet < 100 ? 'right next door' : `about ${feet} feet away`}.`, href: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}` };
+	return { says: `Before or after, ${DO[what]}${name ? ` “${name}”` : ''}, ${feet < 100 ? 'right next door' : `about ${feet} feet away`}.`, href: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}` };
 }
 let sights: Promise<Sight[]> | undefined;
 export const warm = (): Promise<Sight[]> => (sights ??= file<Sight[]>(`/places/${CITY.slug}-near.json`).catch(() => (sights = undefined, [])));

@@ -10,7 +10,7 @@
 	import type { GeoJSONSource, Map as MapLibre, StyleSpecification } from 'maplibre-gl';
 	import { CITY, ROOT } from './city.ts';
 	import type { Area, Place, Story } from './data.ts';
-	import { opening } from './opening.ts';
+	import { doors } from './opening.ts';
 	import { headline, look, string, type Mine, type Pair } from './ui.ts';
 	import Art from './Art.svelte';
 
@@ -78,8 +78,8 @@
 	const dots = $derived({
 		type: 'FeatureCollection' as const,
 		features: [...places.values()].map((p) => {
-			const status = (now && opening(p.hours, now)) ?? '';
-			return { type: 'Feature' as const, properties: { id: p.id, name: p.name, status, closed: /^(?:Opens|Closed)/.test(status) }, geometry: { type: 'Point' as const, coordinates: p.at } };
+			const { says, open } = now ? doors(p, now) : { says: '', open: null };
+			return { type: 'Feature' as const, properties: { id: p.id, name: p.name, status: open === null ? '' : says, closed: open === false }, geometry: { type: 'Point' as const, coordinates: p.at } };
 		})
 	});
 

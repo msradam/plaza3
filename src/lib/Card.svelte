@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { ROOT } from './city.ts';
 	import type { Place } from './data.ts';
-	import { dated, opening, openNow, unsure } from './opening.ts';
+	import { doors, hoursOf } from './opening.ts';
 	import Art from './Art.svelte';
 	import Die from './Die.svelte';
 	import { mentioned } from './things.ts';
@@ -41,9 +41,7 @@
 	};
 	let { place, text, label, by, seed, tint, rolled, pocket, town, planned, kept, now, back, card, href, onback, onplan, onfinish, onanother, onshare }: Props = $props();
 	const { paint, drawing } = $derived(look(place.kind, seed, tint));
-	const status = $derived(opening(place.hours, now));
-	const open = $derived(openNow(place.hours, now));
-	const hours = $derived(open ? status!.replace('Open ', 'Open now, ') : open === false ? `Closed now. ${status!.replace('Closed now. ', '')}` : unsure(place, now));
+	const open = $derived(doors(place, now).open);
 	const address = $derived([place.street, place.area].filter(Boolean).join(', '));
 	/** Which card's link is on the clipboard. */
 	const link = $derived(`${place.id} ${text}`);
@@ -67,7 +65,7 @@
 	<div class="step">
 		<h2>{place.name}</h2>
 		<p>{[pocket ? address || about(place) : about(place), town].filter(Boolean).join(', ')}</p>
-		<p>{[hours.replace(/\.$/, ''), dated(place, now)].filter(Boolean).join('. ')}</p>
+		<p>{hoursOf(place, now).replace(/^Open /, 'Open now, ').replace(/^Opens/, 'Closed now. Opens')}</p>
 		{#if heads(place)}<p>{heads(place)}</p>{/if}
 		{#if mentioned(place)}<p class="told">{mentioned(place)}</p>{/if}
 		{#if pocket}

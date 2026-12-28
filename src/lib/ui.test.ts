@@ -89,6 +89,8 @@ test('a plan is asked about from two hours on, oldest first, once a week, until 
 	assert.equal(due([plan('a', 0)], 31 * 24 * hour), undefined);
 	assert.equal(due([plan('a', 0, { asked: 3 * hour })], 170 * hour), undefined);
 	assert.equal(due([plan('a', 0, { asked: 3 * hour })], 171 * hour)?.id, 'a');
+	// Asked and left alone: it stays for an hour, and comes back after a week.
+	assert.deepEqual([3.5, 5, 170, 172].map((h) => due([plan('a', 0, { shown: 3 * hour })], h * hour)?.id), ['a', undefined, undefined, 'a']);
 	assert.equal(due([plan('a', 0, { went: true }), plan('b', 0, { told: true })], 50 * hour), undefined);
 	assert.equal(planHref(plan('book-3@n12', 0, { place: 'n12' })), '/?go=n12&try=book-3&card=1');
 	assert.equal(planHref(plan('s1', 0, { story: 's1' })), '/?story=s1&card=1');
@@ -100,7 +102,7 @@ test('seventy-two short things to try, and only ones that suit the place', () =>
 	for (const t of all) assert.ok(t.length < 60, t);
 	assert.equal(trying('book-3', { kind: 'book' }), 'Find the tiniest book on one shelf.');
 	assert.equal(trying('any-2', { kind: 'cafe' }), 'Count three shades of blue.');
-	for (const bad of ['book-3', 'cafe-0', 'cafe-9', 'cafe-1.5', 'toString-1', '', null]) assert.equal(trying(bad, { kind: 'cafe' }), null, String(bad));
+	for (const bad of ['book-3', 'cafe-0', 'cafe-9', 'cafe-1.5', 'cafe-1-more', 'toString-1', '', null]) assert.equal(trying(bad, { kind: 'cafe' }), null, String(bad));
 	for (const kind of Object.keys(KINDS) as Kind[]) for (let r = 0; r < 1; r += 0.01) assert.ok(trying(pickTry({ kind }, r), { kind }));
 });
 test('only places surely open for a while are ever dealt', () => {
@@ -227,6 +229,14 @@ test('a deal stays close, leaves time, and never gives what was refused', () => 
 	assert.deepEqual([...each(all, { avoid: ['Harlem', 'Other'], from: [-73.95, 40.81], refused: ['book'] })], ['two'], 'and nowhere without a neighborhood, since it may be in there');
 	assert.deepEqual([...each([p('late', 0.45, { hours: 'Mo-Su 09:00-14:50' })], { from: [-73.95, 40.81] })], [undefined], 'the walk has to fit too');
 	assert.deepEqual([...each([p('b', 5), p('a', 4)], { areas: [HARLEM] })], ['a'], 'only the nearest beyond two miles');
+	assert.deepEqual([...each([p('b', 5), p('a', 4), p('c', 1)], { areas: [HARLEM], not: ['c', 'a'] })], ['b'], 'and then the next nearest, not the same ones again');
+	const patio = (when: string, things: string[] = []) => Array.from({ length: 300 }, () => deal([p('x', 1, { has: ['yard'], hours: '24/7' })], new Date(when), { things })!.name).filter((n) => n === 'thing-yard').length;
+	assert.ok(patio('2027-01-12T22:30:00-05:00') < 10 && patio('2027-07-12T22:30:00-04:00') > 150 && patio('2027-01-12T22:30:00-05:00', ['yard']) === 300, 'no patio on a winter night, unless they asked');
+	// One bookstore among forty cafes is not every third answer.
+	const lone = [p('shop', 1, { kind: 'book' }), ...Array.from({ length: 40 }, (_, i) => p(`c${i}`, 1))], often = Array.from({ length: 2000 }, () => deal(lone, now)!.place.id).filter((x) => x === 'shop').length;
+	assert.ok(often > 150 && often < 480, `the only bookstore came up ${often} of 2000 times`);
+	const tried = TRIES.cafe.slice(1).map((_, i) => `cafe-${i + 2}`);
+	assert.ok(Array.from({ length: 300 }, () => deal([p('x', 1)], now, { tried })!.name).filter((n) => tried.includes(n)).length < 30, 'a suggestion they have had gives way to one they have not');
 	const old = [p('old', 0.1, { edited: '2021-03' }), p('new', 0.1, { edited: '2026-03' })];
 	const many = Array.from({ length: 2000 }, () => deal(old, now)!.place.id).filter((x) => x === 'old').length;
 	assert.ok(many > 300 && many < 700, `old hours come up less often, ${many} of 2000`);

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { ROOT, town } from './city.ts';
 	import type { Place, Story } from './data.ts';
-	import { dated, opening, unsure } from './opening.ts';
+	import { hoursOf } from './opening.ts';
 	import { mapped, mentioned } from './things.ts';
 	import { about, around, directions, heads, look, sight, when, type Mine } from './ui.ts';
 	import Cover from './Cover.svelte';
@@ -33,7 +33,6 @@
 
 	let copied = $state('');
 	const site = $derived(place.site && /^https?:/i.test(place.site) && URL.canParse(place.site) ? new URL(place.site) : null);
-	const status = $derived(opening(place.hours, now));
 	const paint = $derived(look(place.kind, story?.id ?? place.id).paint);
 	const words = $derived(story ? around(story.body, story.quote) : null);
 	const mine = $derived(!!story && 'waiting' in story);
@@ -52,7 +51,7 @@
 		<h1 id="place-title" tabindex="-1" data-focus={story ? undefined : ''}>{place.name}</h1>
 		{#if saved && !kept}<p class="quiet">This browser will forget that you saved it when you leave.</p>{/if}
 		<p class="quiet">{[about(place), place.street, town()].filter(Boolean).join(', ')}</p>
-		<p class="quiet">{status ? [status, dated(place, now)].filter(Boolean).join('. ') : place.kind === 'chess' ? 'No hours listed. Bring your own pieces.' : unsure(place, now)}</p>
+		<p class="quiet">{place.kind === 'chess' && !place.hours ? 'No hours listed. Bring your own pieces.' : hoursOf(place, now)}</p>
 		{#if heads(place) || mapped(place)}<p class="quiet">{[heads(place), mapped(place)].filter(Boolean).join(' ')}</p>{/if}
 		{#if site}<a class="link" href={site.href} rel="external noopener nofollow">{site.hostname.replace(/^www\./, '')}</a>{/if}
 

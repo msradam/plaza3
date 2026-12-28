@@ -1,5 +1,4 @@
 import { inflateSync } from 'node:zlib';
-import type { City } from '../city.ts';
 import type { Place } from '../data.ts';
 import { SIZE as FRAME } from '../sprites.ts';
 import { about, look } from '../ui.ts';
@@ -17,7 +16,7 @@ const art = import.meta.glob(['../../../static/art/*.png', '!**/mark-*.png'], { 
 
 const known = (c: string) => c in SIZES[76];
 /** The words in letters we have: without a mark when that is all we lack, and without what is written in another script. */
-export const written = (text: string): string => [...text.normalize('NFC')].map((c) => (known(c) ? c : [...c.normalize('NFD')].filter(known).join(''))).join('').replace(/\s+/g, ' ').trim();
+export const written = (text: string): string => [...text.normalize('NFC').replace(/[\u2013\u2014]/g, '-')].map((c) => (known(c) ? c : [...c.normalize('NFD')].filter(known).join(''))).join('').replace(/\s+/g, ' ').trim();
 const spacing = (size: Size) => (size === 28 ? 0 : -0.03 * size);
 const wide = (text: string, size: Size) => [...text].reduce((sum, c) => sum + SIZES[size][c][0] + spacing(size), 0);
 /** The words in as few lines as fit, and those about as long as each other. What does not fit in `most` lines is cut. */
@@ -42,8 +41,8 @@ function drawn(name: string): { rows: Buffer; colors: Buffer; clear: Buffer } {
 	return { rows: inflateSync(file.IDAT), colors: file.PLTE, clear: file.tRNS };
 }
 
-/** `text` is what to try there. Without it the picture is about the place. */
-export function picture(place: Place, city: City, text: string | null, seed: string): Buffer {
+/** `text` is what to try there. Without it the picture is about the place. `town` ends its address. */
+export function picture(place: Place, town: string, text: string | null, seed: string): Buffer {
 	const { paint, drawing } = look(place.kind, seed), ground: Color = [1, 3, 5].map((i) => parseInt(paint.slice(i, i + 2), 16)) as unknown as Color;
 	const rows = Buffer.alloc((WIDE * 3 + 1) * TALL);
 	const dot = (x: number, y: number, [r, g, b]: Color, much = 1) => {
@@ -72,7 +71,7 @@ export function picture(place: Place, city: City, text: string | null, seed: str
 	const size: Size = lines(title, 76, room).length <= 2 ? 76 : 56;
 	lines(title, size, room, 3).forEach((line, i) => write(line, size, 64, 116 + size + Math.round(i * size * 1.02)));
 
-	const inside = 460, where = lines(title === kind ? city.name : `${kind}, ${city.name}`, 28, inside, 2), what = title === name || !name ? [] : lines(name, 40, inside, 2);
+	const inside = 460, where = lines(title === kind ? town : `${kind}, ${town}`, 28, inside, 2), what = title === name || !name ? [] : lines(name, 40, inside, 2);
 	const pw = Math.ceil(Math.max(...what.map((l) => wide(l, 40)), ...where.map((l) => wide(l, 28)))) + 60, ph = what.length * 42 + where.length * 34 + 48, px = 64, py = TALL - 56 - ph, round = 28;
 	for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) {
 		const dx = Math.max(round - x - 0.5, x + 0.5 - (pw - round), 0), dy = Math.max(round - y - 0.5, y + 0.5 - (ph - round), 0);

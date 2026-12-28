@@ -9,7 +9,11 @@
 	<meta name="description" content="How plaza³ (plaza cubed) works, what is stored, the eight moments and where the data comes from." />
 	<meta property="og:title" content="About plaza³" />
 	<meta property="og:description" content="How it works, what is stored, and where the data comes from." />
+	<meta property="og:url" content="{page.url.origin}/about" />
 	<meta property="og:image" content="{page.url.origin}/og.png" />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 
 <main>
@@ -25,7 +29,7 @@
 	<h2 id="mentioned">What people have mentioned</h2>
 	<p>A cat, a fireplace, a pool table. We counted words like these in public reviews from 2021 and before, with a fixed list and no AI. A thing is named only when at least three reviews of the same place bring it up, one of them from 2016 or later. It is a hint, not a promise: cats retire and couches wear out. We do not show the reviews, stars or who wrote them. Seats outside and wifi come from OpenStreetMap instead.</p>
 
-	<h2>Things on the way</h2>
+	<h2>Things close by</h2>
 	<p>Murals, sculptures, statues, fountains, clocks, views and little free libraries come from OpenStreetMap too. We name one when it is about three minutes away on foot, measured in a straight line. We leave out memorials and anything we know is indoors or behind a ticket. Murals get painted over, so it may be gone. Wheelchair access, stairs and kinds of food are also as the map lists them, so check with the place if it matters.</p>
 
 	<h2>How a place earns its dot</h2>

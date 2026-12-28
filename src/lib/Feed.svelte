@@ -15,7 +15,7 @@
 </script>
 
 <script lang="ts">
-	import { opening } from './opening.ts';
+	import { doors } from './opening.ts';
 	import { about } from './ui.ts';
 	import Cover from './Cover.svelte';
 
@@ -31,7 +31,7 @@
 				<span class="who">
 					<span><b>{place.name}</b>{about(place)}</span>
 					<span class="right">
-						{#if opening(place.hours, now)}<span>{opening(place.hours, now)}</span>{/if}
+						{#if doors(place, now).open !== null}<span>{doors(place, now).says}</span>{/if}
 						{#if story?.example}<span>Made-up example</span>{/if}
 						{#if story && 'waiting' in story}<span>Yours, waiting for a quick check</span>{/if}
 					</span>

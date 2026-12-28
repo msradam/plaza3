@@ -39,6 +39,8 @@ test('a word list that never comes does not hold the button', async ({ page }) =
 	await page.getByLabel(BOX).fill('I want to laugh');
 	await page.locator('form.wish button.pill:not(.white)').click();
 	await expect(page.getByText('The moods did not load, so this is a guess in the dark.')).toBeVisible({ timeout: 14_000 });
+	// A script still being held when the page closes is not a failure.
+	await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 test('trying the map again with no connection keeps the page', async ({ page, context }) => {
 	await open(page);

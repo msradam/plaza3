@@ -47,15 +47,15 @@ export const TRIES: Record<Tried, string[]> = {
 type Here = Pick<Place, 'kind' | 'has'>;
 /** The words behind a name such as "book-3" or "thing-cat", if they suit the place. */
 export function trying(name: string | null, here: Here): string | null {
-	const { kind } = here, [of, n] = (name ?? '').split('-');
+	const { kind } = here, [of, n, more] = (name ?? '').split('-');
 	if (of === 'thing') return doable(here).includes(name!) ? THINGS[n].try! : null;
-	return of === kind || of === 'any' ? (TRIES[of as Tried]?.[Number(n) - 1] ?? null) : null;
+	return !more && (of === kind || of === 'any') ? (TRIES[of as Tried]?.[Number(n) - 1] ?? null) : null;
 }
 /** Things to do alone and in silence, which would be an odd answer to somebody who wants company. */
 const HUSH = new Set(['cafe-3', 'library-5', 'library-7', 'museum-4', 'gallery-7']);
 const COMPANY = new Set<Eight | null>(['playful_mood', 'communication_activity', 'relationship_initiation', 'equalizer', 'people_over_place']);
 /** Things to do from a chair, and the places that seldom have one to spare. */
-const SEATED = new Set(['any-6', 'any-7']), STANDING = new Set<Place['kind']>(['book', 'music', 'gallery']);
+const SEATED = new Set(['any-6', 'any-7']), STANDING = new Set<Place['kind']>(['book', 'music', 'gallery', 'museum']);
 /** A name for something to try at this place. What they asked for comes first. Otherwise it is about something people have mentioned there two times in three, when there is any, and then three times in four one made for the kind. `r` is from 0 up to 1. */
 export function pickTry(here: Here, r: number, mood: Eight | null = null, things: string[] = []): string {
 	const { kind } = here, own = doable(here), asked = own.filter((k) => things.includes(k.slice(6))), some = asked.length ? asked : own, much = asked.length ? 1 : some.length ? 2 / 3 : 0;

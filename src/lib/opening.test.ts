@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { dated, guess, holiday, openFor, opening, openLikely, parseWeek, unsure } from './opening.ts';
+import { check, dated, doors, holiday, hoursOf, openFor, opening, openLikely, parseWeek } from './opening.ts';
 
 // December 2026 in New York is five hours behind UTC. The 21st is a Monday.
 const at = (day: number, time: string) => new Date(`2026-12-${day}T${time}:00-05:00`);
@@ -64,11 +64,11 @@ test('around a holiday', () => {
 	assert.equal(opening(late, at(26, '01:15')), null);
 	assert.equal(opening(late, at(26, '03:00')), 'Opens at 5 pm');
 	// It may open on the holiday, so the next certain day is not the answer. That it is closed now is certain.
-	assert.equal(opening('Mo-Su 09:00-17:00', at(23, '18:00')), 'Closed now. Holiday hours may differ');
+	assert.equal(opening('Mo-Su 09:00-17:00', at(23, '18:00')), 'Closed now. A holiday is coming, so hours may differ');
 	assert.equal(openFor('Mo-Su 09:00-17:00', at(23, '18:00')), 0);
-	assert.equal(opening('Mo-Sa 11:00-18:00; Su off', new Date('2027-01-17T10:00:00-05:00')), 'Closed now. Holiday hours may differ');
+	assert.equal(opening('Mo-Sa 11:00-18:00; Su off', new Date('2027-01-17T10:00:00-05:00')), 'Closed now. A holiday is coming, so hours may differ');
 	assert.equal(opening('Mo-Sa 11:00-18:00; Su off', new Date('2027-01-18T10:00:00-05:00')), null, 'the holiday itself');
-	assert.equal(opening('Mo 10:00-12:00', new Date('2027-01-17T10:00:00-05:00')), 'Closed now. Holiday hours may differ');
+	assert.equal(opening('Mo 10:00-12:00', new Date('2027-01-17T10:00:00-05:00')), 'Closed now. A holiday is coming, so hours may differ');
 	assert.equal(opening('24/7', at(23, '18:00')), 'Open 24 hours');
 });
 test('anything else says nothing', () => {
@@ -92,10 +92,23 @@ test('hours say how old they are once nobody has looked for two years', () => {
 test('on a holiday the usual hours are a guess, and say so', () => {
 	const mlk = new Date('2027-01-18T14:00:00-05:00'), cafe = { kind: 'cafe', hours: 'Mo-Su 09:00-17:00' } as const;
 	assert.equal(openLikely(cafe, mlk), 180);
-	assert.equal(guess(cafe, mlk), 'Usually open until 5 pm');
-	assert.equal(unsure(cafe, mlk), 'Usually open until 5 pm. Holiday hours may differ, so check before you go.');
-	assert.equal(guess(cafe, new Date('2027-01-19T14:00:00-05:00')), null, 'no guess is needed on a plain day');
+	assert.deepEqual(doors(cafe, mlk), { says: 'Usually open until 5 pm', open: true, guess: true });
+	assert.equal(hoursOf(cafe, mlk), 'Usually open until 5 pm. It’s a holiday, so check before you go.');
+	assert.equal(hoursOf({ ...cafe, edited: '2019-03' }, mlk), 'Usually open until 5 pm. It’s a holiday, so check before you go. Map entry last updated 2019.');
+	assert.equal(hoursOf(cafe, new Date('2027-01-19T14:00:00-05:00')), 'Open until 5 pm', 'no guess is needed on a plain day');
+	// Closed at this hour on any other day, and so it says that too.
+	assert.deepEqual(doors({ kind: 'bar', hours: 'Mo-Fr 17:00-02:00' }, mlk), { says: 'Usually opens at 5 pm', open: false, guess: true });
+	assert.deepEqual(doors({ kind: 'museum', hours: 'Tu-Sa 10:00-17:00' }, mlk), { says: 'Usually opens at 10 am tomorrow', open: false, guess: true });
 	for (const shut of [{ ...cafe, off: 1 }, { ...cafe, kind: 'library' }] as const) assert.equal(openLikely(shut, mlk), null);
-	assert.equal(unsure({ ...cafe, off: 1 }, mlk), 'Closed on holidays, as far as we know.');
-	assert.equal(unsure({ kind: 'cafe' }, mlk), 'Hours not listed. Check before you go.');
+	for (const shut of [{ ...cafe, off: 1 }, { ...cafe, kind: 'library' }] as const) assert.deepEqual(doors(shut, mlk), { says: 'Closed on holidays, as far as we know', open: false, guess: false });
+	assert.equal(hoursOf({ kind: 'cafe' }, mlk), 'Hours not listed. Check before you go.');
+	assert.equal(doors({ kind: 'cafe' }, mlk).open, null);
+	// One that closes on Christmas and Thanksgiving only is open on the others.
+	const some = { ...cafe, off: ['Dec 25', 'Nov Th'] }, on = (day: string) => new Date(`${day}T14:00:00-05:00`);
+	assert.deepEqual([mlk, on('2026-12-25'), on('2026-11-26'), on('2026-12-24')].map((d) => openLikely(some, d)), [180, null, null, 180]);
+	assert.equal(doors(some, on('2026-12-25')).says, 'Closed today, as far as we know');
+	// Past midnight, last night decides whether it is a guess.
+	const late = { kind: 'bar', hours: 'Mo-Su 17:00-02:00' } as const, past = (day: number) => new Date(`2027-01-${day}T00:30:00-05:00`);
+	assert.deepEqual([18, 19].map((d) => hoursOf(late, past(d))), ['Open until 2 am', 'Usually open until 2 am. Holiday hours may differ, so check before you go.']);
+	assert.ok(check(past(18)).startsWith('It’s a holiday'));
 });

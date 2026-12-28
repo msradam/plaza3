@@ -176,5 +176,23 @@ test('landmarks are places to look around, and never get in the way of a neighbo
 			assert.ok(areas[c.slug].some((a) => a[0] === m[5]), `${m[0]} is in ${m[5]}`);
 		}
 	}
-	assert.equal(all('not near Times Square').split('|')[3], marks.nyc.find((m) => m[0] === 'Times Square')![5]);
+	const by = (name: string) => marks.nyc.find((m) => m[0] === name)![5];
+	for (const [text, want] of [
+		// Saying no to a sight, or comparing with it, is not asking for it.
+		['coffee, not on Wall Street', `cafe|||${by('Wall Street')}`], ['coffee not on the High Line', `cafe|||${by('The High Line')}`], ['not as crowded as Times Square', `|||${by('Times Square')}`],
+		['somewhere less touristy than Times Square', `|||${by('Times Square')}`], ['away from the crowds of Times Square', `|||${by('Times Square')}`], ['get me out of Times Square', `|||${by('Times Square')}`],
+		// Where somebody is coming from is where they are.
+		['just leaving the Met, need coffee', 'cafe||The Met|'], ['coming out of Penn Station, want a coffee', 'cafe||Penn Station|'],
+		// Any such museum, that museum, and near it.
+		['a natural history museum', 'museum|||'], ['the natural history museum', 'museum||The Natural History Museum|'], ['near the natural history museum', '||The Natural History Museum|'],
+		['my friend Whitney wants coffee', 'cafe|||'], ['drinks with Whitney', 'bar|||'], ['a bar near the Whitney', 'bar||The Whitney|']
+	]) assert.equal(all(text).replace(/,[^|]*$/, ''), want, text);
+	// The next street over is no answer either, and a letter dropped from coffee is still coffee.
+	const shun = ask('not near Times Square', [...areas.nyc, ...marks.nyc]).avoid;
+	assert.ok(shun.length > 1 && shun.length < 8, shun.join());
+	assert.deepEqual([all('coffe near times square'), all('a cafe near the New York Public Library')], ['cafe||Times Square|', 'cafe|||']);
+	assert.equal(all('study in the common area of a library', 'boston'), 'library|||');
+	assert.equal(all('coffee by the common', 'boston'), 'cafe||Boston Common|');
+	assert.equal(all('in the broad sense, something fun', 'la'), '|||');
+	assert.equal(all('not near Times Square').split('|')[3].split(',')[0], marks.nyc.find((m) => m[0] === 'Times Square')![5]);
 });
