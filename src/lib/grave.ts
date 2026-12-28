@@ -1,5 +1,5 @@
 /** The words as they were meant: common slips put right, and nothing between that only adds force. Of the marks, only a line break is left, where a sentence or a part of one ends. */
-const tidy = (text: string) => ` ${text.toLowerCase().normalize('NFC').replace(/(?<=\p{L})[!1](?=\p{L})/gu, 'i').replace(/(?<=\p{L})@(?=\p{L})/gu, 'a').replace(/['’‘`´]/g, '').replace(/[.,;:!?…–—\n]+/g, '\n').replace(/[^\p{L}\p{N}\n]+/gu, ' ').replace(/ ?\n ?/g, ' \n ').trim()} `
+const tidy = (text: string) => ` ${text.toLowerCase().normalize('NFC').replace(/(?<=\p{L})[!1](?=\p{L})/gu, 'i').replace(/(?<=\p{L})@(?=\p{L})/gu, 'a').replace(/['’‘`´]/g, '').replace(/[.,;:!?…\u2013\u2014\n]+/g, '\n').replace(/[^\p{L}\p{N}\n]+/gu, ' ').replace(/ ?\n ?/g, ' \n ').trim()} `
 	.replace(/ (do|does|did|is|was|were) not /g, ' $1nt ').replace(/ can ?not /g, ' cant ').replace(/ any more /g, ' anymore ')
 	.replace(/ (?:my ?slef|my self|me ?self|myslf|myselff|mysef) /g, ' myself ').replace(/ kil /g, ' kill ').replace(/ die+ /g, ' die ').replace(/ (?:wnat|wan|whant) /g, ' want ').replace(/ wanna /g, ' want to ').replace(/ gonna /g, ' going to ').replace(/ (want|ready|going) (?:too|2) /g, ' $1 to ')
 	.replace(/ (?:(?:fucking|fuckin|really|just|actually|honestly|literally|seriously|so|kinda|rn|own) )+/g, ' ');

@@ -1,12 +1,23 @@
 # plaza³
 
-**A little thing to try, somewhere you can walk in.**
+**plaza³ ("plaza cubed") picks a real place that is open right now in one of seven US cities, and gives you one small thing to try there.**
 
-Say it "plaza cubed". It is for anybody with a free hour and no plan, in New York, Los Angeles, Chicago, San Francisco, Seattle, Boston or Philadelphia. Press "Surprise me" and it picks a cafe, bookshop, library, bar, museum, gallery or record shop that is open right now, with one small thing to try there: *Find the tiniest book on one shelf.* Take the card with you. If you go, leave a note for the next person.
+- Live: *address to come*
+- Video: *link to come*
 
-No account, no ratings, no tracking.
+<img src="docs/card.png" alt="A plaza³ card on a phone, with one thing to try and the place to try it" width="300">
 
-<!-- Add the live address and the video here once both are public. -->
+No account, no ratings, no tracking. Built on AWS Amplify Gen 3 with the `aws-amplify` skill from the AWS Agent Toolkit: [how the skill was used](docs/amplify-skill.md).
+
+## What to look at
+
+| Claim | File | How to check it |
+| --- | --- | --- |
+| Surprise me works without JavaScript and without the database | [`src/routes/[[city=city]]/+page.server.ts`](src/routes/%5B%5Bcity=city%5D%5D/+page.server.ts) | Turn JavaScript off and press it. `tests/app.spec.ts` does the same, and `tests/outage.spec.ts` takes the database away |
+| The thing to try belongs to the place, or to a mural or statue close by | [`src/lib/tries.ts`](src/lib/tries.ts) | `node --test tests/week.test.ts` deals a week of first cards and prints where each line came from |
+| What you type and where you are never leave the page | [`src/lib/ask.ts`](src/lib/ask.ts) | Type a wish with the browser's network panel open. The first test in `tests/app.spec.ts` watches for it |
+| Visitors can read approved notes and nothing else | [`migrations/20261226090000_one_way_in.sql`](migrations/20261226090000_one_way_in.sql) | `node --test tests/policies.test.ts` loosens the rules nine ways and fails if one goes unnoticed |
+| The moods are guesses by a small open model that we trained and ran once, offline | [`classifier/train.py`](classifier/train.py) | The page loads `static/places/nyc-moods.json`, which holds only averages. No model runs on the site |
 
 ## What it does
 
@@ -127,7 +138,7 @@ A Google listing is only paired with a place on the map when it is close, has ne
 
 ## Something close by
 
-A card can add "Before or after, find the mural "Greetings from Sunnyside", about 200 feet away". Those are murals, sculptures, statues, fountains, clocks, viewpoints and little free libraries from OpenStreetMap, within about three minutes' walk in a straight line. `scripts/places.py` leaves out memorials, religious figures, graffiti, anything indoors, private or ticketed, and artwork beside a museum. The lists are in `static/places/*-near.json` and load only when a place is picked or opened.
+When nobody has mentioned a thing at a place, the card may send people to a sight first: "Find the mural "Paper Chase" nearby, then one of its colors in here." `scripts/nearby.ts` joins the best sight with a short name to each place, and leaves out tributes, protest and faith. Other cards can add "Before or after, find the mural "Greetings from Sunnyside", about 200 feet away". Both are murals, sculptures, statues, fountains, clocks, viewpoints and little free libraries from OpenStreetMap, within about three minutes' walk in a straight line. `scripts/places.py` leaves out memorials, religious figures, graffiti, anything indoors, private or ticketed, and artwork beside a museum. The lists are in `static/places/*-near.json` and load only when a place is picked or opened.
 
 The same script keeps what a place is when the map is more exact ("Tiki bar", "Comic shop"), its food, whether it is upstairs or downstairs, and wheelchair access.
 
