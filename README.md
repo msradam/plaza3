@@ -11,12 +11,14 @@ No account, no ratings, no tracking. Built on AWS Amplify Gen 3 with the `aws-am
 
 ## What to look at
 
+The commands need Node 24 and `pnpm install` first.
+
 | Claim | File | How to check it |
 | --- | --- | --- |
 | Surprise me works without JavaScript and without the database | [`src/routes/[[city=city]]/+page.server.ts`](src/routes/%5B%5Bcity=city%5D%5D/+page.server.ts) | Turn JavaScript off and press it. `tests/app.spec.ts` does the same, and `tests/outage.spec.ts` takes the database away |
-| The thing to try belongs to the place, or to a mural or statue close by | [`src/lib/tries.ts`](src/lib/tries.ts) | `node --test tests/week.test.ts` deals a week of first cards and prints where each line came from |
+| More than half of first cards have a line about something at that very place, or a named mural or statue close by. The rest have one for that kind of place, and none has a line that fits anywhere | [`src/lib/tries.ts`](src/lib/tries.ts) | `CITY=seattle node --test tests/week.test.ts` deals a week of first cards and prints the shares for one city in about half a minute. Without `CITY` it does all seven, in about three |
 | What you type and where you are never leave the page | [`src/lib/ask.ts`](src/lib/ask.ts) | Type a wish with the browser's network panel open. The first test in `tests/app.spec.ts` watches for it |
-| Visitors can read approved notes and nothing else | [`migrations/20261226090000_one_way_in.sql`](migrations/20261226090000_one_way_in.sql) | `node --test tests/policies.test.ts` loosens the rules nine ways and fails if one goes unnoticed |
+| Visitors can read approved notes and nothing else | [`migrations/20261226013000_stories.sql`](migrations/20261226013000_stories.sql) | `node --test tests/policies.test.ts` loosens the rules nine ways and fails if one goes unnoticed |
 | The moods are guesses by a small open model that we trained and ran once, offline | [`classifier/train.py`](classifier/train.py) | The page loads `static/places/nyc-moods.json`, which holds only averages. No model runs on the site |
 
 ## What it does

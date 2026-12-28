@@ -397,7 +397,7 @@ export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused =
 	// Another branch of the place they just saw feels like the same place again.
 	const other = pool.filter((x) => !heard.has(x.place.name));
 	if (other.length) fewer('branch', other);
-	const draw = () => pool[Math.floor(random() ** (got.mood ? 2 : 1) * pool.length)];
+	const draw = () => pool[Math.floor(random() * pool.length)];
 	let one = draw();
 	// Hours nobody has looked at for years get a second draw, so they come up less often.
 	if (dated(one.place, now)) one = draw();
@@ -437,12 +437,14 @@ export function reason({ place, kind, mood, area, far, missing, spent, things, l
 	const bare = missing.length > 0 && lacking.includes('chair'), ramps = able ? ' with wheelchair access' : '';
 	const sorry = [none.length && `We have no ${names(none)} in ${city}.`, shut.length && (spent ? `You have seen the ${names(shut)}${ramps} open ${by}.` : `We found no ${names(shut)}${bare ? ', or anywhere else, with wheelchair access' : ramps} open ${by}.`), lacking.length && !missing.length && short, bare && (spent || !shut.length) && `We found nowhere with wheelchair access open ${by}.`];
 	const what = kind ? ONE[place.kind] : missing.length ? `Here is ${ONE[place.kind]}` : refused.length ? `Not ${either(refused.map((k) => ONE[k]))}` : where ? ONE[place.kind] : '';
+	// They named a kind and a mood, and we have no moods for the ones that are open.
+	const dark = !mood && felt && kind && ['bar', 'museum', 'gallery', 'music'].includes(place.kind) ? `We have no moods for ${MANY[place.kind]}, so we cannot say if it fits yours.` : '';
 	const guess = mood && felt ? `${what ? 'Maybe good' : 'Something that may be good'} ${MOMENTS[felt].good}.` : '';
 	const main = [what, where].filter(Boolean).join(what.startsWith('Not') && where ? ', ' : ' ');
 	// A rooftop does for a patio, and it is people who mentioned it.
 	const seen = things.map((k) => (k === 'yard' && !place.out && !place.has?.includes(k) ? 'roof' : k)).filter((k) => place.has?.includes(k)), onMap = things.filter((k) => k !== 'games' && !(k === 'free' && place.fee !== 'no') && !place.has?.includes(k) && !(k === 'yard' && !place.out));
 	const there = [things.includes('free') && place.kind === 'library' && 'Anybody can walk into a library for free.', seen.length && `People have mentioned ${called(seen)}.`, onMap.length && `The map lists ${called(onMap.map((k) => (k === 'yard' ? 'out' : k)))}.`];
-	return [...sorry, main && `${main[0].toUpperCase()}${main.slice(1)}${missing.length ? ' instead' : ''}.`, ...there, guess].filter(Boolean).join(' ');
+	return [...sorry, main && `${main[0].toUpperCase()}${main.slice(1)}${missing.length ? ' instead' : ''}.`, ...there, guess, dark].filter(Boolean).join(' ');
 }
 
 /** June to September, when nobody wants to sit by a fire. */

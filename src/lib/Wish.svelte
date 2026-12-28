@@ -108,7 +108,7 @@
 	</div>
 	<div class="foot">
 		<div class="mood">
-			<p role="status" class={{ puzzled: !mood }}>{#if heavy}That sounds heavy. You can call or text 988 at any hour. It is free and private.{:else if text.trim() && mood}<span class="sr">Sounds like: </span>{MOMENTS[mood].wants}{:else if puzzled && puzzled === text && !called}Not sure what that means, but we’ll find you somewhere.{/if}</p>
+			<p role="status" class={{ puzzled: !mood }}>{#if heavy}That sounds heavy. You can call or text 988 at any hour. It is free and private.{:else if text.trim() && mood}<span class="sr">Sounds like: </span>{MOMENTS[mood].wants}{:else if puzzled && puzzled === text && !called}We could not tell the mood, but we’ll find you somewhere.{/if}</p>
 			<div role="status">{#if called && !heavy}<p class="called">Do you mean <a href="{ROOT}?place={called.id}">{called.name}</a>?</p>{/if}</div>
 			{#if !called && text.trim() && other && !heavy}<button type="button" class="link" onclick={() => swap(other!)}>or {MOMENTS[other].wants.toLowerCase()}?</button>{/if}
 		</div>

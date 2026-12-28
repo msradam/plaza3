@@ -325,13 +325,15 @@
 	}
 	/** Another tab, or another city before Back, may have changed what is kept. */
 	const recall = () => { plans = loadPlans(); saved = loadSaved(); mine = loadMine(); };
+	const GONE = 'That plan is gone';
 	/** The only thing that takes a plan away. */
 	async function finish(id: string) {
 		plans = plans.filter((p) => p.id !== id);
 		keepPlans(plans);
 		if (view === 'card') await goto(ROOT);
 		else await refocus('main [data-focus]');
-		said = 'That plan is gone';
+		said = GONE;
+		setTimeout(() => { if (said === GONE) said = ''; }, 5000);
 	}
 	/** Opens a string, and brings both its ends clear of the panel. */
 	async function follow(id: string) {
@@ -414,10 +416,11 @@
 			close = nearby;
 			const from = !near || away ? null : me, wants = { ...asks, mood, order, from, ...(close && from && { areas: [], borough: undefined }) };
 			const found = deal(places.values(), new Date(), { ...wants, not: dealt, tried });
+			const cheap = /\b(?:cheap(?:er|est|ish)?|inexpensive|affordable|budget)\b/i.test(wish);
 			const strange = reader?.unknown(wish, asks, CITY.name), plain = !!reader?.plainly(asks);
 			const scope = asks.areas.length || asks.borough ? 'goes by the place you typed' : `is from ${!me ? `all of ${CITY.name}` : closer ? `anywhere in ${CITY.name}` : 'anywhere there'}`;
-			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this ${scope}.` : `We do not know where you are, so this ${scope}.`) : strange && !(close && from) ? `We do not know where “${strange}” is, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain ? 'Not sure what that means, but here is somewhere.' : from && rough ? ROUGH : '';
-			const says = found ? [lost, found.missing.length && isHoliday(new Date()) && 'It’s a holiday.', reason(found, { ...wants, city: CITY.name, rough, has: new Set([...places.values()].map((p) => p.kind)) })].filter(Boolean).join(' ') : '';
+			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this ${scope}.` : `We do not know where you are, so this ${scope}.`) : strange && !(close && from) ? `We do not know where “${strange}” is, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain && !cheap ? 'We could not tell which mood that is, so here is somewhere open.' : from && rough ? ROUGH : '';
+			const says = found ? [lost, cheap && 'We do not know prices.', found.missing.length && isHoliday(new Date()) && 'It’s a holiday.', reason(found, { ...wants, city: CITY.name, rough, has: new Set([...places.values()].map((p) => p.kind)) })].filter(Boolean).join(' ') : '';
 			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined } : null;
 			count = null;
 			// Something extra, so the card does not wait for it.
@@ -551,7 +554,7 @@
 <svelte:document onvisibilitychange={() => { seen = !document.hidden; if (!seen) return; now = new Date(); if (now.getTime() - asOf.getTime() > 30 * 60_000) asOf = now; }} />
 
 <main class={view}>
-	<p class="sr" role="status">{loading ? 'Loading' : said}</p>
+	<p class={said === GONE ? 'gone' : 'sr'} role="status">{loading ? 'Loading' : said}</p>
 	{#if view === 'home'}
 		{#if ask}
 			<section class="ask" aria-labelledby="ask">
@@ -603,7 +606,7 @@
 				<a class="pill soft" href="{ROOT}?view=map{moment ? `&moment=${moment}` : ''}">See them on the map</a>
 			</section>
 		{/if}
-		{#if mood && order && !fits.length}<p class="quiet nothing">{asks.kinds.length && !asks.kinds.some((k) => ['cafe', 'book', 'library', 'game'].includes(k)) ? 'We have no moods for those, but the button above looks for one.' : `Nothing we would guess for that is open now.${starters.length ? ' The button above looks further.' : ''}`}</p>{/if}
+		{#if mood && order && !fits.length}<p class="quiet nothing">{asks.kinds.length && !asks.kinds.some((k) => ['cafe', 'book', 'library', 'game'].includes(k)) ? 'We have no moods for places like that. The button above still finds one.' : `Nothing we would guess for that is open now.${starters.length ? ' The button above looks further.' : ''}`}</p>{/if}
 		{#if !(mood && order) && starters.length}
 			<section class="fits" aria-labelledby="starters">
 				<h2 id="starters">{started.open} around {CITY.name}</h2>
@@ -660,7 +663,7 @@
 			<ul class="plans">
 				{#each going as p (p.id)}
 					<li>
-						<a href={planHref(p)}><b dir="auto">{p.text}</b> {places.get(p.place)?.name}</a>
+						<a href={planHref(p)}><b dir="auto">{p.text}</b> {places.get(p.place)?.name}{#if p.on && p.on > +now}{#await import('#lib/when.ts') then { named }}<br />{named(p.on, now)}{/await}{/if}</a>
 						<span>
 							{#if p.told}You left a note{:else}{#if p.went}You went. {/if}<a class="link" href={noteHref(p)}>Leave a note</a>{/if}
 							<button class="link" onclick={() => finish(p.id)}>Remove<span class="sr"> the plan “{p.text}”</span></button>
@@ -796,6 +799,7 @@
 	.going b { margin-right: 10px; }
 	.going span { color: var(--quiet); }
 	.first { margin-bottom: 14px; }
+	.gone { position: fixed; bottom: 20px; left: 50%; z-index: 5; translate: -50%; padding: 12px 22px; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 700; white-space: nowrap; pointer-events: none; }
 	.plans { margin-bottom: 40px; max-width: 760px; }
 	.plans li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; padding: 12px 0; }
 	.plans li > a { flex: 1 1 300px; min-width: 0; padding: 4px 0; text-decoration: none; }

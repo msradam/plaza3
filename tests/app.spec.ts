@@ -220,7 +220,7 @@ test('a plan question left alone does not come back the next day', async ({ page
 test('words that say nothing get a kind answer, and the city menu closes with Escape', async ({ page }) => {
 	await open(page);
 	await page.getByLabel(BOX).fill('asdfgh');
-	await expect(page.getByText('Not sure what that means')).toBeVisible();
+	await expect(page.getByText('We could not tell the mood')).toBeVisible();
 	await page.locator('.cities summary').click();
 	await expect(page.locator('.cities[open]')).toHaveCount(1);
 	await page.keyboard.press('Escape');
@@ -353,7 +353,7 @@ test('what is said out loud about a finished plan stays long enough to hear', as
 	await page.getByRole('button', { name: 'Finish with this plan' }).click();
 	await expect(page.locator('form.wish')).toBeVisible();
 	await page.waitForTimeout(400);
-	await expect(page.locator('main > .sr')).toHaveText('That plan is gone');
+	await expect(page.locator('main > [role=status]')).toHaveText('That plan is gone');
 });
 test('a double tap makes no plan, and a reload keeps what was asked for', async ({ page }) => {
 	await open(page);

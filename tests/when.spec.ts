@@ -35,6 +35,17 @@ test('picking a time makes a calendar file here, and sends nothing', async ({ pa
 	// It is still there after a reload, and Now takes it away.
 	await page.reload();
 	await expect(when.getByRole('status')).toContainText(`You picked ${says}.`);
+	const again = page.waitForEvent('download');
+	await when.getByRole('button', { name: 'Get the calendar file' }).click();
+	expect((await again).suggestedFilename()).toBe('little-plan.ics');
+	const card = page.url();
+	await page.goto('/?view=saved');
+	await expect(page.locator('.plans li')).toContainText(says);
+	await page.goto(card);
 	await when.getByRole('button', { name: 'Now' }).click();
 	await expect(when.getByRole('status')).toBeEmpty();
+	// Finishing says so where it can be seen, and then gets out of the way.
+	await page.getByRole('button', { name: 'Finish with this plan' }).click();
+	await expect(page.locator('main > .gone')).toBeInViewport();
+	await expect(page.locator('main > .gone')).toHaveCount(0, { timeout: 7000 });
 });

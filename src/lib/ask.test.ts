@@ -158,7 +158,7 @@ test('neighborhoods are read the way people name them, and what was refused stay
 		['I don’t need much I want a bar', 'bar|||||'],
 		['a Mission cafe', 'cafe||||Mission|', 'sf'], ['a Loop coffee shop', 'cafe||||The Loop|', 'chicago'],
 		// Words that only look like a kind or a thing.
-		['a bar to watch the game', 'bar|||||'], ['hot dog', '|||||'], ['sushi bar', '|||||'], ['a bar near the library', 'bar|||||'], ['lunch before the museum', '|||||'], ['cafe with board games', 'game,cafe||games|||']
+		['a bar to watch the game', 'bar|||||'], ['hot dog', '|||||'], ['sushi bar', '|||||'], ['a bar near the library', 'bar|||||'], ['lunch before the museum', '|||||'], ['cafe with board games', 'game,cafe||games|||'], ['board games and beer', 'game,bar||games|||'], ['a bar with music', 'bar||live|||']
 	]) assert.equal(all(text, city), want, text);
 	assert.ok(ask('not far from me').near);
 	const but = ask('a bar in williamsburg not brooklyn', areas.nyc);

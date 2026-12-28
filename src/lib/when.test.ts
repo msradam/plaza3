@@ -30,10 +30,14 @@ test('times are on the hour, in the city, and only when the hours can be read', 
 	assert.deepEqual(today.map((t) => t.says), ['4 pm', '5 pm', '7 pm']);
 	assert.deepEqual(later.map((t) => t.says), ['Tomorrow, 6 pm', 'Saturday, 2 pm', 'Sunday, 2 pm']);
 	assert.equal(named(later[0].at, monday), 'Tomorrow, 6 pm');
-	assert.deepEqual(times({ ...place, hours: undefined }, monday), { today: [], later: [] });
-	assert.deepEqual(times({ ...place, hours: 'by appointment' }, monday), { today: [], later: [] });
+	assert.deepEqual(times({ ...place, hours: undefined }, monday), { today: [], later: [], closed: '' });
+	assert.deepEqual(times({ ...place, hours: 'by appointment' }, monday), { today: [], later: [], closed: '' });
 	// January 18 is a holiday, and the hours say nothing about it.
 	assert.ok(times(place, new Date('2027-01-17T12:00:00-05:00')).later.every((t) => !t.says.startsWith('Tomorrow')));
+	assert.equal(times(place, new Date('2027-01-17T12:00:00-05:00')).closed, 'Monday');
+	assert.equal(times(place, monday).closed, '');
+	// A bar is only offered after 5 pm, and then the line about its patio does not suit. The bar still does.
+	assert.equal(times({ ...place, kind: 'bar', hours: 'Mo-Su 12:00-23:00' }, monday, 'thing-yard').today.length, 3);
 	// Nobody sits outside on a January evening.
 	assert.ok(times(place, monday, 'thing-yard').later.every((t) => !/[5-9] pm/.test(t.says)));
 	assert.deepEqual(times({ ...place, kind: 'bar', hours: 'Mo-Su 12:00-23:00' }, monday).today.map((t) => t.says), ['5 pm', '7 pm', '9 pm']);

@@ -82,11 +82,13 @@ const HUSH = new Set(['cafe-3', 'cafe-4', 'game-8', 'library-5', 'library-7', 'm
 const COMPANY = new Set<Eight | null>(['playful_mood', 'communication_activity', 'relationship_initiation', 'equalizer', 'people_over_place']);
 /** Who always gets something small to say to somebody, and who came to be left alone and never does. */
 const TALK = new Set<Eight | null>(['communication_activity', 'relationship_initiation']), ALONE = new Set<Eight | null>(['cognitive_separation', 'active_passive']);
+/** Not for somebody who wants a break. */
+const LOUD = new Set(['thing-karaoke', 'thing-live', 'thing-dance', 'thing-jukebox']);
 /** The ninth and later of each list have somebody to talk to, and so do these. Each leaves an easy way out. */
 const ASIDE = new Set(['book-7', 'cafe-7', 'game-7', 'music-8']), spoken = (name: string) => ASIDE.has(name) || Number(name.split('-')[1]) > 8;
 /** A name for something to try at this place: what they asked for, then something to say if they want to talk, then what people have mentioned there, then a sight close by, then something made for the kind. Those in `not` give way to the next. `r` is from 0 up to 1. */
 export function pickTry(here: Here, r: number, mood: Eight | null = null, things: string[] = [], not: string[] = []): string {
-	const of = here.kind === 'chess' ? 'any' : here.kind, own = doable(here), asked = own.filter((k) => things.includes(k.slice(6)));
+	const of = here.kind === 'chess' ? 'any' : here.kind, all = doable(here), own = mood === 'cognitive_separation' ? all.filter((k) => !LOUD.has(k)) : all, asked = all.filter((k) => things.includes(k.slice(6)));
 	const made = TRIES[of].map((_, i) => `${of}-${i + 1}`).filter((n) => !(COMPANY.has(mood) && HUSH.has(n)) && !ODD[here.sort ?? '']?.includes(n) && !(ALONE.has(mood) && spoken(n)));
 	const say = TALK.has(mood) ? made.filter(spoken) : [], groups = asked.length ? [asked] : say.length ? [say] : [own, sayings(here).map((_, i) => `near-${i + 1}`), made];
 	const some = groups.map((g) => g.filter((n) => !not.includes(n))).find((g) => g.length) ?? groups.at(-1)!;

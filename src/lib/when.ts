@@ -1,13 +1,13 @@
 // Picking a time for one visit, and the calendar file for it. All of it happens in the browser.
 import { CITY } from './city.ts';
 import type { Place } from './data.ts';
-import { cityTime, clock, LONG, openFor, openLikely } from './opening.ts';
+import { cityTime, clock, holiday, LONG, openFor, openLikely } from './opening.ts';
 import { LEFT, unkind } from './ui.ts';
 
 const HOUR = 3_600_000, DAY_MS = 24 * HOUR;
 export type Time = { at: number; says: string };
 /** Up to three whole hours today and up to three other days this week, all in the city's own time. Only when the hours can be read for that very day, so never on a guess, and the place is open for at least 45 minutes more. */
-export function times(place: Place, now: Date, id = ''): { today: Time[]; later: Time[] } {
+export function times(place: Place, now: Date, id = ''): { today: Time[]; later: Time[]; /** The first holiday in the next three days, which is left out because the hours may differ. */ closed: string } {
 	const { date } = cityTime(now), days = new Map<number, { at: number; day: number; minute: number }[]>();
 	// The reminder is half an hour before, so nothing sooner than an hour from now.
 	for (let at = Math.ceil((+now + HOUR) / HOUR) * HOUR; at < +now + 7 * DAY_MS; at += HOUR) {
@@ -16,13 +16,16 @@ export function times(place: Place, now: Date, id = ''): { today: Time[]; later:
 		if ((openFor(place.hours, then) ?? 0) < LEFT || (openLikely(place, then) ?? 0) < LEFT) continue;
 		days.set(t.date, [...(days.get(t.date) ?? []), { at, day: t.day, minute: t.minute }]);
 	}
-	const today = days.get(date) ?? [];
+	// The line does not suit any of these hours, but the place does.
+	if (id && !days.size) return times(place, now);
+	const today = days.get(date) ?? [], off = [1, 2, 3].map((n) => date + n * DAY_MS).find((d) => holiday(d) && !days.has(d));
 	days.delete(date);
 	// After work in the week and early in the afternoon at the weekend, or the nearest hour to that.
 	const best = [...days].map(([on, hours]) => { const free = hours[0].day > 4 ? 840 : 1080, one = [...hours].sort((a, b) => Math.abs(a.minute - free) - Math.abs(b.minute - free))[0]; return { ...one, on }; });
 	// The first day that works, then the weekend, then the rest.
 	const later = [...best.slice(0, 1), ...best.slice(1).sort((a, b) => Number(b.day > 4) - Number(a.day > 4))].slice(0, 3).sort((a, b) => a.at - b.at);
 	return {
+		closed: off && later.length ? LONG[(new Date(off).getUTCDay() + 6) % 7] : '',
 		today: [...new Set([0, Math.floor((today.length - 1) / 2), today.length - 1])].flatMap((i) => (today[i] ? [{ at: today[i].at, says: clock(today[i].minute) }] : [])),
 		later: later.map(({ at, day, minute, on }) => ({ at, says: `${on - date === DAY_MS ? 'Tomorrow' : LONG[day]}, ${clock(minute)}` }))
 	};

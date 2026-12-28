@@ -9,8 +9,8 @@ export function how({ steps }: Pick<Dealt, 'steps'>, city: string, { mood, areas
 	const says: Record<Step['what'], (as: never, n: number) => string> = {
 		all: () => `places in ${city}`, open: () => 'open long enough', shop: () => 'after leaving out corner shops', no: () => 'after leaving out what you said no to', borough: (b: string) => inside(b), walk: () => 'with time left after the walk',
 		dry: () => 'after leaving out bars, since it is before 5 pm', chair: (sure: number) => (sure ? 'with wheelchair access' : 'after leaving out those without wheelchair access'), kind: (k: string) => `after keeping to ${either(k.split(',').map((x) => MANY[x as Kind]))}`, games: () => 'with games to play',
-		things: (all: number) => `with ${all ? '' : 'some of '}what you asked for`, fresh: () => 'you have not seen yet', again: () => 'apart from the one you just saw', near: (n: number) => `within ${off(n)}`, long: () => 'open for 90 minutes or more', mood: () => `that may be good ${mood ? MOMENTS[mood].good : ''}`,
-		inside: (i: number) => (i ? `within ${off(0.4)}` : `in ${there}`), nearest: () => 'that is the nearest', best: () => 'that suit it best', drawn: (k: Kind, n: number) => `of them ${n === 1 ? ONE[k] : MANY[k]}, the kind drawn first`, branch: () => 'with another name than the last one'
+		things: (all: number) => `with ${all ? '' : 'some of '}what you asked for`, fresh: () => 'you have not seen yet', again: () => 'apart from the one you just saw', near: (n: number) => `within ${off(n)}`, long: () => 'after keeping to those open for 90 minutes or more', mood: () => `that may be good ${mood ? MOMENTS[mood].good : ''}`,
+		inside: (i: number) => (i ? `within ${off(0.4)}` : `in ${there}`), nearest: () => 'that is the nearest', best: () => 'that suit it best', drawn: (k: Kind, n: number) => `of them ${n === 1 ? ONE[k] : MANY[k]}, after drawing a kind at random`, branch: () => 'with another name than the last one'
 	};
 	return `${steps.map(({ what, n, as }) => `${n.toLocaleString('en-US')} ${says[what](as as never, n)}`).join('. ')}. One drawn.`;
 }

@@ -14,7 +14,7 @@ const WISH: Record<string, RegExp> = {
 	jukebox: /\bjuke ?box(?:es)?\b/,
 	photobooth: /\bphoto ?booths?\b/,
 	piano: /\bpianos?\b/,
-	live: /\b(?:live (?:music|bands?|jazz|blues)|jazz|open mics?|concerts?)\b/,
+	live: /\b(?:live (?:music|bands?|jazz|blues)|(?<=\bwith (?:good |great |some )?)music|jazz|open mics?|concerts?)\b/,
 	karaoke: /\bkaraoke\b/,
 	trivia: /\b(?:trivia|quiz(?:zes)?)\b/,
 	dance: /\b(?:dance|dancing|dance ?floor)\b/,
@@ -304,8 +304,8 @@ function read(text: string, areas: Area[], capital = new Set<string>()): Asked {
 		else if (KIND[k].test(yes)) found.kinds.push(k);
 	}
 	if (itself && !found.kinds.length && !found.refused.includes(itself)) found.kinds.push(itself);
-	// "A cafe with board games" is a cafe that has some, or a game cafe.
-	const table = /\bwith (?:\w+ )?games?\b/.test(yes) && found.kinds.some((k) => k === 'cafe' || k === 'bar');
+	// "A cafe with board games" is a cafe that has some, or a game cafe. So is "board games and beer".
+	const table = /\bwith (?:\w+ )?games?\b|\bboard ?games?\b(?! or\b)/.test(yes) && found.kinds.some((k) => k === 'cafe' || k === 'bar');
 	// "I don't drink coffee, tea please" refuses one drink and asks for the other.
 	const DRINK = /\b(?:coffee|tea|beer|wine|cocktails?)\b/, other = DRINK.exec(yes)?.[0];
 	if (other && DRINK.test(nope) && !nope.includes(other)) for (const k of ['cafe', 'bar'] as const) if (KIND[k].test(other) && found.refused.includes(k) && !new RegExp(`\\b(?:cafes?|bars?|shops?|alcohol|drink\\w*)\\b`).test(nope.replace(/\bdrink (?=coffee|tea|beer|wine)/, ''))) { found.refused = found.refused.filter((x) => x !== k); found.kinds.push(k); }
