@@ -3,7 +3,8 @@
 	import { createClient } from '@aws-amplifygen3/backend-client-js';
 	import { CITIES } from '#lib/city.ts';
 	import { loadPlaces, STORY, within, type Place, type Story } from '#lib/data.ts';
-	import { person, worrying } from '#lib/hints.ts';
+	import { worrying } from '#lib/hints.ts';
+	import { person } from '#lib/person.ts';
 	import { says } from '#lib/moments.ts';
 	import { about, around, headline, REASONS, when } from '#lib/ui.ts';
 
@@ -53,19 +54,25 @@
 	const sent = (at: string) => new Date(at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 	const hint = (s: Seen) => { const p = places.get(s.place_id); return person(`${s.body}\n${s.started ?? ''}`, p && `${p.name} ${p.area ?? ''} ${p.street ?? ''}`); };
 
+	/** Counts the readings, so that a late answer cannot bring back an older list, or notes after signing out. */
+	let latest = 0;
 	async function load() {
+		const mine = ++latest, stale = () => mine !== latest;
 		const { data: { session }, error: lost } = await backend.auth.getSession();
+		if (stale()) return;
 		if (lost && lost.status !== 401) { who = 'broken'; return; }
 		if (!session) { who = 'out'; return; }
 		const { data: me, error } = await backend.from('admins').select('user_id').eq('user_id', session.user.id);
+		if (stale()) return;
 		if (error) { who = 'broken'; return; }
 		if (!me.length) { who = 'nobody'; return; }
 		const [w, o, d, a] = await Promise.all([
 			backend.from('stories').select(SEEN).eq('status', 'pending').order('created_at').limit(PAGE),
 			backend.from('stories').select(SEEN).eq('status', 'approved').order('created_at', { ascending: false }).limit(limit),
 			backend.from('stories').select(SEEN).eq('status', 'declined').order('created_at', { ascending: false }).limit(PAGE),
-			backend.from('requests').select(`id,story_id,place_id,reason,note,created_at,story:stories(${SEEN})`).eq('handled', false).order('created_at').limit(PAGE)
+			backend.from('requests').select(`id,story_id,place_id,reason,note,created_at,story:stories(${SEEN})`).eq('handled', false).order('created_at').limit(10 * PAGE)
 		]);
+		if (stale()) return;
 		if (w.error || o.error || d.error || a.error) { who = 'broken'; return; }
 		waiting = w.data as unknown as Seen[];
 		open = o.data as unknown as Seen[];
@@ -73,6 +80,7 @@
 		asked = a.data as unknown as Asked[];
 		const parents = [...new Set([...waiting, ...open, ...declined].flatMap((s) => s.joins ?? []))];
 		const p = parents.length ? await backend.from('stories').select(SEEN).in('id', parents) : null;
+		if (stale()) return;
 		told = new Map(((p?.data ?? []) as unknown as Seen[]).map((s) => [s.id, s]));
 		who = 'reviewer';
 	}
@@ -92,6 +100,8 @@
 		document.querySelector<HTMLElement>(error ? '#email' : 'main h1')?.focus();
 	}
 	async function signOut() {
+		if (busy) return;
+		failed = '';
 		const said = await within(WAIT, backend.auth.signOut().catch(() => null));
 		if (!said || said.error) { failed = 'You are still signed in. Please try again.'; return; }
 		waiting = open = declined = asked = [];
@@ -117,10 +127,13 @@
 	}
 	/** Changes a status only if it is still what this page shows, so two reviewers cannot undo each other by accident. Nothing goes public past a request that nobody here has seen. */
 	const move = (id: string, from: Status, to: Status) => async (): Promise<Went> => {
+		const since = Date.now();
 		if (to === 'approved') {
 			const { data, error } = await backend.from('requests').select('id').eq('story_id', id).eq('handled', false);
 			if (error) return 'unsure';
 			if (data.some((r) => !asked.some((a) => a.id === r.id))) return 'asked';
+			// The page has said by now that it could not confirm this, so it must not happen behind their back.
+			if (Date.now() - since > WAIT - 500) return 'unsure';
 		}
 		const { data, error } = await backend.from('stories').update({ status: to }).eq('id', id).eq('status', from).select('id');
 		return error ? 'unsure' : data.length === 1 ? 'done' : 'no';
@@ -131,6 +144,16 @@
 	};
 	const decide = (s: Seen, to: Status) =>
 		act(move(s.id, s.status, to), { says: `${to === 'approved' ? 'Approved, and public now' : to === 'pending' ? 'Waiting again' : s.status === 'approved' ? 'Taken down' : 'Declined'}: “${headline(s)}”`, undo: move(s.id, to, s.status) });
+	async function more() {
+		if (busy) return;
+		busy = true;
+		const had = open.length;
+		limit += PAGE;
+		await refresh();
+		busy = false;
+		await tick();
+		document.querySelectorAll<HTMLElement>('section[aria-labelledby=public] summary')[had]?.focus();
+	}
 	const finish = (a: Asked) => act(mark(a.id, true), { says: `Request closed. ${a.place_id ? 'The place is still on the site.' : a.story?.status === 'approved' ? 'The note is still public.' : a.story?.status === 'pending' ? 'The note is still waiting.' : 'The note is not public.'}`, undo: mark(a.id, false) });
 
 	onMount(async () => {
@@ -179,7 +202,7 @@
 
 <main>
 	<h1 tabindex="-1">Review</h1>
-	{#if who === 'reviewer' || who === 'nobody'}<button class="link" onclick={signOut}>Sign out</button>{/if}
+	{#if who === 'reviewer' || who === 'nobody'}<button class="link" disabled={busy} onclick={signOut}>Sign out</button>{/if}
 	<div role="status">
 		{#if did}
 			<p class="did" tabindex="-1" bind:this={bar}>{did.says} {#if did.undo}<button class="pill white" disabled={busy} onclick={() => did?.undo && act(did.undo, { says: 'Put back as it was' })}>Undo</button>{/if}</p>
@@ -247,7 +270,7 @@
 					<div class="row"><button class="pill soft" disabled={busy} onclick={() => decide(s, 'declined')}>Take down</button></div>
 				</details>
 			{:else}<p>Nothing is public yet.</p>{/each}
-			{#if open.length === limit}<button class="pill soft" disabled={busy} onclick={() => { limit += PAGE; refresh(); }}>Show more</button>{/if}
+			{#if open.length === limit}<button class="pill soft" disabled={busy} onclick={more}>Show more</button>{/if}
 		</section>
 		{#if declined.length}
 			<section aria-labelledby="declined">

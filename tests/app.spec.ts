@@ -192,6 +192,7 @@ test('a plan is kept, asked about once, and answered', async ({ page }) => {
 	// Asking the way there once more does not start a finished one over.
 	const kept = () => page.evaluate(() => localStorage.getItem('third-plaza:plans'));
 	await page.goto(`${card}&card=1`);
+	await expect(page.locator('.plan')).toHaveText('Your little plan');
 	const before = await kept();
 	await page.context().route(/google\.com/, (r) => r.abort());
 	await page.getByRole('link', { name: 'Get directions' }).click();
@@ -270,11 +271,8 @@ test('without scripts the button still deals a place', async ({ browser }) => {
 	await page.context().close();
 });
 test('a place page names something to look for close by', async ({ page }) => {
-	await page.route('**/places/nyc-near.json', async (r) => {
-		const { places } = await (await page.request.get('/places/nyc.json')).json();
-		await r.fulfill({ json: [['mural', 'A test wall', ...places[0].at]] });
-	});
 	const { places } = await (await page.request.get('/places/nyc.json')).json();
+	await page.route('**/places/nyc-near.json', (r) => r.fulfill({ json: [['mural', 'A test wall', ...places[0].at]] }));
 	await page.goto(`/?place=${places[0].id}`);
 	await expect(page.locator('.sight')).toContainText('Before or after, find the mural “A test wall”, right next door.');
 	await expect(page.locator('.sight a')).toHaveAttribute('href', /google\.com\/maps\/search/);

@@ -26,7 +26,7 @@ export const TRIES: Record<Tried, string[]> = {
 		'Guess the next song before it starts.', 'Find the oldest-looking thing in the room.', 'Invent a name for a new drink.', 'Count the lamps. Pick a favorite.'
 	],
 	museum: [
-		'Find the smallest thing on display.', 'Choose one thing you’d put on your shelf.', 'Give one object a new title.', 'Look at one thing for a whole minute.',
+		'Find the smallest thing on display.', 'Choose one thing you’d show a friend.', 'Find the object with the longest story.', 'Look at one thing for a whole minute.',
 		'Find the oldest thing in one room.', 'Find something you’d like to ask about.', 'Read only the last line of three labels.', 'Find an object you can’t explain.'
 	],
 	gallery: [

@@ -97,7 +97,7 @@ Real phones and screen readers have not been tested yet, and WebKit is close to 
 The eight moods come from a study of third places by Langlais and Vaux (2022). Two different things read them, and only the first one runs on the site.
 
 1. **What you type** is read in your browser with a list of 3,000 words and word pairs. It is counting, not a neural network.
-2. **What suits a place** was worked out once, offline. We trained an open 0.8B model ([Intern-Decision-0.8B](https://huggingface.co/internlm/Intern-Decision-0.8B)) on public reviews of New York places, from a collection made in 2021. Gemma 4 31B and Muse Glimmer 1.5 30B, two larger open models, scored 11,125 reviews, and the small model learned from their average. It then read at least ten reviews for each of 2,510 places in the seven cities, and 2,299 of those are on the site today. The site holds only the averages, 100 KB in all.
+2. **What suits a place** was worked out once, offline. We trained an open 0.8B model ([Intern-Decision-0.8B](https://huggingface.co/internlm/Intern-Decision-0.8B)) on public reviews of New York places, from a collection made in 2021. Gemma 4 31B and Muse Glimmer 1.5 30B, two larger open models, scored 11,125 reviews, and the small model learned from their average. It then read at least ten reviews for each of 2,510 places in the seven cities, and 2,294 of those are on the site today. The site holds only the averages, 100 KB in all.
 
 This table compares each method with the average of the two larger models, on New York places the small model had not seen in training. Nothing here measures it in the other six cities. A 1.00 would be the same ranking.
 
@@ -113,7 +113,7 @@ It measures agreement with two other models, not with people. How well short typ
 
 ## What people have mentioned
 
-A card can say "People have mentioned a fireplace", suggest "Sit near the fire, if it's lit", and a wish for a fireplace finds one. `classifier/things.py` counts 32 such things in the same public reviews with fixed word rules. No model is involved. At least three reviews of a place, and one in every 200, must bring a thing up, and one of them must be from 2016 or later. The result, place numbers and names of things, is in `scripts/things.json`. 1,526 places on the site have at least one.
+A card can say "People have mentioned a fireplace", suggest "Sit near the fire, if it's lit", and a wish for a fireplace finds one. `classifier/things.py` counts 32 such things in the same public reviews with fixed word rules. No model is involved. At least three reviews of a place, and one in every 200, must bring a thing up, and one of them must be from 2016 or later. The result, place numbers and names of things, is in `scripts/things.json`. 1,522 places on the site have at least one.
 
 A Google listing is only paired with a place on the map when it is close, has nearly the same name and is a fitting kind of business. Words such as "patio" can still be about the bar next door, and anything may have changed since 2021, so the site says "people have mentioned" and never "there is".
 
@@ -137,7 +137,7 @@ The same script keeps what a place is when the map is more exact ("Tiki bar", "C
   | Boston and Cambridge | 382 | 263 | 129 | 74 |
   | Philadelphia | 443 | 343 | 137 | 79 |
 
-- 5,348 places list opening hours, and the site can read 5,177 of them. The rest are on the map but are never picked by Surprise me.
+- 5,341 places list opening hours, and the site can read 5,170 of them. The rest are on the map but are never picked by Surprise me.
 - Late at night few places are open, so the same one can come up again.
 - Hours and places come from OpenStreetMap and can be out of date. For 35% of the places with hours, nobody has touched the map entry or checked the hours for two years. The card says so, and those places come up less often.
 - Places without moods still turn up in Surprise me. Moods come from reviews written up to 2021, so newer places have none. Museums, galleries, record shops and chess tables have none yet either, and only four bars do, because we have not scored reviews of those kinds.

@@ -22,7 +22,8 @@ test('every city file names only things we know, and only what the counted list 
 	let n = 0;
 	for (const slug of ['nyc', 'la', 'chicago', 'sf', 'seattle', 'boston', 'philly'])
 		for (const x of JSON.parse(readFileSync(new URL(`../../static/places/${slug}.json`, import.meta.url), 'utf8')).places as Place[]) {
-			assert.deepEqual(x.has, counted[x.id]?.slice(0, 8), x.name);
+			const sold = x.kind === 'book' || x.kind === 'museum' ? 'games' : x.kind === 'music' ? 'used' : '';
+			assert.deepEqual(x.has ?? [], (counted[x.id] ?? []).filter((k: string) => k !== sold).slice(0, 8), x.name);
 			for (const k of x.has ?? []) assert.ok(THINGS[k], k);
 			n += x.has ? 1 : 0;
 		}
@@ -30,6 +31,7 @@ test('every city file names only things we know, and only what the counted list 
 });
 test('a suggestion about a thing is only made where somebody mentioned it', () => {
 	const cat = p('Shop', 'book', { has: ['cat', 'used'] });
+	assert.equal(trying('thing-cat', p('Shop', 'cafe', { has: ['cat'], sort: 'Cat cafe' })), null, 'the cats are why anybody goes');
 	assert.equal(trying('thing-cat', cat), THINGS.cat.try);
 	for (const bad of ['any-1--#x', 'any-01', 'thing-fire', 'thing-toString', 'thing-', 'thing']) assert.equal(trying(bad, cat), null, bad);
 	assert.equal(trying('thing-cat', p('Other', 'book')), null);

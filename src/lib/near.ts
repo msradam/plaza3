@@ -1,5 +1,6 @@
 import { CITY } from './city.ts';
 import { file, type Place } from './data.ts';
+import { cityTime } from './opening.ts';
 import { miles } from './ui.ts';
 
 /** What it is, its name if it has one, and where. From OpenStreetMap, by scripts/places.py. */
@@ -10,9 +11,9 @@ const DO: Record<string, string> = {
 };
 /** About a three-minute walk, measured in a straight line. */
 const FAR = 0.155;
-/** The best thing to look for near a place. One with a name is worth a little more walking than one without, and there are book boxes everywhere. */
-export function closest(p: Pick<Place, 'name' | 'at'>, sights: Sight[]): { says: string; href: string } | null {
-	const [best] = sights.map((s) => ({ s, far: miles(p.at, [s[2], s[3]]) })).filter(({ s, far }) => far <= FAR && DO[s[0]] && s[1] !== p.name)
+/** The best thing to look for near a place. One with a name is worth a little more walking than one without, and there are book boxes everywhere. No viewpoint in the dark, and nothing that the card already sends them to inside. */
+export function closest(p: Pick<Place, 'name' | 'at' | 'has'>, sights: Sight[], dark = false): { says: string; href: string } | null {
+	const [best] = sights.map((s) => ({ s, far: miles(p.at, [s[2], s[3]]) })).filter(({ s, far }) => far <= FAR && DO[s[0]] && s[1] !== p.name && !(s[0] === 'viewpoint' && (dark || p.has?.includes('view'))) && !(s[0] === 'mural' && p.has?.includes('mural')))
 		.map((x) => ({ ...x, cost: x.far + (x.s[1] ? 0 : 0.06) + (x.s[0] === 'books' ? 0.04 : 0) })).sort((a, b) => a.cost - b.cost);
 	if (!best) return null;
 	const { s: [what, name, lng, lat], far } = best, feet = Math.round((far * 5280) / 50) * 50;
@@ -20,4 +21,6 @@ export function closest(p: Pick<Place, 'name' | 'at'>, sights: Sight[]): { says:
 }
 let sights: Promise<Sight[]> | undefined;
 export const warm = (): Promise<Sight[]> => (sights ??= file<Sight[]>(`/places/${CITY.slug}-near.json`).catch(() => (sights = undefined, [])));
-export const nearby = async (p: Place) => closest(p, await warm());
+/** Roughly, by the clock and the season. */
+export const night = (now: Date): boolean => { const { date, minute } = cityTime(now), month = new Date(date).getUTCMonth(); return minute < 360 || minute >= (month > 3 && month < 8 ? 1200 : 1020); };
+export const nearby = async (p: Place) => closest(p, await warm(), night(new Date()));

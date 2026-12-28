@@ -34,7 +34,7 @@
 					<span class="right">
 						{#if doors(place, now).open !== null}<span>{doors(place, now).says}</span>{/if}
 						{#if story?.example}<span>Made-up example</span>{/if}
-						{#if story && 'waiting' in story}<span>Yours, waiting for a quick check</span>{/if}
+						{#if story && 'waiting' in story}<span>Yours, not public yet</span>{/if}
 					</span>
 				</span>
 				</span>

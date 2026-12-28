@@ -58,4 +58,4 @@ export function mentioned({ has = [] }: Pick<Place, 'has'>, first: string[] = []
 /** "Seats outside. Wifi. Mexican food." */
 export const mapped = ({ out, wifi, food }: Pick<Place, 'out' | 'wifi' | 'food'>): string => [out && 'Seats outside.', wifi && 'Wifi.', food && `${list(food)} food.`].filter(Boolean).join(' ');
 /** The things here with something small to do, as names such as "thing-cat". */
-export const doable = ({ has = [], kind }: Pick<Place, 'has' | 'kind'>): string[] => has.filter((k) => THINGS[k]?.try && !THINGS[k].not?.includes(kind)).map((k) => `thing-${k}`);
+export const doable = ({ has = [], kind, sort }: Pick<Place, 'has' | 'kind' | 'sort'>): string[] => has.filter((k) => THINGS[k]?.try && !(k === 'cat' && sort === 'Cat cafe') && !THINGS[k].not?.includes(kind)).map((k) => `thing-${k}`);

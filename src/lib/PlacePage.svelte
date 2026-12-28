@@ -64,7 +64,7 @@
 			<p class="words" dir="auto">{words[0]}<mark style:background={paint}>{words[1]}</mark>{words[2]}</p>
 		{/if}
 		{#if story?.example}<p class="quiet">Made-up example</p>{/if}
-		{#if mine}<p class="quiet">Yours, waiting for a quick check</p>{/if}
+		{#if mine}<p class="quiet">Yours, not public yet</p>{/if}
 
 		{#if story && (story.started || when(story))}
 			<section class="how">

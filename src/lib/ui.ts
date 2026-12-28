@@ -2,7 +2,7 @@ import type { Asked } from './ask.ts';
 import { within, type Area, type Kind, type Part, type Place, type Story } from './data.ts';
 import { ROOT } from './city.ts';
 import { MOMENTS, type Eight } from './moments.ts';
-import { cityTime, dated, doors, openFor, openLikely, openNow } from './opening.ts';
+import { cityTime, dated, doors, openFor, openLikely, openNow, LONG } from './opening.ts';
 import { called, holds } from './things.ts';
 import { pickTry } from './tries.ts';
 
@@ -27,7 +27,7 @@ export function openFirst<T extends { place: Place }>(items: T[], now: Date): T[
 }
 
 /** "12/24/2026", "2026/12/24", "2019/2020", "9/10" or "95/100", by itself. */
-const DATE = /(?<![0-9/])(?:[0-9]{1,2}\/[0-9]{1,2}(?:\/(?:19|20)?[0-9]{2})?|(?:19|20)[0-9]{2}\/[0-9]{1,2}\/[0-9]{1,2}|(?:19|20)[0-9]{2}(?:\/(?:19|20)[0-9]{2})+|[0-9]{1,3}\/100)(?![0-9/-])/g;
+const DATE = /(?<![0-9/])(?:[0-9]{1,2}\/[0-9]{1,2}(?:\/(?:19|20)?[0-9]{2})?|(?:19|20)[0-9]{2}\/[0-9]{1,2}\/[0-9]{1,2}|(?:19|20)[0-9]{2}(?:\/(?:19|20)[0-9]{2})+|[0-9]{1,3}\/100(?! ?[0-9]+(?![0-9/])))(?![0-9/-])/g;
 /** Emails, phone numbers, web addresses and handles. The database checks most of these again. */
 export const hasContact = (body: string): boolean =>
 	/https?:\/\/|www\./i.test(body) || /[^\s@]+@[^\s@]+\.[a-z]{2,}/i.test(body) || /([0-9][ ().+/\u00a0\u202f\u2010-\u2015-]*){10}/.test(body.replace(DATE, ', '))
@@ -121,7 +121,7 @@ export function look(kind: Kind, id: string, tint?: string): { paint: string; dr
 /** Directions, leaving the way of travel to the map app. */
 export const directions = (p: Place) => `https://www.google.com/maps/dir/?api=1&destination=${p.at[1]},${p.at[0]}`;
 
-export const WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const WEEK = [LONG[6], ...LONG.slice(0, 6)];
 export const PARTS: Record<Part, string> = { morning: 'morning', afternoon: 'afternoon', evening: 'evening', late: 'late at night' };
 /** "Friday evening", or as much of it as was told. */
 export function when({ day, part }: { day?: number | null; part?: Part | null }): string {
@@ -377,8 +377,8 @@ export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused =
 	else if (!one.place.has) { const next = draw(); if (next.place.has && !dated(next.place, now)) one = next; }
 	const here = things.filter((k) => holds(one.place, k)), play = games(one) && !here.includes('games') ? ['games'] : [], lacking = things.filter((k) => !here.includes(k));
 	const wide = fair.some(named) ? fair.filter(named) : fair, nowhere = lacking.filter((k) => !choose(wide.filter((x) => holds(x.place, k))));
-	// Nobody wants the patio on a January night, unless they asked for one. Somebody who did gets nothing else from pickTry.
-	const { date, minute } = cityTime(now), cold = (minute >= 1020 || minute < 300) && [10, 11, 0, 1, 2].includes(new Date(date).getUTCMonth()) ? ['thing-yard', 'thing-roof'] : [];
+	// Nobody wants the patio on a January night or the fire in July, unless they asked for one. Somebody who did gets nothing else from pickTry.
+	const { date, minute } = cityTime(now), month = new Date(date).getUTCMonth(), cold = month > 4 && month < 9 ? ['thing-fire'] : (minute >= 1020 || minute < 300) && (month > 9 || month < 3) ? ['thing-yard', 'thing-roof'] : [];
 	const something = () => pickTry(one.place, random(), got.mood ? mood : null, [...things, ...play]);
 	let name = something();
 	for (let n = 0; n < 40 && (cold.includes(name) || (n < 12 && tried.includes(name))); n++) name = something();
@@ -421,7 +421,7 @@ const today = (now: Date, id = 0): number => ((cityTime(now).date / 86_400_000) 
 export function daily(place: Place, now: Date, mood: Eight | null = null, told: string[] = []): string {
 	// Not the number that chose the place, or the chosen ones would all get the first thing in the book.
 	let r = ((cityTime(now).date / 86_400_000) * 0.754878 + (Number(place.id.slice(1)) || 0) * 0.56984) % 1, name = pickTry(place, r, mood);
-	for (let n = 0; n < 20 && (told.includes(name) || /^thing-(?:yard|roof)$/.test(name)); n++) name = pickTry(place, (r = (r + 0.37) % 1), mood);
+	for (let n = 0; n < 20 && (told.includes(name) || /^thing-(?:yard|roof|fire)$/.test(name)); n++) name = pickTry(place, (r = (r + 0.37) % 1), mood);
 	return name;
 }
 /** A few places that are open for a while, one or two of each kind, from all over the city. The same ones all day for as long as they are open, and others tomorrow. */

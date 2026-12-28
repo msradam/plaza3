@@ -4,7 +4,7 @@
 	import { doors, hoursOf } from './opening.ts';
 	import Art from './Art.svelte';
 	import Die from './Die.svelte';
-	import { mentioned } from './things.ts';
+	import { mentioned, THINGS } from './things.ts';
 	import { about, directions, heads, look, sight } from './ui.ts';
 
 	type Props = {
@@ -26,6 +26,8 @@
 		/** The city, when somebody was sent this card. Empty when it was dealt here. */
 		town: string;
 		planned: boolean;
+		/** They took it along just now. A plan they come back to days later is not news. */
+		got: boolean;
 		/** False when this browser cannot remember it past this visit. */
 		kept: boolean;
 		now: Date;
@@ -39,7 +41,7 @@
 		onanother: () => void;
 		onshare: () => Promise<boolean>;
 	};
-	let { place, text, label, by, seed, tint, rolled, pocket, town, planned, kept, now, back, card, href, onback, onplan, onfinish, onanother, onshare }: Props = $props();
+	let { place, text, label, by, seed, tint, rolled, pocket, town, planned, got, kept, now, back, card, href, onback, onplan, onfinish, onanother, onshare }: Props = $props();
 	const { paint, drawing } = $derived(look(place.kind, seed, tint));
 	const open = $derived(doors(place, now).open);
 	const address = $derived([place.street, place.area].filter(Boolean).join(', '));
@@ -56,7 +58,7 @@
 	<div class="say">
 		<div class="why">
 			{#if rolled && !pocket}{#key `${seed} ${place.id}`}<Die />{/key}{/if}
-			<p class="plan" id="why" dir="auto">{pocket ? `${planned ? 'Got it. ' : ''}Your little plan` : label}</p>
+			<p class="plan" id="why" dir="auto">{pocket ? `${got ? 'Got it. ' : ''}Your little plan` : label}</p>
 		</div>
 		<!-- What we could not find is said before the heading, which is where a screen reader starts. -->
 		<h1 tabindex="-1" data-focus dir="auto" aria-describedby="why" class={{ long: text.length > 70 }}>{text}</h1>
@@ -68,7 +70,7 @@
 		<p>{[pocket ? address || about(place) : about(place), town].filter(Boolean).join(', ')}</p>
 		<p>{hoursOf(place, now)}</p>
 		{#if heads(place)}<p>{heads(place).replace(/\.$/, '')}</p>{/if}
-		{#if mentioned(place)}<p class="told">{mentioned(place)}</p>{/if}
+		{#if place.has}<p class="told">{mentioned(place, place.has.filter((k) => THINGS[k]?.try === text))}</p>{/if}
 		{#if pocket}
 			<a class={['pill', { soft: open === false }]} href={directions(place)} target="_blank" rel="noopener" onclick={() => { if (!planned) onplan(); }}>Get directions</a>
 			<a class="pill soft" href={ROOT}>Back to plaza³</a>

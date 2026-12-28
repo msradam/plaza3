@@ -124,7 +124,8 @@
 		"w25271595": "Independence Hall",
 		"n358275870": "Boston Tea Party - Ships and Museum",
 		"n5525746832": "Liberty Island Bookstore",
-		"n2979738790": "Money Museum"
+		"n2979738790": "Money Museum",
+		"n614990288": "Trojan Grounds (Illy)"
 	},
 	"a hospital, office, studio or hotel": {
 		"n6300339549": "St. Joseph’s Hospital - Lake Shore Cafe",
@@ -210,7 +211,12 @@
 		"n2327723369": "Monorail Espresso",
 		"n13141165533": "Monorail Espresso",
 		"n12147022601": "Monorail Esspresso",
-		"n2397497113": "Pike Place Chowder"
+		"n2397497113": "Pike Place Chowder",
+		"n13044133601": "Casa Magazines",
+		"n2397497108": "Truffle Queen",
+		"n6536906987": "Zibetto Espresso Bar",
+		"n6223847431": "Old City Coffee",
+		"n6223847438": "Metropolitan Bakery"
 	},
 	"closed, or may be": {
 		"n7901570905": "The Anchor",
@@ -249,7 +255,8 @@
 		"n14271122001": "Printed Matter, Inc."
 	},
 	"no real name": {
-		"w210132660": "X"
+		"w210132660": "X",
+		"n11166132562": "?"
 	},
 	"a hookah lounge without saying so": {
 		"n2506680554": "Mooliauno’s Trapp Kitchen"

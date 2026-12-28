@@ -121,7 +121,7 @@
 	const elsewhere = $derived.by(() => {
 		const others = feed.filter((x) => x.story?.moment !== 'other');
 		const open = others.filter((x) => doors(x.place, asOf).open);
-		return open.length ? { says: 'Open now, about something else', items: open } : { says: 'Notes about something else', items: others };
+		return open.length ? { says: 'Notes about something else, open now', items: open } : { says: 'Notes about something else', items: others };
 	});
 
 	const asked = $derived(all.find((s) => s.id === at.get('story')));
@@ -136,7 +136,7 @@
 		return [{
 			id: s.id, href: `${ROOT}?story=${s.id}`, paint: look(p.kind, s.id).paint, kind: p.kind, title: `“${headline(s)}”`,
 			lead: here ? `Then ${you ? 'you' : 'somebody'} did it here too` : `Then it happened to ${you ? 'you' : 'somebody'} at ${p.name}`,
-			more: [beginning(s), s.example ? 'Made-up example' : '', you ? 'Yours, waiting for a quick check' : ''].filter(Boolean)
+			more: [beginning(s), s.example ? 'Made-up example' : '', you ? 'Yours, not public yet' : ''].filter(Boolean)
 		}];
 	}));
 	const before = $derived.by(() => {
@@ -211,7 +211,7 @@
 	const threads = $derived(pairs(local));
 	const pair = $derived(threads.find((t) => t.id === picked));
 	/** Whether something is open after all, on a page that said nothing was and was left standing. */
-	const awake = $derived(view === 'none' && !picky && !shut && !isHoliday(now) && few(places.values(), now).length > 0);
+	const awake = $derived(view === 'none' && !isHoliday(now) && !!deal(places.values(), now, asks));
 	const PALE = $derived(isHoliday(now) ? 'Usually closed at this hour, or for the holiday' : 'Closed now');
 	const near = $derived(me ? nearest(places.values(), me, now) : null);
 	/** What to call a list of open places. It is about the hours in it and not the date, since last night's run past midnight. */
@@ -511,7 +511,7 @@
 			return place && !asked ? { title: place.name, says: `${[about(place), place.street, town()].filter(Boolean).join(', ')}. ${TAGLINE}`, path: `${ROOT}?place=${place.id}`, hide: false } : { ...root, title: place?.name ?? root.title, hide: true };
 		}
 		if (view === 'map') return { ...root, title: moment ? `Places ${MOMENTS[moment].good} in ${CITY.name}` : `Map of ${CITY.name}`, path: `${ROOT}?view=map${moment ? `&moment=${moment}` : ''}` };
-		const name = { tell: 'Leave one for the next person', saved: 'Saved', near: 'Near me', none: 'Nothing open nearby', home: '' }[view];
+		const name = { tell: 'Leave a note for the next person', saved: 'Saved', near: 'Near me', none: awake ? 'Open again' : 'Nothing open nearby', home: '' }[view];
 		return { ...root, title: name || root.title, hide: view !== 'home' };
 	});
 </script>
@@ -599,7 +599,7 @@
 				<Rows rows={errands(starters, madeAt)} />
 			</section>
 		{/if}
-		{#if !mood && placesDone && !trouble.length && !starters.length && !isHoliday(now)}<p class="quiet nothing">It’s {clock(cityTime(now).minute)} in {CITY.name}, and we know of little that stays open for long. Another city may be awake.</p>{/if}
+		{#if !mood && placesDone && areas.length && !starters.length && !isHoliday(now)}<p class="quiet nothing">It’s {clock(cityTime(now).minute)} in {CITY.name}, and we know of little that stays open for long. Another city may be awake.</p>{/if}
 		{#if around.length}
 			<h2 class="intro">{intro.title}</h2>
 			{#if intro.line}<p class="quiet">{intro.line}</p>{/if}
@@ -608,7 +608,7 @@
 		<h1 tabindex="-1" data-focus>Saved</h1>
 	{:else if view === 'none'}
 		<div class="empty lost" role="alert">
-			<h1 tabindex="-1" data-focus>{picky ? 'Nothing else is open right now, apart from what you said no to.' : shut && !isHoliday(now) ? `We know of nothing ${shut} that stays open long enough right now.` : isHoliday(now) ? 'It’s a holiday, so we can’t be sure what is open.' : awake ? 'Nothing fit when you asked. Some places are open now.' : 'We know of nothing that stays open long enough right now.'}</h1>
+			<h1 tabindex="-1" data-focus>{awake ? 'Nothing fit when you asked. Some places are open now.' : picky ? 'Nothing else is open right now, apart from what you said no to.' : shut && !isHoliday(now) ? `We know of nothing ${shut} that stays open long enough right now.` : isHoliday(now) ? 'It’s a holiday, so we can’t be sure what is open.' : 'We know of nothing that stays open long enough right now.'}</h1>
 			<p>It’s {clock(cityTime(now).minute)} in {CITY.name}.</p>
 			<div class="row">{#if awake}<a class="pill" href={ROOT}>Start again</a>{/if}<a class={['pill', { white: awake }]} href="{ROOT}?view=map">Browse places anyway</a>{#if shut}<a class="pill white" href="{ROOT}?view=near">Try another area</a>{:else}<Cities />{/if}</div>
 		</div>
@@ -633,7 +633,7 @@
 			<Feed items={shown.slice(0, limit)} {now} href={hrefOf} />
 			{#if shown.length > limit}<button class="pill soft" onclick={() => (limit += 20)}>Show more</button>{/if}
 		{:else if !trouble.length}
-			<div class="empty"><p>{feed.length ? 'No note like this yet.' : `No notes around ${CITY.name} yet.`}</p><div class="art"><Art drawing="cup and notebook" /></div><a class="pill" href="{ROOT}?leave=new">Leave the first one</a></div>
+			<div class="empty"><p>{feed.length ? 'No note like this yet.' : `No notes around ${CITY.name} yet.`}{#if !feed.length}<small>A note is a sentence or two about what happened when you tried something.</small>{/if}</p><div class="art"><Art drawing="cup and notebook" /></div><a class="pill" href="{ROOT}?leave=new">Leave the first one</a></div>
 			{#if elsewhere.items.length}
 				<h2>{elsewhere.says}</h2>
 				<Feed items={elsewhere.items.slice(0, limit)} {now} href={hrefOf} />
@@ -723,7 +723,7 @@
 			<Card
 				{place} text={card.text} label={!card.story && because?.place === place.id ? because.says : card.label} by={card.by} seed={card.story ?? card.id}
 				tint={!card.story && because?.place === place.id ? because.paint : undefined} rolled={!card.story} pocket={at.has('card') && (!looked || plans.some((p) => p.id === card.id))} {now} kept={planKept}
-				planned={plans.some((p) => p.id === card.id)} town={dealt.includes(place.id) ? '' : town()} back={card.story ? `${ROOT}?story=${card.story}` : ROOT} card={`${card.href}&card=1`} href={card.href}
+				planned={plans.some((p) => p.id === card.id)} got={plans.some((p) => p.id === card.id && +now - p.at < 5 * 60_000)} town={dealt.includes(place.id) ? '' : town()} back={card.story ? `${ROOT}?story=${card.story}` : ROOT} card={`${card.href}&card=1`} href={card.href}
 				onback={back} onplan={take} onfinish={() => finish(card.id)} onanother={() => surprise()} onshare={() => share(card.href, `${card.text} ${place.name}`, place)}
 			/>
 		{/key}
@@ -826,6 +826,7 @@
 	.empty { display: grid; justify-items: start; align-content: space-between; gap: 24px; min-height: 260px; padding: 26px; border-radius: 28px; background: var(--pink); }
 	.empty:has(.art) { grid-template: 1fr auto / 1fr minmax(0, 400px); gap: 0 24px; }
 	.empty .art { grid-area: 1 / 2 / 3; align-self: end; height: 220px; margin: -6px 0 -14px; }
+	.empty small { display: block; margin-top: 12px; font-size: 17px; font-weight: 500; line-height: 1.35; letter-spacing: 0; }
 	.empty p { max-width: 16em; text-wrap: balance; font-size: 30px; font-weight: 750; line-height: 1.06; letter-spacing: -0.025em; }
 	.lost { margin: 18px var(--edge); }
 	.lost h1 { max-width: 9em; font-size: 38px; }

@@ -20,7 +20,7 @@
 	<h1>About</h1>
 	<p class="big">A little thing to try, somewhere you can walk in.</p>
 	<p>Press “Surprise me” and plaza³ picks a place in your city that is open now, with something small to try there. We wrote the suggestions. Nobody checks whether you did them. It knows {CITIES.length} cities: {new Intl.ListFormat('en', { type: 'conjunction' }).format(CITIES.map((c) => c.name.replace(' and ', ' with ')))}. If you go, you can leave a note for the next person.</p>
-	<p>When somebody follows a note, has the same kind of moment in another place and writes about it, a string joins the two notes on the map. Notes marked “Made-up example” were invented by plaza³ to show what a note looks like, and they never get a string.</p>
+	<p>When somebody follows a note, has the same kind of moment in another place and writes about it, a string joins the two notes on the map. If you see a note marked “Made-up example”, plaza³ invented it to show what a note looks like, and it never gets a string.</p>
 
 	<p>plaza³ is made by one person, <a href="https://github.com/msradam">msradam</a>. The <a href="https://github.com/msradam/plaza3">code is open</a>.</p>
 

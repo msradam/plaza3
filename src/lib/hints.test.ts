@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { person, worrying } from './hints.ts';
+import { worrying } from './hints.ts';
+import { person } from './person.ts';
 
 test('names and close descriptions are pointed out', () => {
 	for (const s of ['Then Rosa made room for me.', 'A man called Desmond taught me.', 'My friend Ana came too.', 'The one with the tattoos works at the bank.', 'A 70 year old who lives above the shop.'])

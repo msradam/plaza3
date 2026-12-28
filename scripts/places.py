@@ -139,6 +139,7 @@ def sight(t):
     if any(k.startswith(("disused", "abandoned", "was:", "demolished", "removed", "razed")) for k in t) or "historic" in t and t["historic"] != "yes" or "memorial" in t or any(SOLEMN.search(t.get(k, "")) for k in ("name", "description", "inscription", "operator", "note")): return None
     kind = ART.get(t.get("artwork_type", "artwork").split(";")[0], "artwork" if "artwork_type" not in t else None) if t.get("tourism") == "artwork" else {"viewpoint": "viewpoint", "fountain": "fountain", "clock": "clock", "public_bookcase": "books"}.get(t.get("tourism") if t.get("tourism") == "viewpoint" else t.get("amenity"))
     name = re.sub("[\"\u201c\u201d]", "", t.get("name:en") or t.get("name", "")).strip()
+    if re.search(r"(?i)\b(spray|splash|wading|drinking fountain|shit)\b", name): return None   # for children in summer, or not for a card
     if PAID.match(name) or kind == "books" and re.search(r"(?i)pantry|fridge", name): return None
     return kind and (kind, "" if UNNAMED.match(name) or not 3 <= len(name) <= 60 else name)
 assert sight({"tourism": "artwork", "artwork_type": "mural", "name": "Greetings from Sunnyside"}) == ("mural", "Greetings from Sunnyside") and sight({"amenity": "public_bookcase", "name": "Little Free Library #12"}) == ("books", "")
@@ -187,7 +188,8 @@ def boroughs(slug, raw, areas):
 REALLY = {"n2268954771": "bar", "n2159323127": "bar", "n12790135024": "bar", "n679520105": "bar", "n4181508248": "bar", "n4843833623": "cafe", "n6197156486": "gallery", "n10682285034": "game", "n7185921676": "game", "n14197467302": "game", "w412864377": "cafe", "n5908598837": "museum"}
 # Slips on the map: a name misspelled, a free museum with a price, a film museum filed under art.
 SPELL = {"The Seattle Public Library - International District / Chinatown Branch Branch": "The Seattle Public Library - International District / Chinatown Branch", "Anat Egbi": "Anat Ebgi", "McnNally Jackson": "McNally Jackson", "Michael Rosenfield Art": "Michael Rosenfeld Art", "Reena Spauldings Fine Art": "Reena Spaulings Fine Art", "Luz De Jesus": "La Luz de Jesus", "Tashcen": "Taschen", "Old South Meeting Place": "Old South Meeting House", "Lowrider Brewing": "Lowlander Brewing", "Taleo Beer Co.": "Talea Beer Co.", "Botantica Bar": "Botanica Bar", "Arvaci Ciffee": "Arvaci Coffee", "Mamman": "Maman", "Kolkota Chai Company": "Kolkata Chai Company", "Marlton Esprsso Bar": "Marlton Espresso Bar", "Sahola Cofee Shop": "Sahola Coffee Shop", "Backyard Bar & Billards": "Backyard Bar & Billiards", "Compton's Coffe House": "Compton's Coffee House", "Kaufer's Cathloc Books": "Kaufer's Catholic Books", "The Dial Boomshop": "The Dial Bookshop"}
-FIX = {"w422130705": {"fee": "no"}, "w407373012": {"fee": "no"}, "w905248737": {"fee": "no"}, "w427817500": {"fee": "no"}, "w430894601": {"fee": "no"}, "w913293590": {"sort": None}, "n12188861257": {"sort": None}, "w265357846": {"street": "Pier 86"}}
+ODD = {("book", "games"), ("museum", "games"), ("music", "used")}   # games and used things there are for sale, or behind glass
+FIX = {"n13885723401": {"sort": "Cat cafe"}, "w422130705": {"fee": "no"}, "w407373012": {"fee": "no"}, "w905248737": {"fee": "no"}, "w427817500": {"fee": "no"}, "w430894601": {"fee": "no"}, "w913293590": {"sort": None}, "n12188861257": {"sort": None}, "w265357846": {"street": "Pier 86"}}
 def kind_of(t):
     if "chess" in t.get("sport", "") and t.get("leisure") in ("picnic_table", "pitch", "table", "chess_table"): return "chess"
     if t.get("cafe") == "board_game" or GAME.search(t.get("name", "")) and t.get("tourism") != "museum": return "game"   # Chess Records had a studio, which is a museum now
@@ -261,7 +263,7 @@ def build(slug, name, zone, ids):
         if t.get("internet_access") in ("wlan", "yes", "wifi"): p["wifi"] = 1
         p |= details(t, kind)
         p = {k: v for k, v in (p | FIX.get(pid, {})).items() if v is not None}
-        if p["id"] in THINGS: p["has"] = THINGS[p["id"]][:8]
+        if has := [x for x in THINGS.get(p["id"], []) if (p["kind"], x) not in ODD][:8]: p["has"] = has
         out.append(p)
     out = once(out) + chess(raw)
     post = {e["type"][0] + str(e["id"]): e["tags"].get("addr:postcode") for e in raw} if slug == "nyc" else {}
