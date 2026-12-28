@@ -51,7 +51,7 @@
 <div class={['card', { pocket }]} style:background={paint}>
 	<div class="top">
 		<a class="pill white" href={pocket ? href : back} onclick={onback}>Back</a>
-		<button class="pill white" onclick={async () => { const it = link; copied = (await onshare()) ? it : ''; }}>{copied === link ? 'Link copied' : 'Share'}</button>
+		<button class="pill white js" onclick={async () => { const it = link; copied = (await onshare()) ? it : ''; }}>{copied === link ? 'Link copied' : 'Share'}</button>
 	</div>
 	<div class="say">
 		<div class="why">
@@ -79,7 +79,7 @@
 			<a class="pill" href={card} onclick={onplan}>Take this with me</a>
 			<div class="two">
 				<a class="pill soft" href={directions(place)} target="_blank" rel="noopener">Get directions</a>
-				<button class="pill soft" onclick={onanother}>Try another place</button>
+				<button class="pill soft js" onclick={onanother}>Try another place</button>
 			</div>
 			<p class="easy">Nothing to prove. Looking around counts, too.</p>
 		{/if}
@@ -104,6 +104,7 @@
 	h2 ~ a.pill:first-of-type { margin-top: 20px; }
 	.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 	.two .pill { padding: 12px; }
+	@media (scripting: none) { .two { grid-template-columns: 1fr; } }
 	.told { margin-top: 10px; }
 	.easy { margin-top: 16px; font-weight: 600; }
 	.quiet { margin-top: 4px; color: var(--quiet); }

@@ -189,7 +189,9 @@
 	details .label { margin-top: 10px; }
 	summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 	.preview { width: 100%; margin-top: 20px; align-self: end; }
-	.when { margin-top: 12px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 10px; }
+	/* Under each other where "Late at night" would be cut off. */
+	.when { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8.6em, 100%), 1fr)); gap: 8px 10px; }
+	@media (forced-colors: active) { select { appearance: auto; background-image: none; } }
 	.lines span { min-width: 0; padding: 6px 0; overflow-wrap: anywhere; }
 	/* A margin above the legend itself does nothing in Chrome. */
 	.when legend { margin: 0 0 6px; }

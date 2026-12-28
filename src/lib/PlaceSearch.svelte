@@ -105,7 +105,7 @@
 	</ul>
 	<p role="status">
 		{#if open && typed.trim() && !value}
-			{#if found.length}<span class="sr">{found.length} shown. Use the arrow keys.</span>{:else}<span class="none">Nothing matches. Try a street, a neighborhood, or “bookstore”.</span>{/if}
+			{#if found.length}<span class="sr">{found.length} shown. Use the arrow keys.</span>{:else if places.size}<span class="none">Nothing matches. Try a street, a neighborhood, or “bookstore”.</span>{/if}
 		{/if}
 	</p>
 </div>

@@ -5,6 +5,8 @@
 	/** What is waiting for you there, as a little model from scripts/sprites.ts. With `disc`, a paint, it is the small round marker for one `kind` of place. */
 	let { drawing, disc, kind = 'cafe' }: { drawing?: Drawing; disc?: string; kind?: Kind } = $props();
 
+	/** Safari puts a stretched blue sign where a picture did not come. */
+	const seen = (e: Event) => { (e.currentTarget as SVGElement).style.visibility = e.type === 'error' ? 'hidden' : ''; };
 	/** Moves for a few seconds when it appears, then rests until somebody points at it. A marker only moves when pointed at. */
 	const moves = (tall: number, frames: number, ms: number, first: number) => (sheet: SVGImageElement) => {
 		let now: Animation | undefined;
@@ -22,11 +24,11 @@
 
 {#if disc}
 	<svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48" fill={disc} />
-		<svg x="-36" y="-36" width="72" height="72"><image href="/art/mark-{kind}.png" width="72" height={72 * TURNS} preserveAspectRatio="none" {@attach moves(72, TURNS, 1000, 0)} /></svg>
+		<svg x="-36" y="-36" width="72" height="72"><image href="/art/mark-{kind}.png" width="72" height={72 * TURNS} preserveAspectRatio="none" onerror={seen} onload={seen} {@attach moves(72, TURNS, 1000, 0)} /></svg>
 	</svg>
 {:else if drawing}
 	<svg viewBox="0 0 400 240" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
-		<svg width="400" height="240"><image href="/art/{drawing.replaceAll(' ', '-')}.png" width="400" height={240 * FRAMES} preserveAspectRatio="none" {@attach moves(240, FRAMES, 2400, 2)} /></svg>
+		<svg width="400" height="240"><image href="/art/{drawing.replaceAll(' ', '-')}.png" width="400" height={240 * FRAMES} preserveAspectRatio="none" onerror={seen} onload={seen} {@attach moves(240, FRAMES, 2400, 2)} /></svg>
 	</svg>
 {/if}
 

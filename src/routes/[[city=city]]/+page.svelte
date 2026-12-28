@@ -73,7 +73,7 @@
 	let spot = $state.raw<{ name: string; at: [number, number] } | null>(null);
 	let placesDone = $state(false);
 	let storiesDone = $state(!!given.stories);
-	let trouble = $state<string[]>([]);
+	let faults = $state<string[]>([]);
 	let draft = $state<Draft>(blank());
 	let left = $state.raw<Mine | null>(null);
 	let kept = $state(true);
@@ -102,14 +102,17 @@
 	const all = $derived(together(mine, approved));
 	const items = (some: (Story | Mine)[]): Item[] => some.flatMap((story) => { const place = places.get(story.place_id); return place ? [{ place, story }] : []; });
 	const feed = $derived(openFirst(items(all), asOf));
+	/** When something in the list below last closed. The notes keep their own time, since somebody may be reading them. */
+	let closed = $state.raw(new Date(0));
+	const madeAt = $derived(closed > asOf ? closed : asOf);
 	/** Real places to start with, each with something to try. Fewer once there are real notes below them. */
 	const starters = $derived.by(() => {
 		// The server's list stays while it is fresh, so it does not change under somebody's finger.
-		const some = given.starters.length && Math.abs(asOf.getTime() - given.now) < 5 * 60_000 ? given.starters.flatMap((id) => places.get(id) ?? []) : placesDone ? few(places.values(), asOf) : [];
+		const some = given.starters.length && Math.abs(madeAt.getTime() - given.now) < 5 * 60_000 ? given.starters.flatMap((id) => places.get(id) ?? []) : placesDone ? few(places.values(), madeAt) : [];
 		return local.every((s) => s.example) ? some : some.slice(0, 3);
 	});
 	// The list stays as it is while it is true, and is made again once something in it has closed.
-	$effect(() => { if (now > asOf && starters.some((p) => !openLikely(p, now))) asOf = now; });
+	$effect(() => { if (now > madeAt && starters.some((p) => !openLikely(p, now))) closed = now; });
 	const shown = $derived(moment ? feed.filter((x) => x.story?.moment === moment) : feed);
 	/** For a mood with no stories: others that are open now, or any others when none are. */
 	const elsewhere = $derived.by(() => {
@@ -169,6 +172,8 @@
 
 	const mood = $derived(wish.trim() ? typed.mood : moment);
 	const want = $derived(wish.trim() ? typed.want : moment && only(moment));
+	/** What did not load, as far as this screen has any use for it. */
+	const trouble = $derived(faults.filter((t) => t !== NO_MOODS || (want && (view === 'home' || view === 'map'))));
 	$effect(() => { if (want && !moods) needMoods(); });
 	let reader = $state.raw<Awaited<ReturnType<typeof loadReader>> | null>(null);
 	$effect(() => { if (wish.trim() && !reader) loadReader().then((r) => { reader = r; }, () => {}); });
@@ -205,7 +210,7 @@
 	const row = (p: Place, at: Date) => [about(p), doors(p, at).says, access(p)].filter(Boolean).join('. ');
 	/** Places with something small to do at each, which open as cards. No two in a list are the same. */
 	const errands = (list: Place[], at: Date, mood: Eight | null = null): Row[] => { const told: string[] = []; return list.map((p) => { const name = daily(p, at, mood, told); told.push(name); return { id: p.id, href: `${ROOT}?go=${p.id}&try=${name}`, paint: mood ? MOOD_LOOK[mood].paint : look(p.kind, p.id).paint, kind: p.kind, title: p.name, tries: trying(name, p)!, more: [row(p, at)] }; }); };
-	const nearby = $derived(listed((near?.found ?? []).slice(0, limit).map((x) => x.place), now)), started = $derived(listed(starters, asOf));
+	const nearby = $derived(listed((near?.found ?? []).slice(0, limit).map((x) => x.place), now)), started = $derived(listed(starters, madeAt));
 	const nearRows = $derived((near?.found ?? []).slice(0, limit).map(({ place: p, far }): Row => {
 		const s = all.find((x) => x.place_id === p.id);
 		return {
@@ -342,8 +347,8 @@
 	}
 	async function needMoods() {
 		moods = await within(8000, loadMoods());
-		if (moods) trouble = trouble.filter((t) => t !== NO_MOODS);
-		else if (!trouble.includes(NO_MOODS)) trouble.push(NO_MOODS);
+		if (moods) faults = faults.filter((t) => t !== NO_MOODS);
+		else if (!faults.includes(NO_MOODS)) faults.push(NO_MOODS);
 	}
 	/** A second tap right where the last one was belongs to that one, even when the page has changed and put another button there. The next "Try another place" is the same button to them. */
 	let turned = -Infinity;
@@ -415,7 +420,7 @@
 		show = there.length ? there : [[lng, lat]];
 		spot = there.length ? null : { name, at: [lng, lat] };
 		picked = null;
-		said = there.length ? `${name}, ${there.length} ${there.length === 1 ? 'place' : 'places'}` : name;
+		said = there.length ? `${name}, ${there.length} ${there.length === 1 ? 'place' : 'places'}` : `${name} is on the map`;
 	}
 	/** Done once the device has said where it is, or that it will not. */
 	function locate(): Promise<void> {
@@ -452,8 +457,8 @@
 	}
 
 	async function load() {
-		trouble = [];
-		const note = (e: unknown) => { const says = e instanceof Error ? e.message : 'Something did not load.'; if (!trouble.includes(says)) trouble.push(says); };
+		faults = [];
+		const note = (e: unknown) => { const says = e instanceof Error ? e.message : 'Something did not load.'; if (!faults.includes(says)) faults.push(says); };
 		await Promise.all([
 			areas.length || loadPlaces().then((c) => { areas = c.areas; marks = c.marks; places = c.places; }).catch(note).finally(() => (placesDone = true)),
 			want && !moods ? needMoods() : null,
@@ -565,7 +570,7 @@
 		<nav aria-label="Moods" data-sveltekit-reset="false">
 			<a href={ROOT} aria-current={mood ? undefined : 'true'} onclick={() => (wish = '')}>Anything</a>
 			<a href="{ROOT}?view=near" data-sveltekit-reset onclick={locate}>Near me</a>
-			{#each MOMENT_KEYS as m (m)}<a href="{ROOT}?moment={m}" aria-current={moment === m ? 'true' : undefined} onclick={() => (wish = '')}>{MOMENTS[m].wants}</a>{/each}
+			{#each MOMENT_KEYS as m (m)}<a href="{ROOT}?moment={m}" aria-current={moment === m && !wish.trim() ? 'true' : undefined} onclick={() => (wish = '')}>{MOMENTS[m].wants}</a>{/each}
 		</nav>
 		{#if mood && fits.length}
 			<section class="fits" aria-labelledby="fits">
@@ -575,11 +580,12 @@
 				<a class="pill soft" href="{ROOT}?view=map{moment ? `&moment=${moment}` : ''}">See them on the map</a>
 			</section>
 		{/if}
+		{#if mood && order && !fits.length}<p class="quiet nothing">Nothing we would guess for that is open now. The button above looks further.</p>{/if}
 		{#if !mood && starters.length}
 			<section class="fits" aria-labelledby="starters">
 				<h2 id="starters">{started.open} around {CITY.name}</h2>
 				<p class="quiet">Each with a little thing to try. {started.check}</p>
-				<Rows rows={errands(starters, asOf)} />
+				<Rows rows={errands(starters, madeAt)} />
 			</section>
 		{/if}
 		{#if local.length}
@@ -676,11 +682,11 @@
 		<div class="find">
 			<PlaceSearch {places} {areas} {marks} label="Find a place or neighborhood" onpick={(id) => id && goto(`${ROOT}?place=${id}`)} onarea={area} />
 			{#if !mood || !fits.length}<Cities view="map" />{/if}
-			{#if mood && fits.length}<p class="lit"><i style:background={MOOD_LOOK[mood].paint}></i>{listed(fits, now).open}, {MOMENTS[mood].good} <a href="{ROOT}?view=map" onclick={() => (wish = '')}>Clear</a></p>{/if}
+			{#if mood && fits.length}<p class="lit"><i style:background={MOOD_LOOK[mood].paint}></i>{listed(fits, now).open}, {MOMENTS[mood].good} <a href="{ROOT}?view=map" aria-label="Clear the mood" onclick={() => (wish = '')}>Clear</a></p>{/if}
 		</div>
 		<MapView
 			{places} {areas} stories={all} {now} pairs={threads} {picked} lit={mood ? fits.map((p) => p.id) : []} glow={mood ? MOOD_LOOK[mood].paint : undefined}
-			spot={spot} show={show ?? lighted} onpick={(id) => goto(`${ROOT}?place=${id}`)} panel={strings} onpair={follow}
+			{spot} show={show ?? lighted} aim={show ? String(show) : `${moment} ${wish}`} onpick={(id) => goto(`${ROOT}?place=${id}`)} panel={strings} onpair={follow}
 		/>
 		{#if !trouble.includes(NO_NOTES)}<section class="strings" aria-label="Strings" bind:this={strings}>
 			{#if pair}
@@ -743,6 +749,7 @@
 	.quiet a { display: inline-block; padding: 10px 0; }
 	.intro + .quiet { margin-bottom: 18px; }
 	.fits { margin-bottom: 44px; }
+	.nothing { margin-bottom: 44px; }
 	.fits :global(ol) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); column-gap: 32px; margin-bottom: 10px; }
 	.going { margin-bottom: 20px; }
 	:global([data-plan]) .home:not(:has(> .going, > .ask))::before { content: ''; display: block; height: 76px; margin-bottom: 20px; }
@@ -759,7 +766,8 @@
 	.plans .link { color: var(--ink); }
 	.row { display: flex; flex-wrap: wrap; gap: 10px; }
 	.lit { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-weight: 600; }
-	.lit i { flex: none; width: 16px; height: 16px; border: 2.5px solid var(--ink); border-radius: 50%; }
+	.lit a { padding: 11px 0; margin: -11px 0; }
+	.lit i { flex: none; forced-color-adjust: none; width: 16px; height: 16px; border: 2.5px solid var(--ink); border-radius: 50%; }
 	.strings { position: absolute; z-index: 2; left: 16px; bottom: 40px; width: min(320px, calc(100% - 32px)); max-height: calc(100% - 232px); overflow: auto; padding: 14px 18px; border-radius: 24px; background: #fff; }
 	.strings h2 { font-size: 24px; }
 	.strings p { font-weight: 600; }

@@ -15,7 +15,7 @@
 				<Art disc={r.paint} kind={r.kind} />
 				<span>
 					{#if r.lead}<span>{r.lead}</span>{/if}
-					<b>{r.title}</b>
+					<b>{r.title}{#if r.tries}<span class="sr">.</span>{/if}</b>
 					{#if r.tries}<span class="tries">{r.tries}</span>{/if}
 					{#each r.more as line, i (i)}<span class="quiet">{line}</span>{/each}
 				</span>

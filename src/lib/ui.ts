@@ -199,8 +199,9 @@ export function findAreas(areas: Area[], places: Iterable<Place>, query: string,
 export function findMarks(marks: Area[], places: Iterable<Place>, query: string, found: Place[], limit = 3): Area[] {
 	const q = plain(query.trim()).replace(/^the /, '');
 	if (q.length < 3) return [];
+	const bare = (s: string) => plain(s).replace(/^the /, '');
 	const near = found.filter((p) => p.kind === 'museum' || p.kind === 'library');
-	return byName(marks.filter(([n, lng, lat]) => !near.some((p) => miles([lng, lat], p.at) < 0.15 && (p.kind === 'museum' || /library/i.test(n)))), [...places], q, limit);
+	return byName(marks.filter(([n, lng, lat, , also = []]) => !near.some((p) => miles([lng, lat], p.at) < 0.15 && [n, ...also].some((x) => bare(p.name).includes(bare(x)) || bare(x).includes(bare(p.name))))), [...places], q, limit);
 }
 function byName(areas: Area[], all: Place[], q: string, limit: number): Area[] {
 	const words = q.split(/\s+/);
@@ -415,7 +416,8 @@ export function reason({ place, kind, mood, area, far, missing, spent, things, l
 const today = (now: Date, id = 0): number => ((cityTime(now).date / 86_400_000) * 0.618034 + id * 0.414214) % 1;
 /** Something small to try at a place on the front page, the same one all day, and none that was `told` already. Nothing about a patio, which may be cold. */
 export function daily(place: Place, now: Date, mood: Eight | null = null, told: string[] = []): string {
-	let r = today(now, Number(place.id.slice(1)) || 0), name = pickTry(place, r, mood);
+	// Not the number that chose the place, or the chosen ones would all get the first thing in the book.
+	let r = ((cityTime(now).date / 86_400_000) * 0.754878 + (Number(place.id.slice(1)) || 0) * 0.56984) % 1, name = pickTry(place, r, mood);
 	for (let n = 0; n < 20 && (told.includes(name) || /^thing-(?:yard|roof)$/.test(name)); n++) name = pickTry(place, (r = (r + 0.37) % 1), mood);
 	return name;
 }

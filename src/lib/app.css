@@ -56,3 +56,5 @@ button.link { text-decoration: underline; }
 }
 @media (max-width: 899px) { :root { --edge: 28px; } }
 @media (max-width: 599px) { :root { --edge: 20px; } }
+/* Buttons that do nothing without scripts. */
+@media (scripting: none) { .js { display: none !important; } }

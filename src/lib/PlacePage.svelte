@@ -43,7 +43,7 @@
 		<a class="pill white back" href={ROOT} onclick={onback}>Back</a>
 		<div class="keep">
 			{#if story && !mine}<button class="pill white" onclick={async () => { const id = story.id; if (await onshare()) copied = id; }}>{copied === story.id ? 'Link copied' : 'Share'}</button>{/if}
-			<button class="pill white" onclick={onsave}>{#key saved}<span>{saved ? 'Saved' : 'Save'}</span>{/key}</button>
+			<button class="pill white js" onclick={onsave}>{#key saved}<span>{saved ? 'Saved' : 'Save'}</span>{/key}</button>
 		</div>
 		<Cover {place} {story} back />
 	</div>

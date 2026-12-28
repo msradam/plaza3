@@ -206,14 +206,19 @@ test('how it started, in words', () => {
 test('a few places to start with are open, spread out and of each kind', () => {
 	const make = (id: string, kind: string, hours?: string) => ({ id, name: id, kind, at: [-74, 40.7], hours }) as never;
 	const open = 'Mo-Su 08:00-22:00', monday = new Date('2026-12-21T14:00:00-05:00');
-	const all = [make('shut', 'book', 'Mo-Su 02:00-03:00'), make('book', 'book', open), ...Array.from({ length: 8 }, (_, i) => make(`n${i * 37}`, 'cafe', open)), make('unsure', 'library')];
+	const all: Place[] = [make('shut', 'book', 'Mo-Su 02:00-03:00'), make('book', 'book', open), ...Array.from({ length: 8 }, (_, i) => make(`n${i * 37}`, 'cafe', open)), make('unsure', 'library')];
 	const day = (n: number) => few(all, new Date(monday.getTime() + n * 86_400_000)).map((p) => p.id);
 	assert.deepEqual([day(0).length, day(0)[0], day(0).join()], [3, 'book', few(all, new Date(monday.getTime() + 60_000)).map((p) => p.id).join()]);
 	assert.ok(new Set([0, 1, 2, 3, 4].map((n) => day(n).join())).size > 2, 'others on other days');
-	const chosen = day(0)[1], rest = all.filter((p: Place) => p.id !== chosen && p.kind === 'cafe').slice(1);
-	assert.ok(few([...all.filter((p) => !rest.includes(p)), ...rest.slice(3)], monday).some((p) => p.id === chosen), 'a shop that closes does not change the others');
+	for (let n = 0; n < 6; n++) for (const shut of all) if (!day(n).includes(shut.id)) assert.equal(few(all.filter((p) => p !== shut), new Date(monday.getTime() + n * 86_400_000)).map((p: Place) => p.id).join(), day(n).join(), 'a shop that closes does not change the others');
 	const cat = { id: 'n12', kind: 'cafe', has: ['yard'] } as Place, tries = [0, 1, 2, 3, 4, 5].map((n) => daily(cat, new Date(monday.getTime() + n * 86_400_000)));
 	assert.ok(tries.every((t) => trying(t, cat) && t !== 'thing-yard') && new Set(tries).size > 2 && daily(cat, monday) === tries[0] && daily(cat, monday, null, tries) !== tries[0]);
+});
+
+test('the places on the front page do not all get the same thing to try day after day', () => {
+	const all = Array.from({ length: 300 }, (_, i) => ({ id: `n${4_000_000_007 + i * 7919}`, name: `${i}`, kind: 'cafe', at: [-74, 40.7], hours: 'Mo-Su 08:00-22:00' }) as Place);
+	const told = Array.from({ length: 20 }, (_, n) => new Date(Date.parse('2027-01-11T14:00:00-05:00') + n * 86_400_000)).map((at) => daily(few(all, at)[0], at));
+	assert.ok(new Set(told).size > 8, told.join());
 });
 
 test('hours follow the clock of the city, and links stay in it', () => {

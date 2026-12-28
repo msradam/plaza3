@@ -1,6 +1,6 @@
 <script lang="ts" module>
 	/** Where the big map was left, so that coming back from a place finds the same streets. */
-	let left: { center: [number, number]; zoom: number; at: string; show: string } | undefined;
+	let left: { center: [number, number]; zoom: number; at: string; aim: string } | undefined;
 </script>
 
 <script lang="ts">
@@ -32,12 +32,14 @@
 		glow?: string;
 		/** Set to bring these points into view. */
 		show?: [number, number][] | null;
+		/** What the points above stand for. Coming back to the same, the map stays where it was left. */
+		aim?: string;
 		/** One point to name on the map. */
 		spot?: { name: string; at: [number, number] } | null;
 		/** What lies over the bottom of the map on a phone, which points have to stay clear of. */
 		panel?: HTMLElement;
 	};
-	let { places, stories, areas = [], focus, now, onpick, pairs = [], onpair, picked = null, lit = [], glow = '#ffcf45', show = null, spot = null, panel }: Props = $props();
+	let { places, stories, areas = [], focus, now, onpick, pairs = [], onpair, picked = null, lit = [], glow = '#ffcf45', show = null, aim = '', spot = null, panel }: Props = $props();
 
 	let box: HTMLDivElement;
 	let gl: typeof import('maplibre-gl') | undefined;
@@ -139,8 +141,8 @@
 
 	/** An open string hides the search box on a short screen, so that there is room for both its ends. */
 	const top = () => (panel?.querySelector('h2') && innerHeight < 800 ? 48 : 205);
-	/** Leaves the search box and the panel at the bottom clear of anything that matters. */
-	const room = () => (focus ? 50 : box.clientWidth < 700 ? { top: top(), bottom: Math.min(panel ? box.getBoundingClientRect().bottom - panel.getBoundingClientRect().top + 34 : 150, box.clientHeight - top() - 75), left: 36, right: 36 } : { top: 60, bottom: 60, left: 370, right: 60 });
+	/** Leaves the search box and the panel at the bottom clear of anything that matters. On a short, wide window both stand beside it. */
+	const room = () => (focus ? 50 : box.clientWidth < 700 && (box.clientWidth < 560 || box.clientHeight > 500) ? { top: top(), bottom: Math.min(panel ? box.getBoundingClientRect().bottom - panel.getBoundingClientRect().top + 34 : 150, box.clientHeight - top() - 75), left: 36, right: 36 } : { top: 60, bottom: 60, left: 370, right: 60 });
 	/** The part of the city the cups are in, or all of it before there are a few. */
 	function bounds(): typeof CITY.frame {
 		const at = (focus ?? cups.map((c) => c.place)).map((p) => p.at);
@@ -177,7 +179,7 @@
 					m.getCanvas().removeAttribute('tabindex');
 					return;
 				}
-				m.on('moveend', () => { const { lng, lat } = m.getCenter(); left = { center: [lng, lat], zoom: m.getZoom(), at: location.href, show: String(show) }; });
+				m.on('moveend', () => { const { lng, lat } = m.getCenter(); left = { center: [lng, lat], zoom: m.getZoom(), at: location.href, aim }; });
 				m.touchZoomRotate.disableRotation();
 				m.getCanvas().setAttribute('aria-label', `Map of places in ${CITY.name}. Arrow keys move it, plus and minus zoom. Every place is also in the search box.`);
 				// A glowing dot is larger than the dots under it, so anywhere on it means that place.
@@ -224,6 +226,10 @@
 		return () => marker.remove();
 	};
 
+	/** Somebody going through the pictures with a keyboard sees the one they are on. */
+	function reach(at: [number, number]) {
+		if (!map!.getBounds().contains(at)) map!.fitBounds([at, at], { padding: room(), maxZoom: map!.getZoom(), duration: 0 });
+	}
 	const flagged = (at: [number, number]) => (element: HTMLElement) => {
 		const marker = new gl!.Marker({ element, anchor: 'bottom' }).setLngLat(at).addTo(map!);
 		return () => marker.remove();
@@ -245,7 +251,7 @@
 		const first = fresh;
 		fresh = false;
 		// Coming back from a place to the same map, it already stands where it was left.
-		if (!show?.length || (turned && !untrack(() => picked)) || (first && left?.at === location.href && left.show === String(show))) return;
+		if (!show?.length || (turned && !untrack(() => picked)) || (first && left?.at === location.href && left.aim === aim)) return;
 		const xs = show.map((p) => p[0]), ys = show.map((p) => p[1]);
 		// The library jumps instead of flying for anybody who asked for less motion.
 		map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: room(), maxZoom: 15.4, duration: 700 });
@@ -275,7 +281,7 @@
 	<div class="canvas" bind:this={box}></div>
 	{#if map}
 		{#each cups as c (c.place.id)}
-			<a class="cup" href="{ROOT}?place={c.place.id}" aria-label={c.story ? `“${headline(c.story)}” ${c.place.name}` : c.place.name} title={c.place.name} inert={!!focus} {@attach pinned(c)}><Art disc={c.paint} kind={c.place.kind} /></a>
+			<a class="cup" href="{ROOT}?place={c.place.id}" aria-label={c.story ? `“${headline(c.story)}” ${c.place.name}` : c.place.name} title={c.place.name} inert={!!focus} onfocus={() => reach(c.place.at)} {@attach pinned(c)}><Art disc={c.paint} kind={c.place.kind} /></a>
 		{/each}
 	{/if}
 	{#if map && spot}{#key spot}<div class="spot" {@attach flagged(spot.at)}>{spot.name}</div>{/key}{/if}

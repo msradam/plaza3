@@ -95,7 +95,8 @@
 	<div class="foot">
 		<div class="mood">
 			<p role="status" class={{ puzzled: !mood }}>{#if heavy}That sounds heavy. You can call or text 988 at any hour. It is free and private.{:else if text.trim() && mood}<span class="sr">Sounds like: </span>{MOMENTS[mood].wants}{:else if puzzled && puzzled === text && !called}Not sure what that means, but we’ll find you somewhere.{/if}</p>
-			{#if called && !heavy}<p class="called">Do you mean <a href="{ROOT}?place={called.id}">{called.name}</a>?</p>{:else if text.trim() && other && !heavy}<button type="button" class="link" onclick={() => swap(other!)}>or {MOMENTS[other].wants.toLowerCase()}?</button>{/if}
+			<div role="status">{#if called && !heavy}<p class="called">Do you mean <a href="{ROOT}?place={called.id}">{called.name}</a>?</p>{/if}</div>
+			{#if !called && text.trim() && other && !heavy}<button type="button" class="link" onclick={() => swap(other!)}>or {MOMENTS[other].wants.toLowerCase()}?</button>{/if}
 		</div>
 		<div class="go">
 			{#if heavy}
@@ -121,7 +122,7 @@
 	.foot { position: relative; display: grid; gap: 8px; margin-top: 12px; }
 	.mood { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; min-height: 44px; }
 	.puzzled { font-weight: 600; }
-	.mood p:not(:empty, .puzzled, .called) { padding: 8px 16px; border-radius: 99px; background: #fff; font-weight: 700; }
+	.mood > p:not(:empty, .puzzled) { padding: 8px 16px; border-radius: 99px; background: #fff; font-weight: 700; }
 	.called { font-weight: 600; overflow-wrap: anywhere; }
 	.called a { display: inline-block; padding: 10px 0; }
 	.go { display: grid; grid-template-columns: 1fr auto; gap: 8px; }

@@ -15,8 +15,8 @@ const near = (text: string, city = 'nyc') => ask(text, areas[city]).areas.map((a
 const mood = (text: string, city = 'nyc') => settle(CALM, lean(text, words, areas[city])).mood;
 
 test('having no money asks for free entry, except where something is for sale', () => {
-	for (const text of ['I have no money', 'im broke', 'broke today', 'no money, somewhere quiet', 'something free to do', 'free stuff', 'dont want to spend money', 'I can’t afford anything', 'a library, I am so broke', 'free', 'free somewhere quiet', 'broke and bored', 'without paying', 'low on cash', 'somewhere free of charge']) assert.deepEqual(ask(text).things, ['free'], text);
-	for (const text of ['a bar, i have no money', 'my heart broke', 'we broke up', 'gluten free stuff', 'something free of noise', 'I feel free', 'I am free tonight', 'money is no problem', 'no cash just card', 'free, until 5', 'not paying attention']) assert.ok(!ask(text).things.includes('free'), text);
+	for (const text of ['I have no money', 'im broke', 'broke today', 'no money, somewhere quiet', 'something free to do', 'free stuff', 'dont want to spend money', 'I can’t afford anything', 'a library, I am so broke', 'free', 'free somewhere quiet', 'broke and bored', 'without paying', 'no money but a museum please', 'low on cash', 'somewhere free of charge']) assert.deepEqual(ask(text).things, ['free'], text);
+	for (const text of ['a bar, i have no money', 'my heart broke', 'we broke up', 'gluten free stuff', 'something free of noise', 'I feel free', 'I am free tonight', 'money is no problem', 'no cash just card', 'a smoke free place', 'free, after 5', 'my laptop fell and broke, need a quiet place', 'free, until 5', 'not paying attention']) assert.ok(!ask(text).things.includes('free'), text);
 });
 test('kinds of place are named, or refused', () => {
 	const kinds = (text: string) => { const { kinds, refused } = ask(text); return [kinds.join(), refused.join()]; };
@@ -218,5 +218,5 @@ test('landmarks are places to look around, and never get in the way of a neighbo
 
 test('stairs refuse only what is listed with them, and a stroller somebody does not want is no need', () => {
 	const read = (text: string) => { const a = ask(text); return [a.kinds.join(), a.refused.join(), a.things.join()].join('|'); };
-	for (const [text, is] of [['no steps, coffee or tea', 'cafe||chair'], ['bad knees and coffee', 'cafe||chair'], ['no stairs, bars or museums', '|bar,museum|chair'], ['a cafe without strollers', 'cafe||'], ['no cover bar tonight', 'bar||'], ['crutches, a museum', 'museum||chair']]) assert.equal(read(text), is, text);
+	for (const [text, is] of [['no steps, coffee or tea', 'cafe||chair'], ['bad knees and coffee', 'cafe||chair'], ['no stairs, bars or museums', '|bar,museum|chair'], ['a cafe without strollers', 'cafe||'], ['no cover bar tonight', 'bar||'], ['no cover or bars', '|bar|'], ['avoid places without elevators', '||chair'], ['crutches, a museum', 'museum||chair']]) assert.equal(read(text), is, text);
 });
