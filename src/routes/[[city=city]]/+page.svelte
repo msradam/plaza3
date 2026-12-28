@@ -49,7 +49,7 @@
 	/** What somebody typed, how it leans, and the mood it was read as. All of it stays in this page. */
 	let wish = $state('');
 	let typed = $state.raw<{ want: Lean | null; mood: Eight | null; deaf?: boolean }>({ want: null, mood: null });
-	let dealing = $state(false);
+	let dealing = $state(false), seen = $state(false);
 	/** Places already dealt, so another try is another place. */
 	let dealt = $state.raw<string[]>([]), tried: string[] = [];
 	/** Why the last place was dealt, when what they asked for had a part in it. */
@@ -151,7 +151,7 @@
 	});
 	$effect(() => { if (plans.length && !asking) within(700, import('#lib/asks.ts')).catch(() => null).then((m) => { asking = m?.asking ?? ((_, at) => `Did you make it to ${at}?`); }); });
 	// Asked once and left alone, it waits a week.
-	$effect(() => { if (ask && view === 'home' && !reply && !(asOf.getTime() - (ask.plan.shown ?? 0) < 3_600_000)) change(ask.plan, { shown: asOf.getTime() }); });
+	$effect(() => { if (ask && view === 'home' && !reply && seen && Math.abs(asOf.getTime() - (ask.plan.shown ?? 0)) >= 3_600_000) change(ask.plan, { shown: asOf.getTime() }); });
 	const noteHref = (p: Plan) => (all.some((s) => s.id === p.story) ? `${ROOT}?story=${p.story}&place=${p.place}&leave=same` : `${ROOT}?place=${p.place}&leave=new`);
 	const going = $derived(plans.filter((p) => places.has(p.place)).sort((a, b) => b.at - a.at));
 
@@ -254,12 +254,15 @@
 	});
 
 	async function onleft(s: Mine) {
-		mine = [s, ...mine];
+		mine = [s, ...mine.filter((m) => m.id !== s.id)];
 		kept = keepMine(mine);
-		left = s;
 		plans = plans.map((p) => (p.place === s.place_id ? { ...p, went: true, told: true } : p));
 		keepPlans(plans);
-		draft = { ...blank(), sent: { id: crypto.randomUUID(), of: null } };
+		// A slow answer can find them on another page, or writing the next one.
+		const same = draft.placeId === s.place_id && draft.body.trim() === s.body;
+		if (same) draft = { ...blank(), sent: { id: crypto.randomUUID(), of: null } };
+		if (view !== 'tell' || !same) { said = 'Your note was sent. It appears after a quick check.'; return; }
+		left = s;
 		await tick();
 		scrollTo(0, 0);
 		document.getElementById('tell-title')?.focus({ preventScroll: true });
@@ -331,12 +334,15 @@
 		last = { t: e.timeStamp, x: e.clientX, y: e.clientY, on: first ?? on };
 	}
 	/** True after "Nearby", so "Try another place" stays near them too. */
-	let close = false;
+	let close = false, turn = 0, pending = '', since = 0;
 	/** Deals a place that is surely open, and something small to try there. Nothing about it is sent anywhere. */
 	async function surprise(how?: boolean) {
-		if (dealing) return;
-		close = how ?? close;
-		const here = page.url.href;
+		// A mood chosen while they wait changes the address, and they are still on the same page.
+		const where = () => { const u = new URL(page.url.href); u.searchParams.delete('moment'); return u.href; };
+		const here = where(), nearby = how ?? close;
+		if (dealing && pending === here) return;
+		const mine = ++turn;
+		pending = here;
 		dealing = true;
 		// What to look for on the way, fetched now so that it is there when the card is.
 		import('#lib/Nearby.svelte').then((m) => m.warm(), () => {});
@@ -351,15 +357,17 @@
 				return;
 			}
 			// The device is asked where it is only when they pressed Nearby, or wrote that they want somewhere near.
-			const near = close || (asks.near && !asks.areas.length && !asks.borough);
-			// They may have walked on since the last time they asked.
-			if (near && (!me || how !== undefined)) await locate();
+			const near = nearby || (asks.near && !asks.areas.length && !asks.borough);
+			// They may have walked on since. "Try another place" does not ask again after no answer, which would hold it up each time.
+			if (near && (how !== undefined || (!finding && (!me || Date.now() - since > 5 * 60_000)))) await locate();
 			// Whoever has gone to another page meanwhile is left there.
-			if (page.url.href !== here) return;
+			if (mine !== turn || where() !== here) return;
+			close = nearby;
 			const from = !near || away ? null : me, wants = { ...asks, mood, order, from, ...(close && from && { areas: [], borough: undefined }) };
 			const found = deal(places.values(), new Date(), { ...wants, not: dealt, tried });
 			const strange = reader?.unknown(wish, asks, CITY.name), plain = !!reader?.plainly(asks);
-			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this is from anywhere in ${CITY.name}.` : `We do not know where you are, so this is from all of ${CITY.name}.`) : strange && !(close && from) ? `We do not know where “${strange}” is, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain ? 'Not sure what that means, but here is somewhere.' : '';
+			const scope = asks.areas.length || asks.borough ? 'goes by the place you typed' : `is from ${!me ? `all of ${CITY.name}` : closer ? `anywhere in ${CITY.name}` : 'anywhere there'}`;
+			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this ${scope}.` : `We do not know where you are, so this ${scope}.`) : strange && !(close && from) ? `We do not know where “${strange}” is, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain ? 'Not sure what that means, but here is somewhere.' : '';
 			const says = found ? [lost, found.missing.length && isHoliday(new Date()) && 'It’s a holiday.', reason(found, { ...wants, city: CITY.name, has: new Set([...places.values()].map((p) => p.kind)) })].filter(Boolean).join(' ') : '';
 			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined } : null;
 			// The word list may have come since, so only the first card says it did not.
@@ -373,7 +381,7 @@
 			if (found) { dealt = [...dealt, found.place.id].slice(-40); tried = [...tried, found.name].slice(-40); }
 			await goto(found ? `${ROOT}?go=${found.place.id}&try=${found.name}` : `${ROOT}?go=none`, { replaceState: replacing });
 		} finally {
-			dealing = false;
+			if (mine === turn) dealing = false;
 		}
 	}
 	/** Moves the map to a neighborhood, by its places when it has any. */
@@ -389,7 +397,7 @@
 		if (!navigator.geolocation) { finding = 'failed'; return Promise.resolve(); }
 		finding = 'looking';
 		const found = new Promise<true>((done) => navigator.geolocation.getCurrentPosition(
-			({ coords }) => { me = [coords.longitude, coords.latitude]; finding = ''; asOf = new Date(); done(true); },
+			({ coords }) => { me = [coords.longitude, coords.latitude]; since = Date.now(); finding = ''; asOf = new Date(); done(true); },
 			(e) => { me = null; finding = e.code === e.PERMISSION_DENIED ? 'refused' : 'failed'; done(true); },
 			{ timeout: 10_000, maximumAge: 60_000 }
 		));
@@ -432,6 +440,7 @@
 	}
 	onMount(() => {
 		now = asOf = new Date();
+		seen = !document.hidden;
 		saved = loadSaved();
 		mine = loadMine();
 		plans = loadPlans();
@@ -485,7 +494,7 @@
 <!-- Another tab may take or finish a plan, so this one keeps up instead of writing over it. -->
 <svelte:window onclickcapture={twice} onstorage={recall} onpageshow={(e) => { if (e.persisted) recall(); }} onkeydown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && !(view === 'place' && (e.target as Element).closest('form')) && (view === 'place' || view === 'tell' || view === 'card')) back(); }} />
 
-<svelte:document onvisibilitychange={() => { if (document.hidden) return; now = new Date(); if (now.getTime() - asOf.getTime() > 30 * 60_000) asOf = now; }} />
+<svelte:document onvisibilitychange={() => { seen = !document.hidden; if (!seen) return; now = new Date(); if (now.getTime() - asOf.getTime() > 30 * 60_000) asOf = now; }} />
 
 <main class={view}>
 	<p class="sr" role="status">{loading ? 'Loading' : said}</p>

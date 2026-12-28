@@ -91,6 +91,9 @@ test('a plan is asked about from two hours on, oldest first, once a week, until 
 	assert.equal(due([plan('a', 0, { asked: 3 * hour })], 171 * hour)?.id, 'a');
 	// Asked and left alone: it stays for an hour, and comes back after a week.
 	assert.deepEqual([3.5, 5, 170, 172].map((h) => due([plan('a', 0, { shown: 3 * hour })], h * hour)?.id), ['a', undefined, undefined, 'a']);
+	// One left alone keeps the others waiting too, an answer does not, and a clock that was ahead is forgiven.
+	assert.deepEqual([[plan('a', 0, { shown: 3 * hour }), plan('b', 0)], [plan('a', 0, { shown: 3 * hour, asked: 3 * hour }), plan('b', 0)], [plan('a', 0, { shown: 9000 * hour })]].map((x) => due(x, 30 * hour)?.id), [undefined, 'b', 'a']);
+	assert.equal(due([plan('a', 0, { shown: 3 * hour, asked: 3 * hour }), plan('b', 0)], 4 * hour), undefined, 'not two in one day');
 	assert.equal(due([plan('a', 0, { went: true }), plan('b', 0, { told: true })], 50 * hour), undefined);
 	assert.equal(planHref(plan('book-3@n12', 0, { place: 'n12' })), '/?go=n12&try=book-3&card=1');
 	assert.equal(planHref(plan('s1', 0, { story: 's1' })), '/?story=s1&card=1');
@@ -142,6 +145,7 @@ test('a note that was just published is there once, as the public one', () => {
 });
 test('sentences are exact pieces of the note', () => {
 	const body = 'I tried it, and laughed. “Again!” she said…\nThen we left';
+	assert.deepEqual(sentences('猫が膝に乗ってきた。店の人が「またか！」と笑った。'), ['猫が膝に乗ってきた。', '店の人が「またか！」と笑った。']);
 	assert.deepEqual(sentences(body), ['I tried it, and laughed.', '“Again!”', 'she said…', 'Then we left']);
 	for (const s of sentences(body)) assert.ok(body.includes(s));
 	assert.deepEqual(sentences('...'), []);
@@ -229,9 +233,10 @@ test('a deal stays close, leaves time, and never gives what was refused', () => 
 	assert.deepEqual([...each(all, { avoid: ['Harlem', 'Other'], from: [-73.95, 40.81], refused: ['book'] })], ['two'], 'and nowhere without a neighborhood, since it may be in there');
 	assert.deepEqual([...each([p('late', 0.45, { hours: 'Mo-Su 09:00-14:50' })], { from: [-73.95, 40.81] })], [undefined], 'the walk has to fit too');
 	assert.deepEqual([...each([p('b', 5), p('a', 4)], { areas: [HARLEM] })], ['a'], 'only the nearest beyond two miles');
+	assert.deepEqual([...each([p('far off', 7, { hours: 'Mo-Su 09:00-16:30' })], { from: [-73.95, 40.81] })], ['far off'], 'nobody walks seven miles, so the walk is not counted that far');
 	assert.deepEqual([...each([p('b', 5), p('a', 4), p('c', 1)], { areas: [HARLEM], not: ['c', 'a'] })], ['b'], 'and then the next nearest, not the same ones again');
-	const patio = (when: string, things: string[] = []) => Array.from({ length: 300 }, () => deal([p('x', 1, { has: ['yard'], hours: '24/7' })], new Date(when), { things })!.name).filter((n) => n === 'thing-yard').length;
-	assert.ok(patio('2027-01-12T22:30:00-05:00') < 10 && patio('2027-07-12T22:30:00-04:00') > 150 && patio('2027-01-12T22:30:00-05:00', ['yard']) === 300, 'no patio on a winter night, unless they asked');
+	const patio = (when: string, things: string[] = [], tried: string[] = []) => Array.from({ length: 300 }, () => deal([p('x', 1, { has: ['yard'], hours: '24/7' })], new Date(when), { things, tried })!.name).filter((n) => n === 'thing-yard').length;
+	assert.ok(patio('2027-01-12T17:30:00-05:00', [], [...TRIES.cafe, ...TRIES.any].map((_, i) => (i < 8 ? `cafe-${i + 1}` : `any-${i - 7}`))) < 10 && patio('2027-01-12T22:30:00-05:00') < 10 && patio('2027-01-13T00:30:00-05:00') < 10 && patio('2027-07-12T22:30:00-04:00') > 150 && patio('2027-01-12T22:30:00-05:00', ['yard']) === 300, 'no patio on a winter night, unless they asked');
 	// One bookstore among forty cafes is not every third answer.
 	const lone = [p('shop', 1, { kind: 'book' }), ...Array.from({ length: 40 }, (_, i) => p(`c${i}`, 1))], often = Array.from({ length: 2000 }, () => deal(lone, now)!.place.id).filter((x) => x === 'shop').length;
 	assert.ok(often > 150 && often < 480, `the only bookstore came up ${often} of 2000 times`);

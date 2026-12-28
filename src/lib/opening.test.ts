@@ -105,6 +105,9 @@ test('on a holiday the usual hours are a guess, and say so', () => {
 	assert.equal(doors({ kind: 'cafe' }, mlk).open, null);
 	// One that closes on Christmas and Thanksgiving only is open on the others.
 	const some = { ...cafe, off: ['Dec 25', 'Nov Th'] }, on = (day: string) => new Date(`${day}T14:00:00-05:00`);
+	// The evening before, it does not say that it opens in the morning. November 11, 2027 is a Thursday, and not that one.
+	assert.equal(doors(some, new Date('2026-12-24T23:30:00-05:00')).says, 'Closed now. A holiday is coming, so hours may differ');
+	assert.ok(doors(some, on('2027-11-11')).open && doors(some, on('2027-11-25')).open === false);
 	assert.deepEqual([mlk, on('2026-12-25'), on('2026-11-26'), on('2026-12-24')].map((d) => openLikely(some, d)), [180, null, null, 180]);
 	assert.equal(doors(some, on('2026-12-25')).says, 'Closed today, as far as we know');
 	// Past midnight, last night decides whether it is a guess.

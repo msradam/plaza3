@@ -82,6 +82,18 @@ test('Nearby asks again each time, and Surprise me is about the whole city', asy
 	await expect(page.locator('.plan')).toBeVisible();
 	await expect(page.locator('.plan')).not.toHaveText(/ you\b/);
 	expect(await near()).toBe(2);
+	// A distance from where they were a while ago would not be true.
+	await look(page);
+	await page.locator('.card .top a').click();
+	await look(page);
+	await page.getByRole('button', { name: 'Surprise me nearby' }).click();
+	await expect(page.locator('.plan')).toHaveText(/ (right by you|from you on foot)\./);
+	await look(page);
+	await page.clock.fastForward(6 * 60_000);
+	const was = page.url();
+	await page.getByRole('button', { name: 'Try another place' }).click();
+	await expect(page).not.toHaveURL(was);
+	expect(await near()).toBe(4);
 });
 test('a location that comes late or never does not hold anybody up', async ({ page }) => {
 	await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (yes) => { (window as unknown as { answer: () => void }).answer = () => yes({ coords: { latitude: 40.72917, longitude: -73.98713 } } as GeolocationPosition); }; });
@@ -100,6 +112,58 @@ test('a location that comes late or never does not hold anybody up', async ({ pa
 	await expect.poll(() => page.evaluate(() => 'answer' in window)).toBe(true);
 	await page.clock.runFor(21_000);
 	await expect(page.locator('.plan')).toHaveText('We do not know where you are, so this is from all of New York.');
+	await look(page);
+	const was = page.url();
+	await page.getByRole('button', { name: 'Try another place' }).click();
+	await expect(page).not.toHaveURL(was, { timeout: 3000 });
+});
+test('a slow answer never takes the words somebody is writing now', async ({ page }) => {
+	// Held inside the page, because WebKit sends it through the service worker, out of reach of page.route.
+	await page.addInitScript(() => { const was = window.fetch, w = window as unknown as { answer: () => void }; window.fetch = (at, how) => (how?.method === 'POST' && String(at) === '/leave' ? new Promise((done) => (w.answer = () => done(Response.json({ saved: true })))) : was(at, how)); });
+	const answer = () => page.evaluate(() => (window as unknown as { answer: () => void }).answer());
+	const box = page.getByLabel('What happened?', { exact: false }), send = page.locator('form button.pill', { hasText: /Leave a note|Saving/ });
+	const write = async (words: string) => { await page.locator('a[href*="leave=new"]').last().click(); await page.waitForURL(/leave=new/); await look(page); await box.fill(words); };
+	await page.goto('/?leave=new&place=n1853451181');
+	await expect(page.getByLabel(/Where around/)).toHaveValue(/^Think Coffee/);
+	await box.fill('Two people taught me a card game.');
+	await send.click();
+	await expect(send).toHaveText('Saving');
+	await expect(box).not.toBeEditable();
+	await page.locator('.tell .back').click();
+	await look(page);
+	await write('Something else, the owner let me pick the record.');
+	await answer();
+	await expect(page.getByText('Your note was sent. It appears after a quick check.')).toHaveCount(1);
+	await expect(box).toHaveValue('Something else, the owner let me pick the record.');
+	await send.click();
+	await expect(send).toHaveText('Saving');
+	await answer();
+	await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible();
+});
+test('a mood chosen while Nearby waits does not cancel it, and another page is free at once', async ({ page }) => {
+	await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (yes) => { (window as unknown as { answer: () => void }).answer = () => yes({ coords: { latitude: 40.72917, longitude: -73.98713 } } as GeolocationPosition); }; });
+	await open(page);
+	const nearby = page.getByRole('button', { name: 'Surprise me nearby' }), asked = () => expect.poll(() => page.evaluate(() => 'answer' in window)).toBe(true);
+	await nearby.click();
+	await asked();
+	await page.getByRole('link', { name: 'Get talking' }).first().click();
+	await page.waitForURL(/moment=/);
+	await page.evaluate(() => (window as unknown as { answer: () => void }).answer());
+	await expect(page.locator('.plan')).toHaveText(/ (right by you|from you on foot)\./);
+	// Nobody answers now, and they go on with a card they already had.
+	await open(page);
+	await wish(page, '');
+	const card = page.url();
+	await page.locator('.card .top a').click();
+	await look(page);
+	await nearby.click();
+	await asked();
+	await page.goForward();
+	await page.waitForURL(card);
+	await look(page);
+	await page.getByRole('button', { name: 'Try another place' }).click();
+	await expect(page).not.toHaveURL(card, { timeout: 3000 });
+	await expect(page.locator('.plan')).not.toHaveText(/ you\b/);
 });
 test('Nearby says so when it is not told where they are', async ({ page }) => {
 	await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (_, no) => no?.({ code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError); });

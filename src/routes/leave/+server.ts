@@ -43,7 +43,7 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress }) =
 		.abortSignal(AbortSignal.timeout(6000));
 	if (error) {
 		console.error('leave_entry failed', error.code);
-		if (error.code === '23514') return no(400, 'That was not saved. Please leave out emails, phone numbers and web addresses.');
+		if (error.code === '23514') return no(400, 'That was not saved. Please leave out emails, phone numbers, web addresses and @names.');
 		// A refusal means nothing was kept. Silence, or a proxy that gave up waiting, can hide a note that was.
 		return status >= 400 && ![408, 502, 504].includes(status) ? no(503, unsent) : no(502, UNSURE);
 	}

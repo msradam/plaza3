@@ -52,7 +52,8 @@ export const UNSURE = 'We could not confirm that was sent. Please press again. I
 /** Sends a story, or a request about one, to be read by a person. The same id can be sent again and is saved once. */
 export async function leave(kind: 'story' | 'request', entry: Omit<Story, 'example' | 'created_at'> | Ask): Promise<void> {
 	const r = await fetch('/leave', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, ...entry }), signal: soon() }).catch(() => null);
-	if (r?.ok) return;
 	const said = await r?.json().catch(() => null);
+	// A page from somebody else's network can answer 200 too.
+	if (r?.ok && said?.saved) return;
 	throw new Error(said?.error ?? UNSURE);
 }

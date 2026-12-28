@@ -50,12 +50,12 @@
 	const bodyWrong = $derived(
 		count > MAX ? `That is ${count} characters. There is room for ${MAX}.`
 			: tried && count < MIN ? `Write a little more, at least ${MIN} characters.`
-			: hasContact(body) ? 'Please leave out emails, phone numbers and web addresses.' : ''
+			: hasContact(body) ? 'Please leave out emails, phone numbers, web addresses and @names.' : ''
 	);
 	const startWrong = $derived(
 		[...started].length > MAX_START ? `That is ${[...started].length} characters. There is room for ${MAX_START}.`
 			: tried && started && started.length < 5 ? 'Write a little more, or leave this empty.'
-			: hasContact(started) ? 'Please leave out emails, phone numbers and web addresses.' : ''
+			: hasContact(started) ? 'Please leave out emails, phone numbers, web addresses and @names.' : ''
 	);
 	/** Never a reason to stop somebody telling it. */
 	const heavy = $derived(worrying(`${draft.body}\n${draft.started}`));
@@ -105,7 +105,7 @@
 	<div class="done">
 		<a class="pill white back" href={ROOT} onclick={onback}>Back</a>
 		<h1 id="tell-title" tabindex="-1" data-focus>Thank you</h1>
-		<p>Your note appears after a quick check. {kept ? 'Until then, only this browser shows it.' : 'This browser could not keep a copy for you.'}</p>
+		<p>Your note appears after a quick check. {kept ? 'Until then, only this browser shows it, on the place’s page.' : 'This browser could not keep a copy for you.'}</p>
 		<Feed items={covers} {now} href={storyHref} />
 		<div class="map"><MapView {places} {areas} stories={covers.map((c) => c.story!)} focus={covers.map((c) => c.place)} /></div>
 	</div>
@@ -122,15 +122,15 @@
 				<div class="art"><Art drawing={first ? 'two cups' : 'cup and notebook'} /></div>
 			{/if}
 		</div>
-		<form aria-labelledby="tell-title" bind:this={form} onsubmit={submit} novalidate>
+		<form aria-labelledby="tell-title" bind:this={form} onsubmit={submit} oninput={() => (failed = '')} novalidate>
 			<div>
-				<PlaceSearch {places} label="Where around {CITY.name} did you go?" value={place ? draft.placeId : null} invalid={!!whereWrong} describedby="where-wrong" onpick={(id) => (draft.placeId = id)} />
+				<PlaceSearch {places} label="Where around {CITY.name} did you go?" value={place ? draft.placeId : null} invalid={!!whereWrong} describedby="where-wrong" onpick={(id) => { draft.placeId = id; failed = ''; }} />
 				{#if was && place}<p>You started this one about {was}. It is for {place.name} now.</p>{/if}
 				<p id="where-wrong" class={{ wrong: whereWrong }} aria-live="polite">{whereWrong}</p>
 			</div>
 			<div>
 				<label class="label" for="what">What happened? One or two sentences is plenty.</label>
-				<textarea id="what" class="field" rows="4" dir="auto" bind:value={draft.body} onfocus={listen} placeholder="I tried it, and..." aria-invalid={!!bodyWrong} aria-describedby="what-help"></textarea>
+				<textarea id="what" class="field" rows="4" dir="auto" bind:value={draft.body} readonly={saving} onfocus={listen} placeholder="I tried it, and..." aria-invalid={!!bodyWrong} aria-describedby="what-help"></textarea>
 				<p id="what-help" class={{ wrong: bodyWrong }} aria-live="polite">
 					{#key bodyWrong}<span>{bodyWrong || (count >= MAX - 60 ? `${MAX - count} character${MAX - count === 1 ? '' : 's'} left` : '')}</span>{/key}
 				</p>
@@ -146,7 +146,7 @@
 			<details bind:open={more}>
 				<summary>Add how it started, or when</summary>
 				<label class="label" for="how">How did it start?</label>
-				<textarea id="how" dir="auto" class="field" rows="2" bind:value={draft.started} placeholder="I asked what everyone was playing." aria-invalid={!!startWrong} aria-describedby="how-wrong"></textarea>
+				<textarea id="how" dir="auto" class="field" rows="2" bind:value={draft.started} readonly={saving} placeholder="I asked what everyone was playing." aria-invalid={!!startWrong} aria-describedby="how-wrong"></textarea>
 				<p id="how-wrong" class={{ wrong: startWrong }} aria-live="polite">{startWrong}</p>
 				<fieldset class="when">
 					<legend class="label">When was it?</legend>
