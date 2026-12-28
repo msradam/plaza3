@@ -110,6 +110,7 @@ FOODS = set("mexican french italian japanese mediterranean vietnamese irish chin
 def details(t, kind):
     d = {}
     if kind == "bar" and t.get("lgbtq") == "primary": d["sort"] = "LGBTQ+ bar"
+    elif kind == "bar" and re.search(r"(?i)\bkava\b", t.get("name", "")): d["sort"] = "Kava bar"
     elif kind == "book" and t.get("second_hand") == "only": d["sort"] = "Used bookstore"
     elif kind == "book" and re.search(r"(?i)\bcomics?\b", t.get("name", "")) and "ooks" not in t["name"]: d["sort"] = "Comic shop"
     elif sort := next((SORT[kind][v] for k in ("theme", "museum", "books", "amenity") if (v := t.get(k)) in SORT.get(kind, {})), None): d["sort"] = sort
@@ -122,18 +123,23 @@ assert details({"amenity": "bar", "level": "47"}, "bar") == {"floor": 1} and det
 
 # Something to look for outside, near a place. Nothing indoors, behind a gate or a ticket, sprayed on last week, or put up in memory of somebody.
 SOLEMN = re.compile(r"(?i)memorial|monument|holocaust|9/11|september 11|victims?|\bwar\b|veterans?|in memory|remembrance|fallen|ghost bike|slave|lynch|massacre|genocide|aids|firefighters?|police|soldiers?|martyr|titanic|cemetery|christ|jesus|virgin|\bour lady|\bsaint\b|\bst\.|confederate|columbus")
-PAID = re.compile(r"(?i)^(edge|one world observatory|summit one vanderbilt|top of the rock|top of the mark|cityscape lounge|hamon tower|central observatory|los angeles temple|foster's pavilion|statue of liberty|dolby family terrace|.*\blobby|free public stargazing|view terrace|kiesza.*|civic fame|cobra kai.*|.*metro entrance)$")
+PAID = re.compile(r"(?i)^(edge|one world observatory|summit one vanderbilt|top of the rock|top of the mark|cityscape lounge|hamon tower|central observatory|los angeles temple|foster's pavilion|statue of liberty|dolby family terrace|.*\blobby|free public stargazing|view terrace|kiesza.*|civic fame|new york earth room|the town-ho's story|the comcast experience|conrad hilton|ludwig mies van der rohe|zerospace|art share la|cobra kai.*|.*metro entrance)$")
 UNNAMED = re.compile(r"(?i)^(untitled.*|unknown.*|mural.*?\d*|statue|sculpture|fountain|clock|artwork|public art|art|(the )?little free library.*|lfl.*|free library.*|book ?box|.*charter.*|view ?point|overlook|[\W\d_]+)$")
 ART = {"mural": "mural", "sculpture": "sculpture", "statue": "statue", "mosaic": "mosaic", "installation": "installation", "relief": "relief", "bust": "bust", "stele": None, "graffiti": None}
+# Seattle's list says where each piece is, in words. Most are inside a building unless it says otherwise.
+INSIDE = re.compile(r"(?i)indoor|inside|interior|lobby|floor|stair|hallway|atrium|escalator|level|courtyard|reception|conference|room|librar|clinic|precinct|city hall|justice|museum|\bpool\b|zoo|children'?s center")
+OUTSIDE = re.compile(r"(?i)outdoor|outside|exterior|sidewalk|plaza|\bpark\b(?! 90)|near|entrance|entry|entries")
 def sight(t):
     """What it is and what it is called, or None when it is no place to send somebody."""
-    if t.get("access") in ("private", "no", "customers", "permit") or t.get("indoor") in ("yes", "room") or t.get("location") in ("indoor", "underground") or t.get("fee") == "yes" or t.get("level", "0") != "0" or t.get("layer", "0").startswith("-"): return None
+    if t.get("access") in ("private", "no", "customers", "permit") or t.get("indoor") in ("yes", "room") or t.get("location") == "underground" or INSIDE.search(t.get("location", "")) and not (OUTSIDE.search(t["location"]) and not re.search(r"(?i)indoor|lobby|\bzoo\b", t["location"])) or t.get("fee") == "yes" or t.get("level", "0") != "0" or "level:ref" in t or t.get("monitoring:bicycle") == "yes" or t.get("opening_hours", "24/7") != "24/7" or t.get("end_date", "9") < TODAY or t.get("layer", "0").startswith("-"): return None
     if any(k.startswith(("disused", "abandoned", "was:", "demolished", "removed", "razed")) for k in t) or "historic" in t and t["historic"] != "yes" or "memorial" in t or any(SOLEMN.search(t.get(k, "")) for k in ("name", "description", "inscription", "operator", "note")): return None
     kind = ART.get(t.get("artwork_type", "artwork").split(";")[0], "artwork" if "artwork_type" not in t else None) if t.get("tourism") == "artwork" else {"viewpoint": "viewpoint", "fountain": "fountain", "clock": "clock", "public_bookcase": "books"}.get(t.get("tourism") if t.get("tourism") == "viewpoint" else t.get("amenity"))
     name = re.sub("[\"\u201c\u201d]", "", t.get("name:en") or t.get("name", "")).strip()
     if PAID.match(name) or kind == "books" and re.search(r"(?i)pantry|fridge", name): return None
     return kind and (kind, "" if UNNAMED.match(name) or not 3 <= len(name) <= 60 else name)
 assert sight({"tourism": "artwork", "artwork_type": "mural", "name": "Greetings from Sunnyside"}) == ("mural", "Greetings from Sunnyside") and sight({"amenity": "public_bookcase", "name": "Little Free Library #12"}) == ("books", "")
+assert not any(sight({"tourism": "artwork", "name": "Neighbors", "location": x}) for x in ("indoor", "SPD East Precinct, lobby", "Municipal Court, 12th floor", "in enclosed courtyard.")) and all(sight({"tourism": "artwork", "name": "Neighbors", "location": x}) for x in ("outdoor", "roof", "Pioneer Square", "Central Library, Spring St Plaza"))
+assert not sight({"tourism": "artwork", "name": "Akua", "end_date": "2026-03-08"}) and not sight({"amenity": "clock", "name": "Counter", "monitoring:bicycle": "yes"})
 assert not sight({"tourism": "artwork", "artwork_type": "statue", "name": "War Memorial"}) and not sight({"tourism": "artwork", "artwork_type": "graffiti"}) and not sight({"tourism": "artwork", "indoor": "yes"})
 def around_here(slug, ids, places, raw):
     """The sights within a short walk of any place. A sculpture beside a museum may need a ticket, so it is left out."""

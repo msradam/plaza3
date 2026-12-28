@@ -44,7 +44,9 @@ export const TRIES: Record<Tried, string[]> = {
 };
 
 /** What choosing something to try needs to know about a place. */
-type Here = Pick<Place, 'kind' | 'has'>;
+type Here = Pick<Place, 'kind' | 'has' | 'sort'>;
+/** What some sorts of place would make odd: poems at a comic shop, or the thing on the wall of a beer garden. */
+const ODD: Record<string, string[]> = { 'Comic shop': ['book-6'], 'Kava bar': ['bar-4'], 'Beer garden': ['bar-2', 'bar-6', 'bar-8', 'any-4'] };
 /** The words behind a name such as "book-3" or "thing-cat", if they suit the place. */
 export function trying(name: string | null, here: Here): string | null {
 	const { kind } = here, [of, n, more] = (name ?? '').split('-');
@@ -62,6 +64,6 @@ export function pickTry(here: Here, r: number, mood: Eight | null = null, things
 	if (r < much) return some[Math.floor((r / much) * some.length)];
 	r = (r - much) / (1 - much);
 	const of = r < 0.75 && kind !== 'chess' ? kind : 'any', part = r < 0.75 ? r / 0.75 : (r - 0.75) / 0.25;
-	const names = TRIES[of].map((_, i) => `${of}-${i + 1}`).filter((n) => !(COMPANY.has(mood) && HUSH.has(n)) && !(SEATED.has(n) && STANDING.has(kind)));
+	const names = TRIES[of].map((_, i) => `${of}-${i + 1}`).filter((n) => !(COMPANY.has(mood) && HUSH.has(n)) && !(SEATED.has(n) && STANDING.has(kind)) && !ODD[here.sort ?? '']?.includes(n));
 	return names[Math.floor(part * names.length)];
 }

@@ -49,11 +49,12 @@ test('a simulated week in seven cities', () => {
 				if (day && place.kind === 'bar') count['bars before five that nobody asked for']++;
 				if (place.kind === 'chess') count['chess tables, which have no hours']++;
 				if (left < 45) count['too short to go']++;
-				if (away > 1 && same.length) count['too far when one was near']++;
+				// Somebody who needs a way in is better off going further than to a place known to have none.
+				if (away > 1 && same.some((x) => !wants.things.includes('chair') || x.p.chair !== 'no')) count['too far when one was near']++;
 				if (left < 90 && same.some((x) => x.left >= 90)) count['closing soon when another stayed open']++;
 				// What the words claim, checked against the place and not against what the dealer said about itself.
 				const says = reason(got, { ...wants, mood, city, has }), [claim] = says.replace(/^Before 5 pm .*? is fine\. ?/, '').replace(/^(?:We have no|We found no|You have seen the) .*?\. (?=Here is)/, '').split('. ');
-				const kinds = (Object.keys(KIND) as Kind[]).filter((k) => KIND[k].test(claim)), miss = /^We (?!found (?:nowhere|no [\w ]+?) with )/.test(says);
+				const kinds = (Object.keys(KIND) as Kind[]).filter((k) => KIND[k].test(claim)), miss = /^We (?!found (?:nowhere|no [\w, ]+?) with )/.test(says);
 				const wrong = (claim.startsWith('Not') ? kinds.includes(place.kind) || kinds.some((k) => !wants.refused.includes(k)) : kinds.length > 0 && kinds.join() !== place.kind)
 					|| (kinds.length > 0 && !area && !wants.kinds.length && !wants.refused.length)
 					|| (miss && wants.kinds.some((k) => could.some((x) => x.p.kind === k)))

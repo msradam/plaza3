@@ -1,6 +1,6 @@
 <script lang="ts" module>
 	/** Where the big map was left, so that coming back from a place finds the same streets. */
-	let left: { center: [number, number]; zoom: number; show: string } | undefined;
+	let left: { center: [number, number]; zoom: number; at: string } | undefined;
 </script>
 
 <script lang="ts">
@@ -85,7 +85,7 @@
 
 	const shining = $derived({
 		type: 'FeatureCollection' as const,
-		features: lit.flatMap((id) => { const p = places.get(id); return p ? [{ type: 'Feature' as const, properties: { id, name: p.name }, geometry: { type: 'Point' as const, coordinates: p.at } }] : []; })
+		features: dots.features.filter((f) => lit.includes(f.properties.id))
 	});
 
 	/** Neighborhood names, the ones with the most places first, so those win when there is no room for all. */
@@ -175,16 +175,19 @@
 					m.getCanvas().removeAttribute('tabindex');
 					return;
 				}
-				m.on('moveend', () => { const { lng, lat } = m.getCenter(); left = { center: [lng, lat], zoom: m.getZoom(), show: JSON.stringify(show) }; });
+				m.on('moveend', () => { const { lng, lat } = m.getCenter(); left = { center: [lng, lat], zoom: m.getZoom(), at: location.href }; });
 				m.touchZoomRotate.disableRotation();
 				m.getCanvas().setAttribute('aria-label', `Map of places in ${CITY.name}. Arrow keys move it, plus and minus zoom. Every place is also in the search box.`);
-				const near = (p: { x: number; y: number }, r: number) =>
-					m.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: ['dots'] })
+				// A glowing dot is larger than the dots under it, so anywhere on it means that place.
+				const near = (p: { x: number; y: number }, r: number) => {
+					const on = m.queryRenderedFeatures([p.x, p.y], { layers: ['lit'] });
+					return (on.length ? on : m.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: ['dots'] }))
 						.map((f) => {
 							const q = m.project((f.geometry as unknown as { coordinates: [number, number] }).coordinates);
 							return { is: f.properties, d: Math.hypot(q.x - p.x, q.y - p.y) };
 						})
 						.sort((a, b) => a.d - b.d)[0]?.is;
+				};
 				// Two quick taps zoom in, so a place waits a moment to be sure it was only one.
 				let one: ReturnType<typeof setTimeout> | undefined;
 				const wait = () => { clearTimeout(one); one = undefined; };
@@ -234,8 +237,8 @@
 		if (!map) return;
 		const first = fresh;
 		fresh = false;
-		// Coming back from a place, the map already stands where these were shown, or where it was moved to since.
-		if (!show?.length || (turned && !untrack(() => picked)) || (first && left?.show === JSON.stringify(show))) return;
+		// Coming back from a place to the same map, it already stands where it was left.
+		if (!show?.length || (turned && !untrack(() => picked)) || (first && left?.at === location.href)) return;
 		const xs = show.map((p) => p[0]), ys = show.map((p) => p[1]);
 		// The library jumps instead of flying for anybody who asked for less motion.
 		map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: room(), maxZoom: 15.4, duration: 700 });

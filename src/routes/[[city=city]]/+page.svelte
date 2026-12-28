@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
-	import { afterNavigate, goto, snapshot } from '$app/navigation';
+	import { afterNavigate, goto, onNavigate, snapshot } from '$app/navigation';
 	import { page } from '$app/state';
 	import { NO_MOODS, NO_NOTES, loadMoods, loadPlaces, loadStories, within, type Area, type Place, type Story } from '#lib/data.ts';
 	import { CITY, cityAt, ROOT, rootOf, town } from '#lib/city.ts';
@@ -79,6 +79,12 @@
 	/** False when this browser does not let us keep what is saved. */
 	let savedKept = $state(true);
 	let limit = $state(20);
+	/** How long each list was when it was left. Going back finds it that long before the page is drawn, so the browser can find the same row. */
+	const lengths = new Map<string, number>();
+	onNavigate(({ from, to, type }) => {
+		if (from) lengths.set(from.url.href, limit);
+		limit = (type === 'popstate' && to && lengths.get(to.url.href)) || 20;
+	});
 	let now = $state.raw(new Date(given.now));
 	/** The time covers are ordered by. It moves only when a list is opened, never while one is being read. */
 	let asOf = $state.raw(new Date(given.now));
@@ -146,7 +152,7 @@
 	/** Puts a plan as a question. */
 	let asking = $state.raw<(plan: string, where: string) => string>();
 	const ask = $derived.by(() => {
-		const plan = reply?.plan ?? due(plans.filter((p) => places.has(p.place)), asOf.getTime()), p = plan && places.get(plan.place);
+		const plan = reply?.plan ?? due(plans, asOf.getTime(), (p) => places.has(p.place)), p = plan && places.get(plan.place);
 		return plan && p && asking ? { plan, name: p.name, says: asking(plan.id, p.name) } : null;
 	});
 	$effect(() => { if (plans.length && !asking) within(700, import('#lib/asks.ts')).catch(() => null).then((m) => { asking = m?.asking ?? ((_, at) => `Did you make it to ${at}?`); }); });
@@ -175,7 +181,9 @@
 		});
 		const named = some.filter((p) => kinds.includes(p.kind));
 		// The kinds that came later have no moods yet. Cafes are no answer to somebody who asked for a bar.
-		return kinds.length && !named.length ? [] : [...named, ...some.filter((p) => !kinds.includes(p.kind))].slice(0, 24);
+		// One branch of each chain, or three of the four rows can be the same cafe.
+		const names = new Set<string>(), once = (p: Place) => !names.has(p.name) && !!names.add(p.name);
+		return kinds.length && !named.length ? [] : [...named, ...some.filter((p) => !kinds.includes(p.kind))].filter(once).slice(0, 24);
 	});
 
 	/** Where the map stands for a mood. The minute hand changes what is open, and must not move the map somebody has dragged. */
@@ -237,7 +245,7 @@
 		left = null;
 		said = '';
 		if (view !== 'map') { picked = null; show = null; }
-		if (type !== 'popstate') { asOf = new Date(); limit = 20; }
+		if (type !== 'popstate') asOf = new Date();
 		await tick();
 		if (type === 'link' && view === 'home' && from.url.pathname === ROOT && !['leave', 'story', 'place', 'view', 'go'].some((k) => from.url.searchParams.has(k))) {
 			await loadMoods().catch(() => {});
@@ -259,7 +267,7 @@
 		plans = plans.map((p) => (p.place === s.place_id ? { ...p, went: true, told: true } : p));
 		keepPlans(plans);
 		// A slow answer can find them on another page, or writing the next one.
-		const same = draft.placeId === s.place_id && draft.body.trim() === s.body;
+		const same = draft.body.trim() === s.body;
 		if (same) draft = { ...blank(), sent: { id: crypto.randomUUID(), of: null } };
 		if (view !== 'tell' || !same) { said = 'Your note was sent. It appears after a quick check.'; return; }
 		left = s;
@@ -348,7 +356,6 @@
 		import('#lib/Nearby.svelte').then((m) => m.warm(), () => {});
 		try {
 			if (!areas.length) await load();
-			if (want && !moods) await needMoods();
 			// The box has waited for it already when it says that it could not read.
 			if (wish.trim() && !reader && !typed.deaf) reader = await within(8000, loadReader().catch(() => null));
 			if (!areas.length) {
@@ -360,6 +367,8 @@
 			const near = nearby || (asks.near && !asks.areas.length && !asks.borough);
 			// They may have walked on since. "Try another place" does not ask again after no answer, which would hold it up each time.
 			if (near && (how !== undefined || (!finding && (!me || Date.now() - since > 5 * 60_000)))) await locate();
+			// They may have chosen a mood while the device was looking.
+			if (want && !moods) await needMoods();
 			// Whoever has gone to another page meanwhile is left there.
 			if (mine !== turn || where() !== here) return;
 			close = nearby;
@@ -461,7 +470,7 @@
 	const pictured = $derived(!place || !['card', 'place'].includes(view) ? null : card && !card.story ? `/card.png?go=${place.id}&try=${at.get('try')}` : `/card.png?place=${place.id}`);
 	/** What a link to this page says about itself. Only what is public is ever in it. */
 	const head = $derived.by(() => {
-		const root = { title: 'plaza³', says: `${TAGLINE} ${KINDS} around ${CITY.name}.`, path: ROOT, hide: false };
+		const root = { title: ROOT === '/' ? 'plaza³' : CITY.name, says: `${TAGLINE} ${KINDS} around ${CITY.name}.`, path: ROOT, hide: false };
 		const note = asked && !('waiting' in asked) ? asked : null;
 		if (view === 'card' && !(place && !card)) return card && place ? { title: `${card.text} ${place.name}`, says: `${card.by}. ${about(place)}, ${town()}. ${TAGLINE}`, path: card.href, hide: false } : { ...root, hide: true };
 		if (view === 'place' || view === 'card') {

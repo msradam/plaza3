@@ -11,8 +11,14 @@ function safe(response: Response): Response {
 	return response;
 }
 
+/** What a chat leaves on the end of a link: the full stop or bracket of the sentence around it. No address here ends in one. */
+const TAIL = /(?:[.,;:!?)>\]*'"\/]|%(?:22|27|29|2C|3E|5D|E2%80%99|E2%80%9D))+$/i;
+
 /** Keeps the preview closed. The files the pages load (scripts, open map data) are served before this runs and stay readable. */
 export const handle: Handle = async ({ event, resolve }) => {
+	const link = event.url.pathname + event.url.search, clean = link.replace(TAIL, '') || '/';
+	// Two slashes at the start would lead to another site.
+	if (event.request.method === 'GET' && link !== clean && !clean.startsWith('//')) return safe(new Response(null, { status: 307, headers: { location: clean, 'cache-control': 'no-store' } }));
 	if (!PREVIEW_PASSWORD) return safe(await resolve(event));
 	const [scheme, given = ''] = (event.request.headers.get('authorization') ?? '').split(' ');
 	const password = scheme.toLowerCase() === 'basic' ? Buffer.from(given, 'base64').toString().split(':').slice(1).join(':') : '';

@@ -195,13 +195,16 @@ test('landmarks are places to look around, and never get in the way of a neighbo
 	for (const [text, want] of [
 		['not the Brooklyn Museum', '|||Prospect Heights'], ['we are at the Brooklyn Museum and hungry', '||The Brooklyn Museum|'], ['take me to the Brooklyn Museum', 'museum||The Brooklyn Museum|'],
 		['coffee somewhere cute such as Park Slope', 'cafe||Park Slope|'], ['I want somewhere as lively as SoHo', '||SoHo|'], ['quieter than Midtown', '|||Midtown'], ['nothing on in Harlem', '||Harlem|'], ['a bar with Chelsea views', 'bar||Chelsea|'],
-		['coffee? nah, a bar', 'bar|||'], ['a bar if theres no cafe open', 'cafe,bar|||'], ['SoHo is too crowded, coffee', 'cafe|||SoHo'], ['drinks before the knicks game', 'bar|||']
+		['coffee? nah, a bar', 'bar|||'], ['a bar if theres no cafe open', 'cafe,bar|||'], ['SoHo is too crowded, coffee', 'cafe|||SoHo'], ['my office in SoHo is too loud, coffee', 'cafe||SoHo|'], ['the cafe in SoHo is too crowded, a library', 'library,cafe|||SoHo'],
+		['how about the Brooklyn Museum', 'museum||The Brooklyn Museum|'], ['spend an hour in the Brooklyn Museum', 'museum||The Brooklyn Museum|'], ['no bars as loud as Midtown', '|bar||Midtown'],
+		['nothing loud, or if not, a cafe', 'cafe|||'], ['no stairs or bars', '|bar||'], ['no stairs, bars or museums', '|bar,museum||'], ['no stairs, a bar', 'bar|||'], ['drinks before the knicks game', 'bar|||']
 	]) assert.equal(all(text), want, text);
 	const things = (text: string) => { const a = ask(text, areas.nyc); return `${a.things.join()}|${a.without.join()}`; };
 	// A refusal that runs on never takes the way in from somebody in a wheelchair.
-	for (const text of ['my friend cant walk far and uses a wheelchair', 'nowhere without wheelchair access', 'no steps please, a bar', 'my dad cant use steps']) assert.equal(things(text), 'chair|', text);
+	for (const text of ['my friend cant walk far and uses a wheelchair', 'nowhere without wheelchair access', 'no steps please, a bar', 'my dad cant use steps', 'my mom uses a walker', 'bad knees, a museum', 'too many stairs for me', 'a step free gallery', 'my friend is in a chair']) assert.equal(things(text), 'chair|', text);
+	assert.equal(things('my dad uses a wheelchair, a cafe. nah, a bar with a patio'), 'chair,yard|');
 	for (const text of ['a free science museum', 'museum, no entry fee', 'museums in brooklyn that are free', 'museum but not one you have to pay for']) assert.equal(things(text), 'free|', text);
-	for (const text of ['a museum, I am free until 5', 'we are free tonight, a museum', 'I have a free afternoon, a museum']) assert.equal(things(text), '|', text);
+	for (const text of ['a museum, I am free until 5', 'a museum, it doesnt have to be free', 'my friend is free, a museum', 'no wheelchair needed, a cafe', 'sit in a chair with coffee', 'my heart is broken', 'I have a free Saturday, a museum', 'a free museum? nah, a bar', 'a museum, I dont want to pay attention to the time', 'we are free tonight, a museum', 'I have a free afternoon, a museum']) assert.equal(things(text), '|', text);
 	assert.deepEqual([ask('coffee in brookyln', areas.nyc).borough?.name, ask('bar in manhatten', areas.nyc).borough?.name, unknown('a bar on Bedford Avenue', ask('a bar on Bedford Avenue', areas.nyc), 'New York'), unknown('coffee near the L train', ask('coffee near the L train', areas.nyc), 'New York')], ['Brooklyn', 'Manhattan', 'Bedford Avenue', '']);
 	assert.equal(all('study in the common area of a library', 'boston'), 'library|||');
 	assert.equal(all('coffee by the common', 'boston'), 'cafe||Boston Common|');

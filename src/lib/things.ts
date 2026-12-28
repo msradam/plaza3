@@ -14,7 +14,7 @@ export const THINGS: Record<string, Thing> = {
 	yard: { says: 'a patio or garden', wish: /\b(?:patios?|back ?yards?|court ?yards?|(?<!\b(?:square|lefferts|carroll|kew|gramercy) )gardens?|outdoors?|al fresco|(?:sit|sitting|seats?|seating|tables?|somewhere|be|go|read|work|drinks?|coffee) outside|outside (?:seats?|seating|tables?))\b/, try: 'Find the patio or garden. A peek counts, too.', ask: 'find the patio or garden' },
 	roof: { says: 'a rooftop', wish: /\broof ?(?:tops?|deck)?\b/, try: 'Go up, if it’s open, and pick a favorite roof.', ask: 'pick a favorite roof' },
 	fire: { says: 'a fireplace', wish: /\b(?:fire ?places?|fire ?pits?|(?:by|near) (?:a|the) fire)\b/, try: 'Sit near the fire, if it’s lit.', ask: 'find the fire' },
-	games: { says: 'games to play', try: 'Pick the game with the best-looking box.', ask: 'pick a game', not: ['game'] },
+	games: { says: 'games to play', try: 'Pick a game you haven’t played in years.', ask: 'pick a game', not: ['game'] },
 	pool: { says: 'a pool table', wish: /\b(?:pool (?:tables?|halls?)|billiards?|(?:play|shoot|game of|with|has|some) (?:some |a )?pool)\b/, try: 'Play one game of pool, or just watch one.', ask: 'see a game of pool' },
 	darts: { says: 'darts', wish: /\bdarts?\b/, try: 'Throw three darts. Nobody is keeping score.', ask: 'throw three darts' },
 	pinball: { says: 'pinball or arcade machines', wish: /\b(?:pin ?ball|arcades?)\b/, try: 'Play one machine, badly or well.', ask: 'play a machine' },
@@ -33,7 +33,7 @@ export const THINGS: Record<string, Thing> = {
 	window: { says: 'window seats or big windows', wish: /\b(?:windows?|window seats?|natural light)\b/, try: 'Sit by a window for one whole song.', ask: 'get a window seat' },
 	view: { says: 'a view', wish: /\bviews?\b/, try: 'Find the view people talk about.', ask: 'find the view' },
 	used: { says: 'used books', wish: /\b(?:used|second ?hand) books?\b/, try: 'Find a used book somebody wrote in.', ask: 'find a book somebody wrote in' },
-	rare: { says: 'rare or old books', wish: /\b(?:(?:rare|antique|signed) books?|first editions?)\b/, try: 'Find the oldest book you’re allowed to touch.', ask: 'find an old book' },
+	rare: { says: 'rare or old books', wish: /\b(?:(?:rare|antique) books?|first editions?)\b/, try: 'Find the oldest book you’re allowed to touch.', ask: 'find an old book' },
 	readings: { says: 'readings or book events', wish: /\b(?:poetry (?:readings?|nights?|slams?)|(?:book|author) (?:readings?|events?|clubs?|signings?))\b/, try: 'Look for a poster about the next reading.', ask: 'find the next reading' },
 	fish: { says: 'a fish tank', wish: /\b(?:fish ?tanks?|aquariums?)\b/, try: 'Give one fish a name.', ask: 'name a fish' },
 	popcorn: { says: 'popcorn', wish: /\bpopcorn\b/, try: 'Find the best-looking piece of popcorn.', ask: 'try the popcorn' },
@@ -43,7 +43,7 @@ export const THINGS: Record<string, Thing> = {
 	tin: { says: 'a tin ceiling', wish: /\btin ceilings?\b/, try: 'Look up and find the pattern in the ceiling.', ask: 'look up' }
 };
 /** What the map itself lists, which is not the same as somebody having mentioned it. */
-const MAPPED = { out: { says: 'seats outside', wish: THINGS.yard.wish! }, wifi: { says: 'wifi', wish: /\b(?:wi ?fi|internet|laptop)\b/ }, chair: { says: 'wheelchair access', wish: /\b(?:wheel ?chairs?|step ?free|accessible|disabled (?:access|friendly|toilets?)|ramps?)\b/ }, free: { says: 'free entry', wish: /\bfree (?:entry|entrance|admission|(?:art )?(?:museums?|galler(?:y|ies))|exhibits?|exhibitions?|art)\b|\b(?:museums?|galler(?:y|ies)) (?:thats? |that is |with )?free\b/ } } as const;
+const MAPPED = { out: { says: 'seats outside', wish: THINGS.yard.wish! }, wifi: { says: 'wifi', wish: /\b(?:wi ?fi|internet|laptop)\b/ }, chair: { says: 'wheelchair access', wish: /\b(?:wheel ?chairs?|(?:step|barrier) ?free|accessible(?! by\b)|disabled|ramps?|rollators?|mobility scooters?|power ?chairs?|(?:use|uses|using|with|on|has|have) (?:an? |my |her |his |their )?(?:walker|cane|crutches)|(?:is|are|im|hes|shes|theyre) in a chair|strollers?|push ?chairs?|elevators?|ground floor)\b/ }, free: { says: 'free entry', wish: /(?<!\b(?:step|barrier) )\bfree (?:entry|entrance|admission|(?:art )?(?:museums?|galler(?:y|ies))|exhibits?|exhibitions?|art)\b|\b(?:museums?|galler(?:y|ies)) (?:thats? |that is |with )?free\b/ } } as const;
 
 /** All of the words for them. */
 export const WISHES = [...Object.values(THINGS), ...Object.values(MAPPED)].flatMap((t) => ('wish' in t && t.wish ? [t.wish.source] : [])).join('|');

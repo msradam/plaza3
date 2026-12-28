@@ -7,6 +7,7 @@ ROOT = pathlib.Path(__file__).parent.parent
 CITIES = "nyc la chicago sf seattle boston philly".split()
 FEW, SHARE, RECENT = 3, .005, 2016   # the fewest reviews that must say it, the least part of all of them, and the year the latest of them must be from or after
 PLAIN = {("music", "vinyl"), ("museum", "art"), ("gallery", "art"), ("game", "games")}   # goes without saying
+ITS_NAME = {("n2138399538", "yard"), ("n7296799858", "readings")}   # Secret Garden Books and Book Club: only the name matched
 HAS = r"(?:ha(?:s|ve|d)|with|there(?:'s| is| are| was)|got|love[ds]?|like[ds]?|nice|cozy|the|an?|their|great)"
 # Each one is something a person would notice from a chair. Words with a second meaning ask for company: "bar cat", not "cat".
 THINGS = {
@@ -34,7 +35,7 @@ THINGS = {
     "window": r"\bwindow seats?\b|\b(?:seats?|seating|tables?|sit|sat|sitting|bar|counter|nook) (?:by|in|near|at|along) the (?:front |big |large )?windows?\b|\b(?:big|large|huge|tall|floor[- ]to[- ]ceiling) windows\b",
     "view": r"\b(?:great|beautiful|amazing|nice|lovely|gorgeous|stunning|incredible|fantastic|spectacular|awesome|best|breathtaking) views?\b",
     "used": r"\bused books?\b|\bsecond[- ]?hand books?\b",
-    "rare": r"\b(?:rare|antique|antiquarian|first[- ]edition|signed|autographed) (?:books?|editions?|copies|finds?)\b|\bfirst editions\b",
+    "rare": r"\b(?:rare|antique|antiquarian|first[- ]edition) (?:books?|editions?|copies|finds?)\b|\bfirst editions\b",
     "readings": r"\bauthor (?:events?|talks?|readings?|signings?|visits?)\b|\bpoetry (?:readings?|nights?|slams?)\b|\bbook (?:clubs?|signings?|readings?|launch(?:es)?|talks?)\b",
     "fish": r"\bfish ?tanks?\b",
     "popcorn": r"\b(?:free|complimentary) (?:\w+ )?popcorn\b|\bpopcorn machine\b",
@@ -63,7 +64,7 @@ if __name__ == "__main__":
     for pid, texts in seen.items():
         if pid not in known: continue
         for k, rule in RULES.items():
-            if (known[pid]["kind"], k) in PLAIN: continue
+            if (known[pid]["kind"], k) in PLAIN or (pid, k) in ITS_NAME: continue
             said = [(y, t) for t, y in texts.items() if found(rule, t)]
             if len(said) >= max(FEW, SHARE * len(texts)) and max(y for y, _ in said) >= RECENT: hits[k][pid] = said
     if sys.argv[1:2] == ["show"]:

@@ -143,6 +143,8 @@ test('a slow answer never takes the words somebody is writing now', async ({ pag
 test('a mood chosen while Nearby waits does not cancel it, and another page is free at once', async ({ page }) => {
 	await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (yes) => { (window as unknown as { answer: () => void }).answer = () => yes({ coords: { latitude: 40.72917, longitude: -73.98713 } } as GeolocationPosition); }; });
 	await open(page);
+	// The moods take longer than the device does.
+	await page.route('**/places/*-moods.json', async (r) => { await new Promise((done) => setTimeout(done, 1500)); await r.continue().catch(() => {}); });
 	const nearby = page.getByRole('button', { name: 'Surprise me nearby' }), asked = () => expect.poll(() => page.evaluate(() => 'answer' in window)).toBe(true);
 	await nearby.click();
 	await asked();
@@ -150,6 +152,7 @@ test('a mood chosen while Nearby waits does not cancel it, and another page is f
 	await page.waitForURL(/moment=/);
 	await page.evaluate(() => (window as unknown as { answer: () => void }).answer());
 	await expect(page.locator('.plan')).toHaveText(/ (right by you|from you on foot)\./);
+	await expect(page.locator('.plan')).not.toHaveText(/did not load/);
 	// Nobody answers now, and they go on with a card they already had.
 	await open(page);
 	await wish(page, '');
@@ -345,6 +348,24 @@ test('an open string has both its ends clear of the panel on a short phone', asy
 	await page.getByRole('button', { name: 'Close' }).click();
 	await expect(page.locator('.find')).toBeVisible();
 });
+test('going back to Near me finds the list as long as it was left', async ({ page, context }) => {
+	await context.grantPermissions(['geolocation']);
+	await context.setGeolocation({ latitude: 40.72917, longitude: -73.98713 });
+	await page.clock.setFixedTime(new Date('2027-01-13T14:00:00-05:00'));
+	await page.goto('/?view=near');
+	await page.getByRole('button', { name: 'Use my location' }).click();
+	const rows = page.locator('main ol > li a');
+	await expect(rows).toHaveCount(20);
+	await page.getByRole('button', { name: 'Show more' }).click();
+	await expect(rows).toHaveCount(40);
+	const href = (await rows.nth(30).getAttribute('href'))!;
+	await rows.nth(30).click();
+	await expect(page).toHaveURL(new RegExp(href.split('=').at(-1)!));
+	await page.goBack();
+	await expect(rows).toHaveCount(40);
+	await expect(page.locator(`main ol a[href="${href}"]`)).toBeInViewport();
+});
+
 test('places that fit a mood are lit on the map they are shown on', async ({ page }) => {
 	await open(page);
 	await page.getByRole('link', { name: 'Laugh', exact: true }).click();
@@ -376,6 +397,16 @@ test('a wish may name a landmark', async ({ page }) => {
 	await expect(page.locator('.card .plan')).toHaveText(/^A cafe near Times Square\./);
 });
 
+test('the full stop or bracket after a link in a chat does not change where it goes', async ({ request }) => {
+	const to = async (at: string) => { const r = await request.get(at, { maxRedirects: 0 }); return [r.status(), r.headers().location ?? '']; };
+	const card = '/?go=n1853451181&try=cafe-1';
+	for (const end of ['.', ')', ',', '!', '?', '”', '>).']) expect(await to(card + end), end).toEqual([307, card]);
+	expect(await to('/boston.')).toEqual([307, '/boston']);
+	expect(await to('/about)')).toEqual([307, '/about']);
+	expect((await to(card))[0]).toBe(200);
+	// Never to another site.
+	expect((await to('/%5C/example.com.'))[1]).not.toMatch(/^[/\\]{2}/);
+});
 test('a shared link has a picture of its own, made only from our own words', async ({ page, request }) => {
 	await page.goto('/?go=n12480632409&try=book-3');
 	const picture = (await page.locator('meta[property="og:image"]').getAttribute('content'))!;

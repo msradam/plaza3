@@ -94,6 +94,11 @@ test('a plan is asked about from two hours on, oldest first, once a week, until 
 	// One left alone keeps the others waiting too, an answer does not, and a clock that was ahead is forgiven.
 	assert.deepEqual([[plan('a', 0, { shown: 3 * hour }), plan('b', 0)], [plan('a', 0, { shown: 3 * hour, asked: 3 * hour }), plan('b', 0)], [plan('a', 0, { shown: 9000 * hour })]].map((x) => due(x, 30 * hour)?.id), [undefined, 'b', 'a']);
 	assert.equal(due([plan('a', 0, { shown: 3 * hour, asked: 3 * hour }), plan('b', 0)], 4 * hour), undefined, 'not two in one day');
+	assert.equal(due([plan('a', 0, { shown: 3 * hour, asked: 3 * hour }), plan('b', 0)], 4 * hour, (p) => p.id === 'b'), undefined, 'nor one in each city');
+	assert.equal(due([plan('a', 0), plan('b', hour)], 9 * hour, (p) => p.id === 'b')?.id, 'b');
+	// Friday evening's plan for a museum that opens on Saturday at 11 is no question at 10.
+	const friday = Date.parse('2027-01-15T20:30:00-05:00'), dogs = plan('a', friday, { where: { name: 'X', at: [0, 0], hours: 'Mo-Su 11:00-18:00' } });
+	assert.deepEqual(['16T10:00', '16T11:40', '16T14:00'].map((t) => due([dogs], Date.parse(`2027-01-${t}:00-05:00`))?.id), [undefined, undefined, 'a']);
 	assert.equal(due([plan('a', 0, { went: true }), plan('b', 0, { told: true })], 50 * hour), undefined);
 	assert.equal(planHref(plan('book-3@n12', 0, { place: 'n12' })), '/?go=n12&try=book-3&card=1');
 	assert.equal(planHref(plan('s1', 0, { story: 's1' })), '/?story=s1&card=1');
@@ -146,18 +151,21 @@ test('a note that was just published is there once, as the public one', () => {
 test('sentences are exact pieces of the note', () => {
 	const body = 'I tried it, and laughed. “Again!” she said…\nThen we left';
 	assert.deepEqual(sentences('猫が膝に乗ってきた。店の人が「またか！」と笑った。'), ['猫が膝に乗ってきた。', '店の人が「またか！」と笑った。']);
+	assert.deepEqual(sentences('老板说：“你好。”然后大家都笑了。真好。'), ['老板说：“你好。”然后大家都笑了。', '真好。']);
 	assert.deepEqual(sentences(body), ['I tried it, and laughed.', '“Again!”', 'she said…', 'Then we left']);
 	for (const s of sentences(body)) assert.ok(body.includes(s));
 	assert.deepEqual(sentences('...'), []);
 	assert.deepEqual(sentences('I came at 7 p.m. and left at midnight. The tea was $4.50. Dr. Kim and J. Lee won. So did I. Then it was 9 p.m. We left.'), ['I came at 7 p.m. and left at midnight.', 'The tea was $4.50.', 'Dr. Kim and J. Lee won.', 'So did I.', 'Then it was 9 p.m.', 'We left.']);
 });
 test('neighborhoods are found by the start of a word, if they have places', () => {
-	const areas = [['East Village', 0, 0], ['Astoria', 0, 0], ['Emptyville', 0, 0]] as Area[], all = [{ area: 'East Village' }, { area: 'Astoria' }] as Place[];
+	const areas = [['East Village', 0, 0], ['Astoria', 0, 0], ['Emptyville', 0, 0]] as Area[], all = [{ name: 'One', area: 'East Village' }, { name: 'Two', area: 'Astoria' }] as Place[];
 	const names = (q: string) => findAreas(areas, all, q).map((x) => x[0]);
 	assert.deepEqual(names('vill'), ['East Village']);
 	assert.deepEqual(names('ast'), ['Astoria']);
 	assert.deepEqual(names('empty'), []);
 	assert.deepEqual(names('a'), []);
+	assert.deepEqual(['Astroia', 'Eats Village', 'Astorias bar', 'Vilage'].map((q) => names(q).join()), ['Astoria', 'East Village', '', ''], 'one typo in each word');
+	assert.deepEqual(findAreas(areas, [...all, { name: 'Astria Books', area: 'Astoria' } as Place], 'astria'), [], 'a place called that comes first');
 });
 test('followers come oldest first, through every step, even in a loop', () => {
 	const s = (id: string, joins: string | null, created_at: string) => ({ id, joins, created_at });
@@ -228,6 +236,15 @@ test('a deal stays close, leaves time, and never gives what was refused', () => 
 	assert.deepEqual([...each([all[5]], { areas: [HARLEM] })], ['brief'], 'the brief one when there is no other');
 	assert.deepEqual([...each(all, { areas: [HARLEM], refused: ['cafe'] })], ['book']);
 	assert.equal(deal(all, now, { refused: ['cafe', 'book'] }), null);
+	// A way in comes before the kind of place, before a patio, and before a place that is known to have none.
+	const ramp = p('ramp', 0.3, { area: 'Harlem', chair: 'yes' }), stairs = p('stairs', 0.2, { kind: 'museum', area: 'Harlem', chair: 'no' }), yard = p('yard', 0.2, { area: 'Harlem', has: ['yard'] }), city = { city: 'New York', has: new Set(['cafe', 'museum', 'book'] as const) };
+	const told = (some: Place[], want: Parameters<typeof deal>[2]) => [...new Set(Array.from({ length: 60 }, () => { const got = deal(some, now, { areas: [HARLEM], ...want })!; return `${got.place.id}: ${reason(got, { ...want, ...city })}`; }))].join(' / ');
+	assert.equal(told([ramp, stairs], { kinds: ['museum'], things: ['chair'] }), 'ramp: We found no museums with wheelchair access open near Harlem. Here is a cafe in Harlem instead. The map lists wheelchair access.');
+	assert.equal(told([ramp, yard], { kinds: ['cafe'], things: ['yard', 'chair'] }), 'ramp: We found no cafes open near Harlem with wheelchair access and a patio or garden together. A cafe in Harlem. The map lists wheelchair access.');
+	assert.equal(told([yard, stairs], { kinds: ['museum'], things: ['chair'] }), 'yard: We found no museums, or anywhere else, with wheelchair access open near Harlem. Here is a cafe in Harlem instead.');
+	// "Apart from what you said no to" is about places as near as those we looked at. The page hands over an iterator, which can be read once.
+	const piano = (north: number) => deal(new Map([p('in', 0.2, { area: 'Harlem' }), p('piano', north, { kind: 'book', area: 'Other', has: ['piano'] })].map((x) => [x.id, x])).values(), now, { areas: [HARLEM], refused: ['book'], things: ['piano'] })!;
+	assert.deepEqual([piano(0.5), piano(9)].map((x) => [x.nowhere.join(), x.spurned]), [['piano', true], ['piano', false]]);
 	assert.deepEqual([...each([p('a1', 1, { name: 'A' }), p('a2', 1, { name: 'A' }), p('b', 1)], { not: ['a1'] })], ['b'], 'not another branch of the one they just saw');
 	assert.deepEqual([...each([p('a1', 1, { name: 'A' }), p('a2', 1, { name: 'A' })], { not: ['a1'] })], ['a2'], 'unless that is all there is');
 	assert.deepEqual([...each(all, { avoid: ['Harlem', 'Other'], from: [-73.95, 40.81], refused: ['book'] })], ['two'], 'and nowhere without a neighborhood, since it may be in there');
