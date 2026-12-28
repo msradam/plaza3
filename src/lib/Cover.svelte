@@ -4,9 +4,9 @@
 	import Art from './Art.svelte';
 
 	/** The words sit in one row and the drawing in the next, so they cannot meet however long the words are. */
-	let { place, story, back = false }: { place: Pick<Place, 'id' | 'kind'>; story?: Pick<Story | Mine, 'id' | 'body' | 'quote' | 'started'>; back?: boolean } = $props();
+	let { place, story, back = false }: { place: Pick<Place, 'id' | 'kind' | 'name'>; story?: Pick<Story | Mine, 'id' | 'body' | 'quote' | 'started'>; back?: boolean } = $props();
 	const { paint, drawing } = $derived(look(place.kind, story?.id ?? place.id));
-	const words = $derived(story ? headline(story) : 'What happened when you came here?');
+	const words = $derived(story ? headline(story) : back ? 'What happened when you came here?' : place.name);
 	const size = $derived(words.length <= 75 ? 'short' : words.length <= 170 ? 'medium' : 'long');
 </script>
 

@@ -258,6 +258,22 @@ test('another place is another card on a translated page', async ({ page }) => {
 	await expect(page.locator('.plan')).toHaveText('Got it. Your little plan');
 	expect(await page.evaluate(() => JSON.parse(localStorage.getItem('third-plaza:plans')!)[0].where.name)).toBe(second);
 });
+test('the cover changes once for one mood, however slowly it is typed', async ({ page }) => {
+	await open(page);
+	const form = page.locator('form.wish');
+	await form.evaluate((f) => { const seen: string[] = ((window as unknown as { seen: string[] }).seen = [(f as HTMLElement).style.background]); new MutationObserver(() => { const now = (f as HTMLElement).style.background; if (now !== seen.at(-1)) seen.push(now); }).observe(f, { attributes: true }); });
+	await page.getByLabel(BOX).pressSequentially('board games and laughing', { delay: 200 });
+	await expect(form.locator('.mood')).toContainText('Laugh');
+	expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen.length)).toBe(2);
+});
+test('a saved place without a note shows its own name', async ({ page }) => {
+	await page.goto('/?place=n368061337');
+	await page.getByRole('button', { name: /^Save/ }).first().click();
+	await page.goto('/?view=saved');
+	await expect(page.locator('main li')).toHaveCount(1);
+	await expect(page.locator('main li .cover')).toContainText(/\S/);
+	await expect(page.locator('main li')).not.toContainText('What happened');
+});
 test('a note that was taken down is gone', async ({ page }) => {
 	await page.goto('/?story=00000000-0000-4000-8000-000000000099');
 	await expect(page.getByRole('heading', { name: 'That note is not here' })).toBeVisible();
@@ -369,9 +385,11 @@ test('somebody who writes that they want to die is given a number and not an err
 	await page.locator('#wish').fill('I want to kill myself');
 	await expect(page.getByRole('link', { name: 'Call 988' })).toHaveAttribute('href', 'tel:988');
 	await expect(page.locator('form.wish p[role=status]')).toContainText('You can call or text 988 at any hour.');
+	await page.setViewportSize({ width: 640, height: 425 });
 	await page.locator('#wish').press('Enter');
 	await page.waitForTimeout(300);
 	await expect(page).not.toHaveURL(/go=/);
+	await expect(page.getByRole('link', { name: 'Call 988' })).toBeInViewport({ ratio: 1 });
 	await page.locator('#wish').fill('a cafe');
 	await expect(page.getByRole('button', { name: 'Find me a place', exact: true })).toBeVisible();
 });

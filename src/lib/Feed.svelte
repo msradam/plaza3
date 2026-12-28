@@ -30,7 +30,8 @@
 				<Cover {place} {story} />
 				<span class="under">
 				<span class="who">
-					<span><b>{place.name}</b>{[about(place), ways && access(place)].filter(Boolean).join('. ')}</span>
+					<!-- Without a note the cover says the name. -->
+					<span>{#if story}<b>{place.name}</b>{/if}{[about(place), ways && access(place)].filter(Boolean).join('. ')}</span>
 					<span class="right">
 						{#if doors(place, now).open !== null}<span>{doors(place, now).says}</span>{/if}
 						{#if story?.example}<span>Made-up example</span>{/if}

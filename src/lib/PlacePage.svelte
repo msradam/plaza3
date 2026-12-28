@@ -96,7 +96,7 @@
 			<div class="rule">
 				{#if story}{#key story.id}<Ask about="story" id={story.id} waiting={mine} summary="Ask us to remove this" />{/key}{/if}
 				<Ask about="place" id={place.id} summary="Not a place to stay?">
-					<p>A place earns its dot when anybody can walk in, sit down and stay, without booking or belonging. We work that out from OpenStreetMap, which has mistakes, so this one may have slipped through. Tell us and we will look.</p>
+					<p>A place earns its dot when anybody can walk in and stay a while, without booking or belonging. We work that out from OpenStreetMap, which has mistakes, so this one may have slipped through. Tell us and we will look.</p>
 				</Ask>
 			</div>
 		{/await}

@@ -45,17 +45,21 @@
 	onDestroy(() => { clearTimeout(pause); clearTimeout(wait); });
 	const { paint, drawing } = $derived(mood ? MOOD_LOOK[mood] : { paint: '#ff6a45', drawing: 'seats' as const });
 
-	/** Reads what was typed, here in the page. Without the word list the button still deals a place. */
-	async function read() {
+	/** Half a word can look like another one, so a word is read once it ends, or once they stop. */
+	const typing = () => { clearTimeout(pause); const half = heavy || /[\p{L}\p{M}\p{N}]$/u.test(text); pause = setTimeout(() => read(half), half ? 500 : 120); };
+	/** Reads what was typed, here in the page. Without the word list the button still deals a place. `stopped` means that nothing more seems to come, so the best guess wins. */
+	async function read(stopped = true) {
 		clearTimeout(pause);
 		const asked = text;
 		const [words, reader] = await Promise.all([within(8000, loadWords().catch(() => null)), within(8000, loadReader().catch(() => null))]);
 		if (asked !== text) return;
+		if (stopped) help();
 		// Without the list, the next press tries again.
 		if (words && reader) done = asked;
 		const now = grave(asked) ? null : words && reader && reader.lean(asked, words, areas);
 		// A cleared box is a fresh start, not a mood that lingers.
 		calm = settle(asked.trim() ? calm : CALM, now);
+		if (stopped) calm = settle(calm, now);
 		const near = now && calm.mood ? (Object.entries(now) as [Eight, number][]).filter(([m]) => m !== calm.mood).sort((a, b) => b[1] - a[1])[0] : null;
 		other = near && near[1] > 0.35 && near[1] > 0.75 * now![calm.mood!] ? near[0] : null;
 		onread(calm.mood ? now : null, calm.mood, !words || !reader);
@@ -63,8 +67,11 @@
 		puzzled = '';
 		if (words && reader && asked.trim().length > 2 && !calm.mood && !reader.plainly(reader.ask(asked, areas))) wait = setTimeout(() => (puzzled = asked), 700);
 	}
+	/** On a small or zoomed screen the number can be below the edge. */
+	const help = () => heavy && form?.querySelector('.foot')?.scrollIntoView({ block: 'nearest' });
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
+		help();
 		if (busy || reading || heavy) return;
 		const close = !!nearby && e.submitter === nearby;
 		reading = true;
@@ -87,7 +94,7 @@
 	<textarea
 		id="wish" rows="2" maxlength="240" enterkeyhint="go" dir="auto" autocomplete="off" placeholder="Somewhere quiet, but not lonely" aria-describedby="wish-note" bind:value={text}
 		onfocus={listen}
-		oninput={() => { clearTimeout(pause); pause = setTimeout(read, 120); }}
+		oninput={typing}
 		onkeydown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
 	></textarea>
 	<div class="art">

@@ -12,16 +12,17 @@
 			addEventListener('submit', (e) => {
 				const form = e.target, root = document.documentElement;
 				if (root.dataset.ready !== undefined || !form.matches('.wish')) return;
-				const go = form.querySelector('button.pill'), was = go.textContent;
+				// The text itself is changed, not replaced, since the page keeps hold of it.
+				const go = form.querySelector('button.pill').firstChild, was = go.data;
 				if (!form.querySelector('textarea').value.trim() && !e.submitter?.matches('[data-near]')) {
 					// The server deals this one. Whoever comes back finds the button as it was.
-					go.textContent = 'Finding a place';
-					return addEventListener('pagehide', () => (go.textContent = was), { once: true });
+					go.data = 'Finding a place';
+					return addEventListener('pagehide', () => (go.data = was), { once: true });
 				}
 				e.preventDefault();
 				if (form.dataset.waiting !== undefined) return;
 				form.dataset.waiting = e.submitter?.matches('[data-near]') ? 'near' : '';
-				go.textContent = 'Finding a place';
+				go.data = 'Finding a place';
 				setTimeout(() => root.dataset.ready === undefined && form.submit(), 15000);
 			}, true);
 		</script>

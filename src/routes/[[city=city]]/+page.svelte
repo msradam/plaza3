@@ -284,11 +284,10 @@
 			said = [mood && fits.length && 'Open places that may suit this', shown.length && `${shown.length} ${shown.length === 1 ? 'note' : 'notes'}`].filter(Boolean).join(', ') || 'No notes like this yet';
 			return;
 		}
-		if (q.has('card')) said = 'Your little plan';
 		// Going back returns to the link that was followed. Going on starts at the new heading.
 		const gone = from.url.pathname + from.url.search;
 		const link = type === 'popstate' ? [...document.links].find((a) => a.getAttribute('href') === gone) : null;
-		(link ?? document.querySelector<HTMLElement>('main [data-focus]'))?.focus({ preventScroll: true });
+		to(link ?? document.querySelector<HTMLElement>('main [data-focus]'));
 	});
 
 	async function onleft(s: Mine) {
@@ -339,7 +338,11 @@
 		const t = threads.find((x) => x.id === id);
 		show = t ? [t.from, t.to].map((s) => places.get(s.place_id)!.at) : null;
 	}
-	const refocus = async (where: string) => { await tick(); document.querySelector<HTMLElement>(where)?.focus({ preventScroll: true }); };
+	/** Whether they are getting around with keys. Firefox forgets that when we move focus, and then shows no ring. */
+	let keys = false;
+	const to = (el: HTMLElement | null) => el?.focus({ preventScroll: true, ...(keys && { focusVisible: true }) });
+	const refocus = async (where: string) => { await tick(); to(document.querySelector<HTMLElement>(where)); };
+	const unpick = () => { picked = null; refocus('.strings button'); };
 	function answer(plan: Plan, went: boolean) {
 		change(plan, { asked: Date.now(), ...(went && { went: true as const }) });
 		reply = { plan, went };
@@ -515,7 +518,7 @@
 			return place && !asked ? { title: place.name, says: `${[about(place), place.street, town()].filter(Boolean).join(', ')}. ${TAGLINE}`, path: `${ROOT}?place=${place.id}`, hide: false } : { ...root, title: place?.name ?? root.title, hide: true };
 		}
 		if (view === 'map') return { ...root, title: moment ? `Places ${MOMENTS[moment].good} in ${CITY.name}` : `Map of ${CITY.name}`, path: `${ROOT}?view=map${moment ? `&moment=${moment}` : ''}` };
-		const name = { tell: 'Leave a note for the next person', saved: 'Saved', near: 'Near me', none: awake ? 'Open again' : 'Nothing open nearby', home: '' }[view];
+		const name = { tell: left ? 'Thank you' : 'Leave a note for the next person', saved: 'Saved', near: 'Near me', none: awake ? 'Open again' : 'Nothing open right now', home: '' }[view];
 		return { ...root, title: name || root.title, hide: view !== 'home' };
 	});
 </script>
@@ -538,7 +541,7 @@
 </svelte:head>
 
 <!-- Another tab may take or finish a plan, so this one keeps up instead of writing over it. -->
-<svelte:window onclickcapture={twice} onstorage={recall} onpageshow={(e) => { if (e.persisted) recall(); }} onkeydown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && !(view === 'place' && (e.target as Element).closest('form')) && (view === 'place' || view === 'tell' || view === 'card')) back(); }} />
+<svelte:window onkeydowncapture={() => (keys = true)} onpointerdowncapture={() => (keys = false)} onclickcapture={twice} onstorage={recall} onpageshow={(e) => { if (e.persisted) recall(); }} onkeydown={(e) => { if (e.key !== 'Escape' || e.defaultPrevented) return; if (view === 'map' && picked) unpick(); else if (!(view === 'place' && (e.target as Element).closest('form')) && (view === 'place' || view === 'tell' || view === 'card')) back(); }} />
 
 <svelte:document onvisibilitychange={() => { seen = !document.hidden; if (!seen) return; now = new Date(); if (now.getTime() - asOf.getTime() > 30 * 60_000) asOf = now; }} />
 
@@ -705,11 +708,11 @@
 			{places} {areas} stories={all} {now} pairs={threads} {picked} lit={mood ? fits.map((p) => p.id) : []} glow={mood ? MOOD_LOOK[mood].paint : undefined}
 			{spot} show={show ?? lighted} aim={show ? String(show) : `${moment} ${wish}`} onpick={(id) => goto(`${ROOT}?place=${id}`)} panel={strings} onpair={follow}
 		/>
-		{#if !trouble.length}<section class="strings" aria-label="Strings" bind:this={strings}>
+		{#if !trouble.length}<section class="strings" aria-label={threads.length ? 'Strings' : 'Map key'} bind:this={strings}>
 			{#if pair}
 				<h2 id="pair" tabindex="-1">Two places. One kind of moment.</h2>
 				<Rows rows={[pair.from, pair.to].map((s) => ({ id: s.id, href: `${ROOT}?story=${s.id}`, paint: look(places.get(s.place_id)?.kind ?? 'cafe', s.id).paint, kind: places.get(s.place_id)?.kind, title: `“${headline(s)}”`, more: [places.get(s.place_id)?.name ?? '', 'A note from a visitor'] }))} />
-				<button class="link" onclick={() => { picked = null; refocus('.strings button'); }}>Close</button>
+				<button class="link" onclick={unpick}>Close</button>
 			{:else if threads.length}
 				{@render key()}
 				{#each threads.slice(0, 3) as t (t.id)}<button class="link" onclick={() => follow(t.id)}>{places.get(t.from.place_id)?.name} to {places.get(t.to.place_id)?.name}</button>{/each}
@@ -745,7 +748,7 @@
 			/>
 		{/key}
 	{:else if view !== 'none' && !trouble.length}
-		<div class="empty lost"><h1 tabindex="-1" data-focus>{at.get('story') || lost ? 'That note is not here.' : 'That place is not here.'}</h1><div class="art"><Art drawing="globe" /></div><a class="pill" href={ROOT}>Back to plaza³</a></div>
+		<div class="empty lost"><div><h1 tabindex="-1" data-focus>{at.get('story') || lost ? 'That note is not here.' : 'That place is not here.'}</h1>{#if at.get('story')}<p>It may still be waiting for its check.</p>{/if}</div><div class="art"><Art drawing="globe" /></div><a class="pill" href={ROOT}>Back to plaza³</a></div>
 	{/if}
 </main>
 {#if view === 'home' || view === 'saved' || view === 'near'}<footer><a class="link" href="/about">About</a><p>Places and hours from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p></footer>{/if}
@@ -834,6 +837,7 @@
 	.empty p { max-width: 16em; text-wrap: balance; font-size: 30px; font-weight: 750; line-height: 1.06; letter-spacing: -0.025em; }
 	.lost { margin: 18px var(--edge); }
 	.lost h1 { max-width: 9em; font-size: 38px; }
+	.lost h1 + p { margin-top: 12px; }
 	.lost p { font-size: 20px; font-weight: 600; letter-spacing: 0; }
 	.lost :global(.cities summary) { background: #fff; }
 	.home > h2 { margin: 36px 0 8px; }

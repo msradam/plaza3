@@ -33,7 +33,7 @@ export const STORY = 'id,place_id,moment,body,quote,joins,example,created_at,sta
 async function notes(rest: string, signal: AbortSignal): Promise<Story[]> {
 	const found = await fetch(new URL(`rest/stories?select=${STORY}&status=eq.approved&${rest}`, import.meta.env.AMPLIFY_BACKEND_URL), { headers: { apikey: import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY }, signal })
 		.then((r) => (r.ok ? r.json() : null)).catch(() => null);
-	if (!found) throw new Error(NO_NOTES);
+	if (!Array.isArray(found)) throw new Error(NO_NOTES);
 	return found;
 }
 export const loadStories = (signal = soon()): Promise<Story[]> => notes('order=created_at.desc&limit=500', signal);

@@ -41,7 +41,9 @@
 	let told = $state.raw(new Map<string, Seen>());
 	let limit = $state(PAGE);
 	let email = $state(''), password = $state('');
-	let busy = $state(false);
+	/** How many things are under way. Counted, because a late answer can come while something else is being done. */
+	let jobs = $state(0);
+	const busy = $derived(jobs > 0);
 	let failed = $state('');
 	let did = $state.raw<Did | null>(null);
 	let bar = $state<HTMLParagraphElement>();
@@ -90,45 +92,61 @@
 	async function signIn(e: SubmitEvent) {
 		e.preventDefault();
 		if (busy) return;
-		busy = true;
+		jobs++;
 		failed = '';
 		const said = await within(WAIT, backend.auth.signIn.email({ email: email.trim(), password }).catch(() => null)), error = said ? said.error : { status: 0 };
 		password = '';
 		if (error) failed = error.status === 401 ? 'That email and password do not match.' : error.status === 429 ? 'Too many tries. Please wait a while.' : 'You could not be signed in. Please try again.';
 		else await refresh();
-		busy = false;
+		jobs--;
 		await tick();
 		document.querySelector<HTMLElement>(error ? '#email' : 'main h1')?.focus();
 	}
 	async function signOut() {
 		if (busy) return;
-		busy = true;
+		jobs++;
 		failed = '';
-		const said = await within(WAIT, backend.auth.signOut().catch(() => null));
-		busy = false;
-		if (!said || said.error) { failed = 'You are still signed in. Please try again.'; return; }
+		const going = backend.auth.signOut().catch(() => null), said = await within(WAIT, going);
+		if (said && !said.error) await left();
+		else failed = said ? 'You are still signed in. Please try again.' : 'We could not confirm that you are signed out. Please try again.';
+		jobs--;
+		// No answer yet. It may still come, and then the notes have to go.
+		if (!said) going.then((late) => { if (late && !late.error) return left(); });
+	}
+	/** Takes everything off the screen after signing out. */
+	async function left() {
+		jobs++;
+		who = 'looking';
 		waiting = open = declined = asked = [];
 		told = new Map();
 		did = null;
+		failed = '';
 		await refresh();
+		jobs--;
 		await tick();
 		document.querySelector<HTMLElement>('main h1')?.focus();
+	}
+	/** Reads the lists again, and lets the buttons rest until whoever is here has seen what moved. */
+	async function again() {
+		jobs++;
+		await refresh();
+		await new Promise((r) => setTimeout(r, REST));
+		jobs--;
 	}
 	/** Runs one change, says how it went, and moves focus there, since the button pressed is about to go. */
 	async function act(change: () => Promise<Went>, next: Did) {
 		if (busy) return;
-		busy = true;
+		jobs++;
 		failed = '';
 		const going = change().catch(() => 'unsure' as const), said = await within(WAIT, going), went = said ?? 'unsure';
 		// It may still go through after we gave up, so the lists are read again when it does.
-		if (!said) going.then(refresh);
+		if (!said) going.then(again);
 		did = went === 'done' ? next : null;
 		if (went !== 'done') failed = WENT[went];
 		await tick();
 		(bar ?? document.querySelector<HTMLElement>('main h1'))?.focus();
-		await refresh();
-		await new Promise((r) => setTimeout(r, REST));
-		busy = false;
+		await again();
+		jobs--;
 	}
 	/** Changes a status only if it is still what this page shows, so two reviewers cannot undo each other by accident. Nothing goes public past a request that nobody here has seen. */
 	const move = (id: string, from: Status, to: Status) => async (): Promise<Went> => {
@@ -151,11 +169,11 @@
 		act(move(s.id, s.status, to), { says: `${to === 'approved' ? 'Approved, and public now' : to === 'pending' ? 'Waiting again' : s.status === 'approved' ? 'Taken down' : 'Declined'}: “${headline(s)}”`, undo: move(s.id, to, s.status) });
 	async function more() {
 		if (busy) return;
-		busy = true;
+		jobs++;
 		const had = open.length;
 		limit += PAGE;
 		await refresh();
-		busy = false;
+		jobs--;
 		await tick();
 		document.querySelectorAll<HTMLElement>('section[aria-labelledby=public] summary')[had]?.focus();
 	}

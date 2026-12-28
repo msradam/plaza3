@@ -33,12 +33,12 @@ flowchart LR
   Browser -->|new note| Route[SvelteKit route on Amplify]
   Route -->|one function| DB[(Amplify Postgres)]
   DB -->|approved notes only| Browser
-  Person[A person] -->|approves or declines| DB
+  Person[A person] -->|signs in, approves or declines| DB
 ```
 
 SvelteKit on AWS Amplify Gen 3, with its hosting, server rendering, managed Postgres and sign-in. The map is MapLibre with OpenFreeMap tiles. Pages arrive as finished HTML, so links preview properly and "Surprise me" works without JavaScript.
 
-Places and moods are static files, one pair for each city, and a page loads only its own. If the database is asleep or paused, Surprise me, mood matching, search and the map still work, and the site says that notes are unavailable.
+Places, moods and what is close by are static files, one of each for every city, and a page loads only its own. If the database is asleep or paused, Surprise me, mood matching, search and the map still work, and the site says that notes are unavailable.
 
 | Folder | What is there |
 | --- | --- |
@@ -53,11 +53,12 @@ Places and moods are static files, one pair for each city, and a page loads only
 You need Node 24, pnpm, Docker and the AWS CLI with Amplify Gen 3.
 
 ```sh
+git clone https://github.com/msradam/plaza3.git && cd plaza3
 pnpm install
 aws amplifygen3 local run
 ```
 
-That starts a local database, applies the migrations and opens the site. It has places and no notes. To add the made-up examples, use a second terminal:
+Docker has to be running. This starts a local database, applies the migrations and prints the site's address. It has places and no notes. To add the made-up examples, use a second terminal:
 
 ```sh
 aws amplifygen3 local db query --file dev/examples.sql
@@ -67,6 +68,13 @@ To save notes, put a `STORY_SECRET` of 32 characters or more in `.env.local`, st
 
 ```sh
 aws amplifygen3 local db query "$(node --env-file=.env.local scripts/gate.ts)"
+```
+
+A saved note waits until somebody approves it at `/review`. Make a local account for that, which asks for a password of 12 characters or more, and put it on the list of reviewers:
+
+```sh
+aws amplifygen3 local backend user create --email you@example.com --email-verified
+aws amplifygen3 local db query "insert into public.admins values ('$(aws amplifygen3 local backend user get --email you@example.com --query Id --output text)')"
 ```
 
 Checks:
@@ -97,14 +105,14 @@ Real phones and screen readers have not been tested yet, and WebKit is close to 
 The eight moods come from a study of third places by Langlais and Vaux (2022). Two different things read them, and only the first one runs on the site.
 
 1. **What you type** is read in your browser with a list of 3,000 words and word pairs. It is counting, not a neural network.
-2. **What suits a place** was worked out once, offline. We trained an open 0.8B model ([Intern-Decision-0.8B](https://huggingface.co/internlm/Intern-Decision-0.8B)) on public reviews of New York places, from a collection made in 2021. Gemma 4 31B and Muse Glimmer 1.5 30B, two larger open models, scored 11,125 reviews, and the small model learned from their average. It then read at least ten reviews for each of 2,510 places in the seven cities, and 2,294 of those are on the site today. The site holds only the averages, 100 KB in all.
+2. **What suits a place** was worked out once, offline. We trained an open 0.8B model ([Intern-Decision-0.8B](https://huggingface.co/internlm/Intern-Decision-0.8B)) on public reviews of New York places, from a collection made in 2021. Gemma 4 31B and Muse Glimmer 1.5 30B, two larger open models, scored 11,125 reviews, and the small model learned from their average. It then read at least ten reviews for each of 2,510 places in the seven cities, and 2,294 places on the site today have moods from it. The site holds only the averages, 100 KB in all.
 
 This table compares each method with the average of the two larger models, on New York places the small model had not seen in training. Nothing here measures it in the other six cities. A 1.00 would be the same ranking.
 
 | | 1,000 random reviews | 1,062 harder reviews |
 | --- | --- | --- |
 | Small model, untrained | 0.45 | 0.58 |
-| Browser word list (101 KB) | 0.60 | 0.73 |
+| Browser word list (101 KB) | 0.60 | 0.75 |
 | Full word counting | 0.70 | 0.79 |
 | Larger 4B model, untrained | 0.70 | 0.79 |
 | **Small model, trained** | **0.88** | **0.91** |
@@ -119,7 +127,7 @@ A Google listing is only paired with a place on the map when it is close, has ne
 
 ## Something close by
 
-A card can add "Before or after, find the mural "Greetings from Sunnyside", about 200 feet away". Those are murals, sculptures, statues, fountains, clocks, viewpoints and little free libraries from OpenStreetMap, within about three minutes' walk in a straight line. `scripts/places.py` leaves out memorials, religious figures, graffiti, anything indoors, private or ticketed, and artwork beside a museum. The lists are in `static/places/*-near.json` and load only when a place is open on the page.
+A card can add "Before or after, find the mural "Greetings from Sunnyside", about 200 feet away". Those are murals, sculptures, statues, fountains, clocks, viewpoints and little free libraries from OpenStreetMap, within about three minutes' walk in a straight line. `scripts/places.py` leaves out memorials, religious figures, graffiti, anything indoors, private or ticketed, and artwork beside a museum. The lists are in `static/places/*-near.json` and load only when a place is picked or opened.
 
 The same script keeps what a place is when the map is more exact ("Tiki bar", "Comic shop"), its food, whether it is upstairs or downstairs, and wheelchair access.
 
@@ -151,10 +159,10 @@ Training was a one-time cost of about $7.60 in rented GPU time: $5.18 for the fi
 
 ## Credits
 
-- Places: [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Tiles: [OpenFreeMap](https://openfreemap.org).
+- Places: [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Tiles: [OpenFreeMap](https://openfreemap.org). Positions of landmarks: Wikipedia.
 - Moods: Langlais and Vaux (2022), [doi 10.4018/ijthi.293201](https://doi.org/10.4018/ijthi.293201), CC BY, adapted.
 - Reviews: Google Local Data 2021, UC San Diego. Li, Shang and McAuley (2022); Yan et al. (2023).
 - The cover that changes while you type was inspired by [ShapeShift](https://github.com/anishfn/shapeshift) by Anish Gupta.
 - Typeface: Gabarito, SIL Open Font License.
 
-The code is under the MIT license. The place data in `static/places` comes from OpenStreetMap and stays under the ODbL.
+The code is under the MIT license. The places, hours and sights in `static/places` come from OpenStreetMap and stay under the ODbL.
