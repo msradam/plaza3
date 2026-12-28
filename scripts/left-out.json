@@ -121,7 +121,8 @@
 		"n10172954431": "Gilder Center, inside the natural history museum",
 		"w25271595": "Independence Hall",
 		"n358275870": "Boston Tea Party - Ships and Museum",
-		"n5525746832": "Liberty Island Bookstore"
+		"n5525746832": "Liberty Island Bookstore",
+		"n2979738790": "Money Museum"
 	},
 	"a hospital, office, studio or hotel": {
 		"n6300339549": "St. Joseph’s Hospital - Lake Shore Cafe",
@@ -143,7 +144,8 @@
 		"w332786629": "Merchants' Exchange Building",
 		"n6385774691": "Booklyn",
 		"n11246804737": "Mana Contemporary",
-		"n4798493527": "Michael Altman Fine Art"
+		"n4798493527": "Michael Altman Fine Art",
+		"n6294287447": "Herb N’ Kitchen"
 	},
 	"something else": {
 		"w284835735": "Steere Herbarium",
@@ -200,7 +202,16 @@
 		"n9553542990": "Cafe 22",
 		"n3497025942": "Joseph Fox Bookshop",
 		"n5272597583": "bookbook",
-		"n10859974139": "Mitchell-Innes & Nash Art Gallery"
+		"n10859974139": "Mitchell-Innes & Nash Art Gallery",
+		"n10859974147": "Cheim & Read",
+		"n3792505152": "FIKA 7th Avenue",
+		"n3792532817": "FIKA 9th Avenue",
+		"n3792513846": "FIKA Grand Central",
+		"n3792524993": "FIKA Tribeca & Chocolate Factory",
+		"n10860703829": "Kasmin Gallery",
+		"n10859974146": "Marlborough Gallery",
+		"n2165069059": "Hollywood Book and Poster Company",
+		"n10860703833": "Kasmin Gallery"
 	},
 	"a second entry for the same place": {
 		"n13028544631": "The Mary Baker Eddy Library For The Betterment Of Mankind",

@@ -20,6 +20,9 @@ export const listen = () => { loadReader().catch(() => {}); loadWords().catch(()
 /** What somebody who typed nothing asked for. */
 export const NOTHING: Asked = { kinds: [], refused: [], areas: [], avoid: [], borough: null, near: false, things: [], without: [], rest: [] };
 
+/** Whether somebody writes that they want to hurt themselves. No errand is an answer to that. Read here in the page, like everything else they type. */
+export const grave = (text: string): boolean => /\b(?:kill(?:ing)? my ?self|suicid(?:e|al)\b(?! squad)|end(?:ing)? (?:my (?:own )?life|it all)|(?:want|wanna|going|ready) (?:to )?die\b(?! (?:of|from|for|laughing))|(?:want to be|wanna be|wish i was|wish i were|better off) dead|dont (?:want to|wanna) (?:live|be alive|exist)(?= ?(?:$|[.,!?]|any ?more))|dont (?:want to|wanna) (?:be here|wake up) any ?more|(?:want to|wanna|going to|gonna) (?:hurt|harm|cut) my ?self|(?:hurting|harming|cutting) my ?self|self harm|no reason to live|unalive)/.test(text.toLowerCase().replace(/['’]/g, '').replace(/[-\s]+/g, ' ').trim());
+
 /** A lean to one mood and nothing else, for when somebody picks it by name. */
 export const only = (mood: Eight): Lean => Object.fromEntries(MOMENT_KEYS.map((m) => [m, m === mood ? 1 : 0])) as Lean;
 

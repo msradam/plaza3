@@ -16,10 +16,11 @@
 
 <script lang="ts">
 	import { doors } from './opening.ts';
-	import { about } from './ui.ts';
+	import { about, access } from './ui.ts';
 	import Cover from './Cover.svelte';
 
-	let { items, now, href }: { items: Item[]; now: Date; href: (item: Item) => string } = $props();
+	/** `ways` says whether there is wheelchair access, where somebody is choosing where to go. */
+	let { items, now, href, ways = false }: { items: Item[]; now: Date; href: (item: Item) => string; ways?: boolean } = $props();
 </script>
 
 <ul>
@@ -29,7 +30,7 @@
 				<Cover {place} {story} />
 				<span class="under">
 				<span class="who">
-					<span><b>{place.name}</b>{about(place)}</span>
+					<span><b>{place.name}</b>{[about(place), ways && access(place)].filter(Boolean).join('. ')}</span>
 					<span class="right">
 						{#if doors(place, now).open !== null}<span>{doors(place, now).says}</span>{/if}
 						{#if story?.example}<span>Made-up example</span>{/if}

@@ -11,7 +11,7 @@
 	import { holds } from '#lib/things.ts';
 	import { pickTry, trying } from '#lib/tries.ts';
 	import {
-		about, arrive, beginning, blank, deal, due, few, followers, headline, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, miles, nearest, openFirst, pairs, planHref, reason, together,
+		about, access, arrive, beginning, blank, deal, due, daily, few, followers, headline, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, miles, nearest, openFirst, pairs, planHref, reason, titled, together,
 		type Draft, type Mine, type Plan
 	} from '#lib/ui.ts';
 	import Card from '#lib/Card.svelte';
@@ -100,12 +100,11 @@
 	const all = $derived(together(mine, approved));
 	const items = (some: (Story | Mine)[]): Item[] => some.flatMap((story) => { const place = places.get(story.place_id); return place ? [{ place, story }] : []; });
 	const feed = $derived(openFirst(items(all), asOf));
-	/** Real places to start with, until there are real notes. */
+	/** Real places to start with, each with something to try. Fewer once there are real notes below them. */
 	const starters = $derived.by(() => {
-		if (!local.every((s) => s.example)) return [];
 		// The server's list stays while it is fresh, so it does not change under somebody's finger.
-		if (given.starters.length && Math.abs(asOf.getTime() - given.now) < 5 * 60_000) return given.starters.flatMap((id) => places.get(id) ?? []);
-		return placesDone ? few(places.values(), asOf) : [];
+		const some = given.starters.length && Math.abs(asOf.getTime() - given.now) < 5 * 60_000 ? given.starters.flatMap((id) => places.get(id) ?? []) : placesDone ? few(places.values(), asOf) : [];
+		return local.every((s) => s.example) ? some : some.slice(0, 3);
 	});
 	const shown = $derived(moment ? feed.filter((x) => x.story?.moment === moment) : feed);
 	/** For a mood with no stories: others that are open now, or any others when none are. */
@@ -170,6 +169,7 @@
 	let reader = $state.raw<Awaited<ReturnType<typeof loadReader>> | null>(null);
 	$effect(() => { if (wish.trim() && !reader) loadReader().then((r) => { reader = r; }, () => {}); });
 	const asks = $derived(reader ? reader.ask(wish, known) : NOTHING);
+	const called = $derived(wish.trim() ? titled(places.values(), wish) : undefined);
 	/** Places by how well they suit the mood. */
 	const order = $derived(want && moods ? suited([...places.keys()], want, moods) : undefined);
 	/** Open ones for the list and the map: the kinds they named first, and nothing they said no to. */
@@ -195,12 +195,14 @@
 	const near = $derived(me ? nearest(places.values(), me, now) : null);
 	/** What to call a list of open places. It is about the hours in it and not the date, since last night's run past midnight. */
 	const listed = (list: Place[], at: Date) => { const guesses = list.filter((p) => doors(p, at).guess).length; return { open: guesses * 2 > list.length ? 'Usually open now' : 'Open now', check: guesses ? check(at) : '' }; };
+	/** What a list says about a place under its name. */
+	const row = (p: Place, at: Date) => [about(p), doors(p, at).says, access(p)].filter(Boolean).join('. ');
 	const nearby = $derived(listed((near?.found ?? []).slice(0, limit).map((x) => x.place), now)), started = $derived(listed(starters, asOf));
 	const nearRows = $derived((near?.found ?? []).slice(0, limit).map(({ place: p, far }): Row => {
 		const s = all.find((x) => x.place_id === p.id);
 		return {
 			id: p.id, href: s ? `${ROOT}?story=${s.id}` : `${ROOT}?place=${p.id}`, paint: look(p.kind, s?.id ?? p.id).paint, kind: p.kind, title: p.name,
-			more: [about(p), [far < 0.1 ? 'Under 0.1 miles' : `${far.toFixed(1)} miles`, doors(p, now).says].join('. '), s ? `“${headline(s)}”${s.example ? ' Made-up example' : ''}` : ''].filter(Boolean)
+			more: [about(p), [far < 0.1 ? 'Under 0.1 miles' : `${far.toFixed(1)} miles`, doors(p, now).says, access(p)].filter(Boolean).join('. '), s ? `“${headline(s)}”${s.example ? ' Made-up example' : ''}` : ''].filter(Boolean)
 		};
 	}));
 	const first = $derived((at.get('leave') === 'joined' || at.get('leave') === 'same') && asked && !('waiting' in asked) ? asked : null);
@@ -356,6 +358,7 @@
 		import('#lib/Nearby.svelte').then((m) => m.warm(), () => {});
 		try {
 			if (!areas.length) await load();
+			if (view === 'home' && !how && called) { await goto(`${ROOT}?place=${called.id}`); return; }
 			// The box has waited for it already when it says that it could not read.
 			if (wish.trim() && !reader && !typed.deaf) reader = await within(8000, loadReader().catch(() => null));
 			if (!areas.length) {
@@ -399,7 +402,7 @@
 		if (view !== 'map') await goto(`${ROOT}?view=map`);
 		show = there.length ? there : [[lng, lat]];
 		picked = null;
-		said = `${name}, ${there.length} ${there.length === 1 ? 'place' : 'places'}`;
+		said = there.length ? `${name}, ${there.length} ${there.length === 1 ? 'place' : 'places'}` : name;
 	}
 	/** Done once the device has said where it is, or that it will not. */
 	function locate(): Promise<void> {
@@ -539,7 +542,7 @@
 				<h1 tabindex="-1" data-focus>A little thing to try. A real place to try it.</h1>
 				<p class="line">{KINDS} around {CITY.name}. No big plan required.</p>
 			</div>
-			<Wish bind:text={wish} areas={known} {mood} busy={dealing} onread={(want, mood, deaf) => (typed = { want, mood, deaf })} onsurprise={surprise} />
+			<Wish bind:text={wish} areas={known} {mood} called={called?.name} busy={dealing} onread={(want, mood, deaf) => (typed = { want, mood, deaf })} onsurprise={surprise} />
 			<div class="also">
 				<a class="pill soft" href="{ROOT}?view=map">Browse the map</a>
 				<Cities />
@@ -555,7 +558,7 @@
 			<section class="fits" aria-labelledby="fits">
 				{#key mood}<h2 id="fits">{listed(fits, now).open}, {MOMENTS[mood].good}</h2>{/key}
 				<p class="quiet">{listed(fits.slice(0, 4), now).check} Our best guess. <a href="/about#guess">How we guess</a></p>
-				<Rows rows={fits.slice(0, 4).map((p) => ({ id: p.id, href: `${ROOT}?place=${p.id}`, paint: MOOD_LOOK[mood].paint, kind: p.kind, title: p.name, more: [`${about(p)}. ${doors(p, now).says}`] }))} />
+				<Rows rows={fits.slice(0, 4).map((p) => ({ id: p.id, href: `${ROOT}?place=${p.id}`, paint: MOOD_LOOK[mood].paint, kind: p.kind, title: p.name, more: [row(p, now)] }))} />
 				<a class="pill soft" href="{ROOT}?view=map{moment ? `&moment=${moment}` : ''}">See them on the map</a>
 			</section>
 		{/if}
@@ -563,7 +566,7 @@
 			<section class="fits" aria-labelledby="starters">
 				<h2 id="starters">{started.open} around {CITY.name}</h2>
 				{#if started.check}<p class="quiet">{started.check}</p>{/if}
-				<Rows rows={starters.map((p) => ({ id: p.id, href: `${ROOT}?place=${p.id}`, paint: look(p.kind, p.id).paint, kind: p.kind, title: p.name, more: [`${about(p)}. ${doors(p, asOf).says}`] }))} />
+				<Rows rows={starters.map((p) => { const name = daily(p, asOf); return { id: p.id, href: `${ROOT}?go=${p.id}&try=${name}`, paint: look(p.kind, p.id).paint, kind: p.kind, title: p.name, more: [trying(name, p)!, row(p, asOf)] }; })} />
 			</section>
 		{/if}
 		{#if local.length}
@@ -623,7 +626,7 @@
 		{/if}
 		{#if keeping.length}
 			{#if going.length}<h2 class="first">Places</h2>{/if}
-			<Feed items={keeping} {now} href={hrefOf} />
+			<Feed items={keeping} {now} href={hrefOf} ways />
 		{:else}
 			<div class="empty"><p>Places you save will be here, on this device only.</p><a class="pill" href={ROOT}>Find a place</a></div>
 		{/if}
@@ -650,7 +653,7 @@
 					{#if near!.found.length > limit}<button class="pill soft" onclick={() => (limit += 20)}>Show more</button>{/if}
 				{:else}
 					{#if near}<a class="pill" href="{ROOT}?view=map">Browse places anyway</a>{/if}
-					<PlaceSearch {places} {areas} label={near ? 'Try another area' : 'Find a place or neighborhood'} onpick={(id) => id && goto(`${ROOT}?place=${id}`)} onarea={area} />
+					<PlaceSearch {places} {areas} {marks} label={near ? 'Try another area' : 'Find a place or neighborhood'} onpick={(id) => id && goto(`${ROOT}?place=${id}`)} onarea={area} />
 					{#if !near && finding !== 'looking'}<button class="pill soft" onclick={() => { locate(); refocus('main [data-focus]'); }}>{finding ? 'Try again' : 'Use my location'}</button>{/if}
 				{/if}
 				<p class="quiet">Your location stays on this device, and is forgotten when you leave.</p>
@@ -658,7 +661,7 @@
 		</div>
 	{:else if view === 'map'}
 		<div class="find">
-			<PlaceSearch {places} {areas} label="Find a place or neighborhood" onpick={(id) => id && goto(`${ROOT}?place=${id}`)} onarea={area} />
+			<PlaceSearch {places} {areas} {marks} label="Find a place or neighborhood" onpick={(id) => id && goto(`${ROOT}?place=${id}`)} onarea={area} />
 			{#if !mood}<Cities view="map" />{/if}
 			{#if mood && fits.length}<p class="lit"><i style:background={MOOD_LOOK[mood].paint}></i>{listed(fits, now).open}, {MOMENTS[mood].good}</p>{/if}
 		</div>

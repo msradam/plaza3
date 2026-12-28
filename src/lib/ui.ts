@@ -39,11 +39,13 @@ export const REASONS = {
 } as const;
 
 export const KINDS: Record<Kind, string> = { book: 'Bookstore', cafe: 'Cafe', library: 'Library', game: 'Game cafe', bar: 'Bar', museum: 'Museum', gallery: 'Gallery', music: 'Record store', chess: 'Outdoors' };
+/** Whether there is a way in without steps, when the map says. */
+export const access = ({ chair }: Pick<Place, 'chair'>): string => (chair ? { yes: 'Wheelchair access', limited: 'Some wheelchair access', no: 'No wheelchair access' }[chair] : '');
 /** What to know before going in, when there is something. */
 export const heads = ({ kind, fee, floor, chair, sort }: Pick<Place, 'kind' | 'fee' | 'floor' | 'chair' | 'sort'>): string => [
 	kind === 'bar' ? 'May be 21 and over.' : fee === 'yes' ? 'Entry costs money.' : fee === 'no' ? 'Free to enter.' : kind === 'museum' || sort === 'Cat cafe' ? 'Entry may cost money.' : '',
 	floor && (floor > 0 ? 'Upstairs.' : 'Downstairs.'),
-	chair && { yes: 'Wheelchair access.', limited: 'Some wheelchair access.', no: 'No wheelchair access.' }[chair]
+	chair && `${access({ chair })}.`
 ].filter(Boolean).join(' ');
 
 /** The sentences of a note, exactly as written, so that one can go on the cover. */
@@ -176,12 +178,33 @@ export function findPlaces(places: Iterable<Place>, query: string, limit = 20): 
 	return [...sorted(exact), ...sorted(close)].slice(0, limit).map((x) => x.p);
 }
 
+/** Words that ask for a kind of place, even when a place is called that: "The Coffee Shop", "Good Bar". */
+const COMMON = new Set('a an and at bagel bakery bar board book books cafe cat club coffee corner day dog espresso gallery game garden good happy home house in jazz library lounge love music pub record room secret shop store sunshine tavern tea the time'.split(' '));
+/** The one place whose whole name this is. */
+export function titled(places: Iterable<Place>, text: string): Place | undefined {
+	const q = plain(text.trim()).replace(/[!?]+$/, ''), words = q.split(/\s+/);
+	if (words.length < 2 || words.every((w) => COMMON.has(w))) return;
+	const found = [...places].filter((p) => plain(p.name) === q);
+	return found.length === 1 ? found[0] : undefined;
+}
+
 /** Neighborhoods whose name starts with what was typed, or has a word that does. When none does, and no place is called that either, each word may have one typo. */
 export function findAreas(areas: Area[], places: Iterable<Place>, query: string, limit = 3): Area[] {
 	const q = plain(query.trim()).replace(/^the /, '');
 	if (q.length < 2) return [];
-	const all = [...places], used = new Set(all.map((p) => p.area)), words = q.split(/\s+/);
-	const like = (is: (name: string) => boolean) => areas.filter(([n, , , , also = []]) => used.has(n) && [n, ...also].some((x) => is(plain(x))));
+	const all = [...places], used = new Set(all.map((p) => p.area));
+	return byName(areas.filter(([n]) => used.has(n)), all, q, limit);
+}
+/** Landmarks by name, in the same way. One that is a place here, such as a museum, is left to the places. */
+export function findMarks(marks: Area[], places: Iterable<Place>, query: string, limit = 3): Area[] {
+	const q = plain(query.trim()).replace(/^the /, '');
+	if (q.length < 3) return [];
+	const all = [...places], bare = (s: string) => plain(s).replace(/^the /, '');
+	return byName(marks.filter(([n, lng, lat, , also = []]) => { const by = all.filter((p) => (p.kind === 'museum' || p.kind === 'library') && miles([lng, lat], p.at) < 0.15).map((p) => bare(p.name)); return ![n, ...also].some((x) => by.some((name) => name.startsWith(bare(x)))); }), all, q, limit);
+}
+function byName(areas: Area[], all: Place[], q: string, limit: number): Area[] {
+	const words = q.split(/\s+/);
+	const like = (is: (name: string) => boolean) => areas.filter(([n, , , , also = []]) => [n, ...also].some((x) => is(plain(x).replace(/^the /, ''))));
 	const exact = like((x) => x.startsWith(q) || x.includes(` ${q}`)), typo = !exact.length && q.length > 3 && !all.some((p) => plain(p.name).includes(q));
 	return (typo ? like((x) => { const has = x.split(/\s+/); return has.length === words.length && words.every((w, i) => w === has[i] || (w.length > 3 && oneOff(w, has[i]))); }) : exact).sort((a, b) => Number(plain(b[0]).startsWith(q)) - Number(plain(a[0]).startsWith(q)) || a[0].localeCompare(b[0])).slice(0, limit);
 }
@@ -382,18 +405,26 @@ export function reason({ place, kind, mood, area, far, missing, spent, things, l
 	const guess = mood && felt ? `${what ? 'Maybe good' : 'Something that may be good'} ${MOMENTS[felt].good}.` : '';
 	const main = [what, where].filter(Boolean).join(what.startsWith('Not') && where ? ', ' : ' ');
 	// A rooftop does for a patio, and it is people who mentioned it.
-	const seen = things.map((k) => (k === 'yard' && !place.out && !place.has?.includes(k) ? 'roof' : k)).filter((k) => place.has?.includes(k)), onMap = things.filter((k) => k !== 'games' && !place.has?.includes(k) && !(k === 'yard' && !place.out));
-	const there = [seen.length && `People have mentioned ${called(seen)}.`, onMap.length && `The map lists ${called(onMap.map((k) => (k === 'yard' ? 'out' : k)))}.`];
+	const seen = things.map((k) => (k === 'yard' && !place.out && !place.has?.includes(k) ? 'roof' : k)).filter((k) => place.has?.includes(k)), onMap = things.filter((k) => k !== 'games' && !(k === 'free' && place.fee !== 'no') && !place.has?.includes(k) && !(k === 'yard' && !place.out));
+	const there = [things.includes('free') && place.kind === 'library' && 'Anybody can walk into a library for free.', seen.length && `People have mentioned ${called(seen)}.`, onMap.length && `The map lists ${called(onMap.map((k) => (k === 'yard' ? 'out' : k)))}.`];
 	return [...sorry, main && `${main[0].toUpperCase()}${main.slice(1)}${missing.length ? ' instead' : ''}.`, ...there, guess].filter(Boolean).join(' ');
 }
 
-/** A few places that are open for a while, one or two of each kind, from all over the city. The same ones for the same moment. */
+/** A number from 0 up to 1 that is the same for a whole day in this city and different on the next. */
+const today = (now: Date, id = 0): number => ((cityTime(now).date / 86_400_000) * 0.618034 + id * 0.414214) % 1;
+/** Something small to try at a place on the front page, the same one all day. Nothing about a patio, which may be cold. */
+export function daily(place: Place, now: Date): string {
+	let r = today(now, Number(place.id.slice(1)) || 0), name = pickTry(place, r);
+	for (let n = 0; n < 20 && /^thing-(?:yard|roof)$/.test(name); n++) name = pickTry(place, (r = (r + 0.37) % 1));
+	return name;
+}
+/** A few places that are open for a while, one or two of each kind, from all over the city. The same ones for the same moment, and others tomorrow. */
 export function few(places: Iterable<Place>, now: Date): Place[] {
 	const open = [...places].filter((p) => !shop(p) && (openLikely(p, now) ?? 0) >= LEFT);
 	const kinds = (['book', 'cafe', 'library', 'museum', 'music', 'bar'] as const).filter((k) => open.some((p) => p.kind === k) && !(k === 'bar' && early(now))), each = kinds.length > 3 ? 1 : 2;
 	return kinds.flatMap((kind) => {
 		const some = open.filter((p) => p.kind === kind);
-		return some.length <= each ? some : Array.from({ length: each }, (_, i) => some[Math.floor(((i + 0.5) * some.length) / each)]);
+		return some.length <= each ? some : Array.from({ length: each }, (_, i) => some[Math.floor(((i + today(now)) * some.length) / each)]);
 	});
 }
 

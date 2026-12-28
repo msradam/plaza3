@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Area, Place } from './data.ts';
-	import { about, findAreas, findPlaces } from './ui.ts';
+	import { about, findAreas, findMarks, findPlaces } from './ui.ts';
 
 	type Props = {
 		places: Map<string, Place>;
@@ -12,8 +12,10 @@
 		/** Leave both out where only a place will do. */
 		areas?: Area[];
 		onarea?: (area: Area) => void;
+		/** Landmarks, which the map can move to like a neighborhood. */
+		marks?: Area[];
 	};
-	let { places, label, value = null, invalid = false, describedby, onpick, areas = [], onarea }: Props = $props();
+	let { places, label, value = null, invalid = false, describedby, onpick, areas = [], onarea, marks = [] }: Props = $props();
 
 	const uid = $props.id();
 	let typed = $state('');
@@ -23,6 +25,7 @@
 	const text = $derived(chosen ? [chosen.name, chosen.street].filter(Boolean).join(', ') : typed);
 	const found = $derived<{ id: string; name: string; more: string; place?: Place; area?: Area }[]>(open && !value ? [
 		...(onarea ? findAreas(areas, places.values(), typed) : []).map((area) => ({ id: `area ${area[0]}`, name: area[0], more: 'Neighborhood', area })),
+		...(onarea ? findMarks(marks, places.values(), typed) : []).map((area) => ({ id: `mark ${area[0]}`, name: area[0], more: 'Landmark', area })),
 		...findPlaces(places.values(), typed).map((place) => ({ id: place.id, name: place.name, more: `${about(place)}${place.street ? `, ${place.street}` : ''}`, place }))
 	] : []);
 

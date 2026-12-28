@@ -348,6 +348,35 @@ test('an open string has both its ends clear of the panel on a short phone', asy
 	await page.getByRole('button', { name: 'Close' }).click();
 	await expect(page.locator('.find')).toBeVisible();
 });
+test('somebody who writes that they want to die is given a number and not an errand', async ({ page }) => {
+	await open(page);
+	await page.locator('#wish').fill('I want to kill myself');
+	await expect(page.getByRole('link', { name: 'Call 988' })).toHaveAttribute('href', 'tel:988');
+	await expect(page.locator('form.wish [role=status]')).toContainText('You can call or text 988 at any hour.');
+	await page.locator('#wish').press('Enter');
+	await page.waitForTimeout(300);
+	await expect(page).not.toHaveURL(/go=/);
+	await page.locator('#wish').fill('a cafe');
+	await expect(page.getByRole('button', { name: 'Find me a place', exact: true })).toBeVisible();
+});
+
+test('a place is opened by its whole name, a landmark is found on the map, and the front page shows things to try', async ({ page }) => {
+	await open(page);
+	expect(await wish(page, 'I have no money')).toMatch(/free/);
+	await page.locator('.step h2 a').click();
+	await expect(page).toHaveURL(/\?place=/);
+	await page.goto('/chicago');
+	await page.locator('#wish').fill('myopic books');
+	await page.getByRole('button', { name: 'Open its page' }).click();
+	await expect(page.getByRole('heading', { name: 'Myopic Books' })).toBeVisible();
+	await page.goto('/chicago');
+	await page.locator('section[aria-labelledby=starters] a').first().click();
+	await expect(page).toHaveURL(/go=.+&try=/);
+	await page.goto('/boston?view=map');
+	await page.getByRole('combobox').fill('fenway park');
+	await expect(page.getByRole('option').first()).toContainText('Landmark');
+});
+
 test('going back to Near me finds the list as long as it was left', async ({ page, context }) => {
 	await context.grantPermissions(['geolocation']);
 	await context.setGeolocation({ latitude: 40.72917, longitude: -73.98713 });

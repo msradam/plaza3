@@ -64,7 +64,7 @@
 		<div class="art"><Art {drawing} /></div>
 	</div>
 	<div class="step">
-		<h2>{place.name}</h2>
+		<h2><a href="{ROOT}?place={place.id}">{place.name}</a></h2>
 		<p>{[pocket ? address || about(place) : about(place), town].filter(Boolean).join(', ')}</p>
 		<p>{hoursOf(place, now).replace(/^Open /, 'Open now, ').replace(/^Opens/, 'Closed now. Opens')}</p>
 		{#if heads(place)}<p>{heads(place)}</p>{/if}
@@ -99,6 +99,7 @@
 	.art :global(svg) { position: absolute; inset: 0; }
 	.step { align-self: end; padding: 24px; border-radius: 30px; background: #fff; }
 	h2 { margin-bottom: 6px; }
+	h2 a { text-decoration-thickness: 2px; text-underline-offset: 4px; }
 	.step .pill { width: 100%; margin-top: 10px; }
 	h2 ~ a.pill:first-of-type { margin-top: 20px; }
 	.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

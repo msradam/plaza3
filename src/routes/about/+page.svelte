@@ -22,6 +22,8 @@
 	<p>Press “Surprise me” and plaza³ picks a place in your city that is open now, with something small to try there. We wrote the suggestions. Nobody checks whether you did them. It knows {CITIES.length} cities: {new Intl.ListFormat('en', { type: 'conjunction' }).format(CITIES.map((c) => c.name.replace(' and ', ' with ')))}. If you go, you can leave a note for the next person.</p>
 	<p>When somebody follows a note, has the same kind of moment in another place and writes about it, a string joins the two notes on the map. Notes marked “Made-up example” were invented by plaza³ to show what a note looks like, and they never get a string.</p>
 
+	<p>plaza³ is made by one person, <a href="https://github.com/msradam">msradam</a>. The <a href="https://github.com/msradam/plaza3">code is open</a>.</p>
+
 	<h2 id="guess">How we guess your mood</h2>
 	<p>When you type what you are in the mood for, a list of about three thousand words is loaded into the page and adds up which of eight moods your words lean to. It is simple counting. It can be wrong, and you can press the other mood when two are close. The words you type are never sent anywhere.</p>
 	<p>The places have moods too. For those we trained an open 0.8B model, once and offline. It learned from the average scores that two larger open models, Gemma and Muse, gave to public reviews from 2021. Then it read reviews of about 2,300 of our cafés, bookshops, libraries and game cafés, and we kept only the averages. Bars, museums, galleries and record shops have no moods yet. It never sees what you type. No review text is on this site, and no model runs here. When a mood has no good match we pick from everything that is open.</p>

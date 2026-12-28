@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import raw from './words.json' with { type: 'json' };
 import { lean } from './read.ts';
-import { CALM, only, settle, suited, type Lean, type Words } from './mood.ts';
+import { CALM, only, settle, suited, type Lean, type Words, grave } from './mood.ts';
 
 const words = raw as unknown as Words;
 const at = (much: Partial<Lean>): Lean => ({ ...only('equalizer'), equalizer: 0, ...much });
@@ -38,4 +38,9 @@ test('places are ordered by what sets them apart', () => {
 	const moods = { keys: words.keys, places: { a: [90, 10, 0, 0, 0, 0, 0, 0], b: [90, 60, 0, 0, 0, 0, 0, 0], c: [20, 20, 0, 0, 0, 0, 0, 0] } };
 	assert.equal(suited(['a', 'b', 'c', 'none'], only(words.keys[1]), moods)[0], 'b');
 	assert.equal(suited(['a', 'b', 'c', 'none'], only(words.keys[1]), moods).length, 3);
+});
+
+test('somebody who may hurt themselves is told apart from somebody dying for a coffee', () => {
+	for (const text of ['kill myself', 'I want to kill myself', 'I’m suicidal', 'I wanna die', 'i dont want to live anymore', 'I don’t want to be alive', 'want to end my life', 'self-harm', 'better off dead', 'I want to hurt myself']) assert.ok(grave(text), text);
+	for (const text of ['dying for a coffee', 'coffee to die for', 'I want to die of laughter', 'kill some time', 'killer cocktails', 'I don’t want to live in Brooklyn', 'a bar, I hurt myself running', 'a place to end my day', 'Suicide Squad comics', 'dead tired', 'I don’t want to be here']) assert.ok(!grave(text), text);
 });

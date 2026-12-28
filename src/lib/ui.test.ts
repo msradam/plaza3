@@ -7,8 +7,8 @@ import { asking } from './asks.ts';
 import { pickTry, TRIES, trying } from './tries.ts';
 import { cityAt, visit } from './city.ts';
 import { openNow } from './opening.ts';
-import { beginning, deal, due, few, findAreas, followers, miles, reason, nearest, oneOff, pairs, planHref, sentences, together, when, type Plan } from './ui.ts';
-import { around, arrive, blank, findPlaces, hasContact, headline, KINDS, look, MOOD_LOOK, openFirst, recent, string, type Mine } from './ui.ts';
+import { beginning, deal, due, daily, few, findAreas, findMarks, followers, miles, reason, nearest, oneOff, pairs, planHref, sentences, together, when, type Plan } from './ui.ts';
+import { around, arrive, blank, findPlaces, hasContact, headline, KINDS, look, MOOD_LOOK, openFirst, recent, string, titled, type Mine } from './ui.ts';
 
 test('around finds the phrase, or leaves the words whole', () => {
 	assert.deepEqual(around('We sat. We laughed.', 'We laughed'), ['We sat. ', 'We laughed', '.']);
@@ -167,6 +167,14 @@ test('neighborhoods are found by the start of a word, if they have places', () =
 	assert.deepEqual(['Astroia', 'Eats Village', 'Astorias bar', 'Vilage'].map((q) => names(q).join()), ['Astoria', 'East Village', '', ''], 'one typo in each word');
 	assert.deepEqual(findAreas(areas, [...all, { name: 'Astria Books', area: 'Astoria' } as Place], 'astria'), [], 'a place called that comes first');
 });
+test('landmarks are found by name, unless the place itself is here, and so is a place by its whole name', () => {
+	const marks = [['The Space Needle', 0, 0, '', ['Needle']], ['Boston Common', 0, 0, '', ['The Common']], ['The Whitney Museum', 0, 0]] as Area[];
+	const all = ['Whitney Museum of American Art', 'Common Ground', 'The Coffee Shop', 'Joe’s Two', 'Twin Cafe', 'Twin Cafe'].map((name, i) => ({ name, at: [0, 0], kind: i ? 'cafe' : 'museum' })) as unknown as Place[];
+	all.push({ name: 'Boston Common Coffee', at: [0, 1] } as Place);
+	const marked = (q: string) => findMarks(marks, all, q).map((x) => x[0]).join();
+	assert.deepEqual(['space nee', 'Space Neddle', 'the common', 'whitney', 'zz'].map(marked), ['The Space Needle', 'The Space Needle', 'Boston Common', '', '']);
+	assert.deepEqual(['joes two', 'Common Ground!', 'the coffee shop', 'twin cafe', 'common'].map((q) => titled(all, q)?.name ?? ''), ['Joe’s Two', 'Common Ground', '', '', '']);
+});
 test('followers come oldest first, through every step, even in a loop', () => {
 	const s = (id: string, joins: string | null, created_at: string) => ({ id, joins, created_at });
 	const all = [s('d', 'b', '4'), s('c', 'a', '3'), s('b', 'a', '2'), s('x', null, '1'), s('a', null, '1')];
@@ -199,7 +207,11 @@ test('a few places to start with are open, spread out and of each kind', () => {
 	const make = (id: string, kind: string, hours?: string) => ({ id, name: id, kind, at: [-74, 40.7], hours }) as never;
 	const open = 'Mo-Su 08:00-22:00', monday = new Date('2026-12-21T14:00:00-05:00');
 	const all = [make('shut', 'book', 'Mo-Su 02:00-03:00'), make('book', 'book', open), ...Array.from({ length: 8 }, (_, i) => make(`cafe${i}`, 'cafe', open)), make('unsure', 'library')];
-	assert.deepEqual(few(all, monday).map((p) => p.id), ['book', 'cafe2', 'cafe6']);
+	const day = (n: number) => few(all, new Date(monday.getTime() + n * 86_400_000)).map((p) => p.id);
+	assert.deepEqual([day(0).length, day(0)[0], day(0).join()], [3, 'book', few(all, new Date(monday.getTime() + 60_000)).map((p) => p.id).join()]);
+	assert.ok(new Set([0, 1, 2, 3, 4].map((n) => day(n).join())).size > 2, 'others on other days');
+	const cat = { id: 'n12', kind: 'cafe', has: ['yard'] } as Place, tries = [0, 1, 2, 3, 4, 5].map((n) => daily(cat, new Date(monday.getTime() + n * 86_400_000)));
+	assert.ok(tries.every((t) => trying(t, cat) && t !== 'thing-yard') && new Set(tries).size > 2 && daily(cat, monday) === tries[0]);
 });
 
 test('hours follow the clock of the city, and links stay in it', () => {
