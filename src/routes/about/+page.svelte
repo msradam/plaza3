@@ -6,7 +6,7 @@
 
 <svelte:head>
 	<title>About, plaza³</title>
-	<meta name="description" content="How plaza³ (plaza cubed) works, what is stored, the eight moments and where the data comes from." />
+	<meta name="description" content="How plaza³ (plaza cubed) works, what is stored, the eight moods and where the data comes from." />
 	<meta property="og:title" content="About plaza³" />
 	<meta property="og:description" content="How it works, what is stored, and where the data comes from." />
 	<meta property="og:url" content="{page.url.origin}/about" />
@@ -47,7 +47,7 @@
 	<p>Every note has “Ask us to remove this” under it, for whoever wrote it, the place, or anybody described in it. A person reads each request. The note stays up until they do.</p>
 
 	<h2>Opening times</h2>
-	<p>Opening times come from OpenStreetMap and may be out of date. When nobody has checked them or changed the map entry for two years, the card says how old they are. When we cannot read them, we say that we are not sure, and we never send you there by surprise. On a public holiday we go by the usual hours, leave out libraries and places that say they close, and ask you to check first.</p>
+	<p>Opening times come from OpenStreetMap and may be out of date. When nobody has checked them or changed the map entry for two years, the card says how old they are. When we cannot read them, we say that we are not sure, we never send you there by surprise, and we offer no times for later. On a public holiday we go by the usual hours, leave out libraries and places that say they close, and ask you to check first.</p>
 
 	<h2>The eight moods</h2>
 	<table>
@@ -56,7 +56,7 @@
 			{#each MOMENT_KEYS as m (m)}<tr><th scope="row">{MOMENTS[m].wants}</th><td>{MOMENTS[m].says}</td><td>{MOMENTS[m].paper}</td></tr>{/each}
 		</tbody>
 	</table>
-	<p>From Langlais and Vaux (2022), <a href="https://doi.org/10.4018/ijthi.293201">doi 10.4018/ijthi.293201</a>, CC BY. Our version is adapted and has not been tested on places.</p>
+	<p>They come from a study by <a href="https://doi.org/10.4018/ijthi.293201">Langlais and Vaux (2022)</a>, CC BY. The study found nine traits of a third place and tested them on four social networks: Facebook, Snapchat, Instagram and Twitter. It did not test cafes. We borrowed eight of the nine and wrote our own questions for cafes and shops. Nobody has tested those on places, so take them as a playful way to choose.</p>
 
 	<h2>Sources</h2>
 	<ul>

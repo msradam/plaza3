@@ -58,11 +58,13 @@
 	let dealt = $state.raw<string[]>([]), tried: string[] = [];
 	/** Why the last place was dealt, when what they asked for had a part in it. */
 	let because = $state.raw<{ place: string; says: string; paint?: string } | null>(null);
+	/** How it was picked, in counts. */
+	let count = $state.raw<{ place: string; says: string; guess: boolean } | null>(null);
 	// A phone may throw a tab away and load it again. What was asked for is still there then, in this tab only.
 	snapshot({
 		id: 'wish',
-		capture: () => ({ wish, typed, dealt, tried, because, close, chip }),
-		restore: (was) => { chip = was.chip; if (!wish && !dealt.length) ({ wish, typed, dealt, tried = [], because, close = false } = was); }
+		capture: () => ({ wish, typed, dealt, tried, because, count, close, chip }),
+		restore: (was) => { chip = was.chip; if (!wish && !dealt.length) ({ wish, typed, dealt, tried = [], because, count = null, close = false } = was); }
 	});
 	/** True when nothing was left after what they said no to. */
 	let picky = $state(false);
@@ -380,10 +382,10 @@
 	/** True after "Nearby", so "Try another place" stays near them too. */
 	let close = false, turn = 0, pending = '', since = 0;
 	/** Deals a place that is surely open, and something small to try there. Nothing about it is sent anywhere. */
-	async function surprise(how?: boolean) {
+	async function surprise(choice?: boolean) {
 		// A mood chosen while they wait changes the address, and they are still on the same page.
 		const where = () => { const u = new URL(page.url.href); u.searchParams.delete('moment'); return u.href; };
-		const here = where(), nearby = how ?? close;
+		const here = where(), nearby = choice ?? close;
 		if (dealing && pending === here) return;
 		const mine = ++turn;
 		pending = here;
@@ -404,7 +406,7 @@
 			// The device is asked where it is only when they pressed Nearby, or wrote that they want somewhere near.
 			const near = nearby || (asks.near && !asks.areas.length && !asks.borough);
 			// They may have walked on since. "Try another place" does not ask again after no answer, which would hold it up each time.
-			if (near && (how !== undefined || (!finding && (!me || Date.now() - since > 5 * 60_000)))) await locate();
+			if (near && (choice !== undefined || (!finding && (!me || Date.now() - since > 5 * 60_000)))) await locate();
 			// They may have chosen a mood while the device was looking.
 			if (want && !moods) await needMoods();
 			// Whoever has gone to another page meanwhile is left there.
@@ -417,6 +419,9 @@
 			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this ${scope}.` : `We do not know where you are, so this ${scope}.`) : strange && !(close && from) ? `We do not know where “${strange}” is, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain ? 'Not sure what that means, but here is somewhere.' : from && rough ? ROUGH : '';
 			const says = found ? [lost, found.missing.length && isHoliday(new Date()) && 'It’s a holiday.', reason(found, { ...wants, city: CITY.name, rough, has: new Set([...places.values()].map((p) => p.kind)) })].filter(Boolean).join(' ') : '';
 			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined } : null;
+			count = null;
+			// Something extra, so the card does not wait for it.
+			if (found) import('#lib/how.ts').then(({ how }) => { count = { place: found.place.id, says: how(found, CITY.name, wants), guess: found.mood }; }, () => {});
 			// The word list may have come since, so only the first card says it did not.
 			if (typed.deaf) typed = { ...typed, deaf: false };
 			// Only when something they said no to is what is open.
@@ -730,8 +735,9 @@
 		{#key `${card.href} ${at.has('card')}`}
 			<Card
 				{place} text={card.text} label={!card.story && because?.place === place.id ? because.says : card.label} by={card.by} seed={card.story ?? card.id}
+				how={!card.story && count?.place === place.id ? count : undefined}
 				tint={!card.story && because?.place === place.id ? because.paint : undefined} rolled={!card.story} pocket={at.has('card') && (!looked || plans.some((p) => p.id === card.id))} {now} kept={planKept}
-				planned={plans.some((p) => p.id === card.id)} got={plans.some((p) => p.id === card.id && +now - p.at < 5 * 60_000)} town={dealt.includes(place.id) ? '' : town()} back={card.story ? `${ROOT}?story=${card.story}` : ROOT} card={`${card.href}&card=1`} href={card.href}
+				planned={plans.some((p) => p.id === card.id)} on={plans.find((p) => p.id === card.id)?.on} onpick={(on) => { const plan = plans.find((p) => p.id === card.id); if (plan) change(plan, { on }); }} got={plans.some((p) => p.id === card.id && +now - p.at < 5 * 60_000)} town={dealt.includes(place.id) ? '' : town()} back={card.story ? `${ROOT}?story=${card.story}` : ROOT} card={`${card.href}&card=1`} href={card.href}
 				onback={back} onplan={take} onfinish={() => finish(card.id)} onanother={() => surprise()} onshare={() => share(card.href, `${card.text} ${place.name}`, place)}
 			/>
 		{/key}

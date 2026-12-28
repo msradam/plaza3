@@ -9,10 +9,12 @@ import { ask } from '../src/lib/ask.ts';
 import { CITIES, visit } from '../src/lib/city.ts';
 import type { Area, Kind, Place } from '../src/lib/data.ts';
 import { suited, only, type Moods } from '../src/lib/mood.ts';
-import { cityTime, openFor } from '../src/lib/opening.ts';
+import { cityTime, openFor, openNow } from '../src/lib/opening.ts';
 import { holds } from '../src/lib/things.ts';
 import { trying } from '../src/lib/tries.ts';
-import { deal, miles, reason } from '../src/lib/ui.ts';
+import { times } from '../src/lib/when.ts';
+import { how } from '../src/lib/how.ts';
+import { deal, miles, reason, type Step } from '../src/lib/ui.ts';
 
 const ASKED = ['', 'coffee', 'a library', 'chess', 'not a cafe', 'I dont want a cafe', 'books, no coffee', 'anywhere but a library', 'a bar', 'a museum', 'records', 'sober', 'a fireplace', 'a bar with a pool table', 'no cats', 'coffee outside', 'a wheelchair accessible library', 'no cafes, bars or museums', 'a pool table', 'a cat and a fireplace', 'an art gallery'];
 const KIND: Record<Kind, RegExp> = { book: /bookstore/, cafe: /cafe(?<!game cafe)/, library: /librar/, game: /game cafe/, bar: /\bbars?\b/, museum: /museum/, gallery: /galler/, music: /record store/, chess: /chess/ };
@@ -106,4 +108,68 @@ test('first cards in a week: where the thing to try comes from', () => {
 	const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
 	console.log('cities weighted equally:', Object.fromEntries([...Object.entries(share), ...Object.entries(talk)].map(([k, a]) => [k, +mean(a).toFixed(1)])));
 	if (!process.env.CITY) assert.ok(mean(share.place) + mean(share.sight) >= 50);
+});
+
+test('the counts under "How this was picked" are the real ones', () => {
+	let cards = 0, counts = 0, wrong = 0;
+	const seen = new Set<string>();
+	for (const { slug, name: city } of CITIES.filter((c) => !process.env.CITY || c.slug === process.env.CITY)) {
+		visit(slug);
+		seed = 5;
+		const { areas, places } = read(slug) as { areas: Area[]; places: Place[] }, moods = read(`${slug}-moods`) as Moods, order = suited(places.map((p) => p.id), only('playful_mood'), moods), half = order.slice(0, Math.ceil(order.length / 2));
+		for (let i = 0; i < 240; i++) {
+			const now = new Date(Date.UTC(2027, 0, 4, 12) + ((i * 11) % 168) * 3_600_000), area = i % 3 === 1 ? areas[(i * 7) % areas.length] : undefined, from = i % 3 === 2 ? places[(i * 131) % places.length].at : null;
+			const wants = ask(`${ASKED[i % ASKED.length]}${area ? ` in ${area[0]}` : slug === 'nyc' && i % 5 === 0 ? ' in Brooklyn' : ''}`, areas), mood = i % 2 ? ('playful_mood' as const) : null, not: string[] = [];
+			for (let again = 0; again < 3; again++) {
+				const got = deal(places, now, { ...wants, mood, order: mood ? order : undefined, from, not, random });
+				if (!got) break;
+				cards++;
+				// Counted here from the places alone, and not from what the dealer keeps.
+				const near = (p: Place) => (wants.areas.length ? wants.areas.map((a) => ({ name: a[0], far: miles([a[1], a[2]], p.at) })) : from ? [{ name: '', far: miles(from, p.at) }] : []).sort((a, b) => a.far - b.far)[0];
+				const stay = (p: Place) => openFor(p.hours, now)! - (wants.areas.length || !from ? 0 : Math.min(near(p).far, 2) * 25), told = not.map((id) => places.find((p) => p.id === id)!.name);
+				const test = (what: Step['what'], as: Step['as']): ((p: Place, i: number, all: Place[]) => boolean) => ({
+					all: () => true, open: (p: Place) => (openFor(p.hours, now) ?? 0) >= 45, shop: (p: Place) => p.kind !== 'chess' && (p.kind === 'bar' || !/\b(market|juice|deli)\b/i.test(p.name)),
+					no: (p: Place) => !wants.refused.includes(p.kind) && !wants.without.some((k) => holds(p, k)) && !(wants.avoid.length && (!p.area || wants.avoid.includes(p.area))), borough: (p: Place) => wants.borough!.areas.includes(p.area ?? ''),
+					walk: (p: Place) => stay(p) >= 45, dry: (p: Place) => p.kind !== 'bar', chair: (p: Place) => (as ? p.chair === 'yes' : p.chair !== 'no'), kind: (p: Place) => wants.kinds.includes(p.kind), games: (p: Place) => !!p.has?.includes('games') && ['cafe', 'bar', 'library', 'game', 'chess'].includes(p.kind),
+					things: (p: Place) => { const n = wants.things.filter((k) => holds(p, k)).length; return as ? n === wants.things.length : n === got.things.length; }, fresh: (p: Place) => !not.includes(p.id), again: (p: Place) => p.id !== not.at(-1),
+					near: (p: Place) => near(p).far <= Number(as), long: (p: Place) => stay(p) >= 90, mood: (p: Place) => half.includes(p.id), inside: (p: Place) => (as ? near(p).far <= 0.4 : p.area === near(p).name && near(p).far <= 1),
+					nearest: (p: Place, _: number, all: Place[]) => near(p).far === Math.min(...all.map((x) => near(x).far)), best: (p: Place, _: number, all: Place[]) => all.filter((x) => order.indexOf(x.id) < order.indexOf(p.id)).length < 8, drawn: (p: Place) => p.kind === as, branch: (p: Place) => !told.includes(p.name)
+				})[what];
+				let left = places;
+				for (const { what, n, as } of got.steps) { left = left.filter(test(what, as)); counts++; seen.add(what); if (left.length !== n) { wrong++; console.log(slug, i, what, as, 'said', n, 'counted', left.length); } }
+				if (!left.includes(got.place)) { wrong++; console.log(slug, i, got.place.name, 'is not among those left'); }
+				if (got.mood !== got.steps.some((s) => s.what === 'mood') && got.mood && !left.every((p) => half.includes(p.id))) wrong++;
+				const says = how(got, city, wants);
+				assert.match(says, /^[\d,]+ places in .+\. One drawn\.$/);
+				assert.doesNotMatch(says, /undefined|null| {2}|\bin \./);
+				not.push(got.place.id);
+			}
+		}
+	}
+	console.log(`${cards} cards, ${counts} counts, ${wrong} wrong, steps seen: ${[...seen].join(', ')}`);
+	assert.ok(cards > 500 && wrong === 0);
+});
+
+test('no time is offered when a place is closed, or closes within 45 minutes', () => {
+	let offered = 0, some = 0, all = 0;
+	for (const { slug } of CITIES.filter((c) => !process.env.CITY || c.slug === process.env.CITY)) {
+		visit(slug);
+		const { places } = read(slug) as { places: Place[] };
+		for (const [i, p] of places.filter((_, i) => i % 4 === 0).entries()) {
+			// Every hour of the week comes up, New Year's Day and the week around the change of the clocks too.
+			const now = new Date(Date.UTC(2027, 0, i % 3 === 2 ? 71 : i % 3 ? 1 : 4, 5) + ((i * 37) % 168) * 3_600_000 + ((i * 7) % 60) * 60_000), { today, later } = times(p, now);
+			all++;
+			if (today.length || later.length) some++;
+			assert.ok(today.length <= 3 && later.length <= 3);
+			for (const t of [...today, ...later]) {
+				offered++;
+				const left = openFor(p.hours, new Date(t.at));
+				assert.ok(left !== null && left >= 45, `${slug} ${p.name} ${p.hours} at ${new Date(t.at).toISOString()}: ${left}`);
+				assert.equal(openNow(p.hours, new Date(t.at + 44 * 60_000)), true);
+				assert.ok(t.at - +now >= 3_600_000);
+			}
+		}
+	}
+	console.log(`${offered} times offered at ${some} of ${all} places`);
+	assert.ok(offered > 250);
 });

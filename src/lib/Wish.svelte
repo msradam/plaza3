@@ -7,6 +7,7 @@
 	import { CALM, listen, loadReader, loadWords, only, settle, type Lean } from './mood.ts';
 	import { MOMENTS, type Eight } from './moments.ts';
 	import { within, type Area, type Place } from './data.ts';
+	import { SHOW, show } from './show.ts';
 	import { MOOD_LOOK } from './ui.ts';
 	import Art from './Art.svelte';
 
@@ -43,7 +44,11 @@
 	// app.html holds a press that came before this could hear it.
 	onMount(() => { document.documentElement.dataset.ready = ''; const held = form?.dataset.waiting; if (held !== undefined) { delete form!.dataset.waiting; form!.requestSubmit(held ? nearby : null); } });
 	onDestroy(() => { clearTimeout(pause); clearTimeout(wait); });
-	const { paint, drawing } = $derived(mood ? MOOD_LOOK[mood] : { paint: '#ff6a45', drawing: 'seats' as const });
+	/** What the box is typing by itself. It is never in the real box. */
+	let shown = $state.raw<Parameters<Parameters<typeof show>[0]>[0]>(null);
+	const cover = $derived(shown ? shown.mood : mood);
+	onMount(() => { if (!text && !mood && !prefersReducedMotion.current) return show((now) => { shown = now; }); });
+	const { paint, drawing } = $derived(cover ? MOOD_LOOK[cover] : { paint: '#ff6a45', drawing: 'seats' as const });
 
 	/** Half a word can look like another one, so a word is read once it ends, or once they stop. */
 	const typing = () => { clearTimeout(pause); const half = heavy || /[\p{L}\p{M}\p{N}]$/u.test(text); pause = setTimeout(() => read(half), half ? 500 : 120); };
@@ -88,15 +93,16 @@
 </script>
 
 <!-- Without scripts this asks the server to deal a place. The box has no name, so its words are never sent. -->
-<form class="wish" action={ROOT} style:background={paint} onsubmit={submit} bind:this={form}>
+<form class={['wish', { shown }]} action={ROOT} style:background={paint} onsubmit={submit} bind:this={form}>
 	<input type="hidden" name="go" value="surprise" />
 	<label for="wish">What are you in the mood for?</label>
 	<textarea
-		id="wish" rows="2" maxlength="240" enterkeyhint="go" dir="auto" autocomplete="off" placeholder="Somewhere quiet, but not lonely" aria-describedby="wish-note" bind:value={text}
+		id="wish" rows="2" maxlength="240" enterkeyhint="go" dir="auto" autocomplete="off" placeholder={SHOW[0][0]} aria-describedby="wish-note" bind:value={text}
 		onfocus={listen}
 		oninput={typing}
 		onkeydown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
 	></textarea>
+	{#if shown}<p class="ghost" aria-hidden="true">{shown.text}</p>{/if}
 	<div class="art">
 		{#key drawing}<div in:fade={{ duration: prefersReducedMotion.current ? 0 : 220 }}><Art {drawing} /></div>{/key}
 	</div>
@@ -123,9 +129,13 @@
 <style>
 	.wish { display: grid; grid-template-rows: auto auto minmax(150px, 1fr) auto; min-height: 480px; padding: 24px 24px 20px; border-radius: 34px; overflow: hidden; transition: background-color 220ms; }
 	label { font-weight: 700; }
-	textarea { width: 100%; margin-top: 10px; padding: 0; border: 0; border-radius: 10px; background: none; font-size: clamp(32px, 3.3vw - 8px, 44px); font-weight: 750; line-height: 1.04; letter-spacing: -0.03em; resize: none; field-sizing: content; min-height: 2.2em; max-height: 4.2em; caret-color: var(--ink); }
+	textarea, .ghost { grid-area: 2 / 1; margin-top: 10px; font-size: clamp(32px, 3.3vw - 8px, 44px); font-weight: 750; line-height: 1.04; letter-spacing: -0.03em; }
+	/* Over the box and as if it were not there: it takes no room and no taps. */
+	.ghost { height: 0; pointer-events: none; }
+	textarea { width: 100%; padding: 0; border: 0; border-radius: 10px; background: none; resize: none; field-sizing: content; min-height: 2.2em; max-height: 4.2em; caret-color: var(--ink); }
 	textarea:focus-visible { outline-offset: 8px; }
 	textarea::placeholder { color: var(--ink); opacity: 0.72; }
+	.shown textarea::placeholder { opacity: 0; }
 	.art { position: relative; min-height: 0; }
 	.art > div { position: absolute; inset: 0; }
 	.foot { position: relative; display: grid; gap: 8px; margin-top: 12px; }

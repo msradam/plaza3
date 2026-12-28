@@ -25,7 +25,12 @@
 		pocket: boolean;
 		/** The city, when somebody was sent this card. Empty when it was dealt here. */
 		town: string;
+		/** How it was picked, in counts, when it was dealt here. `guess` is true when a mood had a part. */
+		how?: { says: string; guess: boolean };
 		planned: boolean;
+		/** The time they picked for it, and what to do when they pick one. */
+		on?: number;
+		onpick: (at: number | undefined) => void;
 		/** They took it along just now. A plan they come back to days later is not news. */
 		got: boolean;
 		/** False when this browser cannot remember it past this visit. */
@@ -41,7 +46,7 @@
 		onanother: () => void;
 		onshare: () => Promise<boolean>;
 	};
-	let { place, text, label, by, seed, tint, rolled, pocket, town, planned, got, kept, now, back, card, href, onback, onplan, onfinish, onanother, onshare }: Props = $props();
+	let { place, text, label, by, seed, tint, rolled, pocket, town, how, planned, on, onpick, got, kept, now, back, card, href, onback, onplan, onfinish, onanother, onshare }: Props = $props();
 	const { paint, drawing } = $derived(look(place.kind, seed, tint));
 	const open = $derived(doors(place, now).open);
 	/** Where to look, when the sight close by is what this is about. */
@@ -75,6 +80,7 @@
 		{#if place.has}<p class="told">{mentioned(place, place.has.filter((k) => THINGS[k]?.try === text))}</p>{/if}
 		{#if pocket}
 			<a class={['pill', { soft: open === false }]} href={directions(place)} target="_blank" rel="noopener" onclick={() => { if (!planned) onplan(); }}>Get directions</a>
+			{#if planned}{#await import('./When.svelte') then { default: When }}<When {place} text={seed.includes('@') ? text : 'Something from a note on plaza³'} seed={seed.split('@')[0]} link={new URL(href, location.href).href} {now} {on} {onpick} />{:catch}<!-- The plan is fine without a time. -->{/await}{/if}
 			<a class="pill soft" href={ROOT}>Back to plaza³</a>
 			<p class="easy">You can change your mind.</p>
 			<div role="status">{#if planned}<p class="quiet">{kept ? 'This device keeps the plan until you finish with it.' : 'This browser cannot keep the plan after you leave.'}</p>{/if}</div>
@@ -86,6 +92,13 @@
 				<button class="pill soft js" onclick={onanother}>Try another place</button>
 			</div>
 			<p class="easy">Nothing to prove. Looking around counts, too.</p>
+			{#if how}
+				<details>
+					<summary>How this was picked</summary>
+					<p>{how.says}</p>
+					{#if how.guess}<p>The mood is a guess. A small model we trained read reviews up to 2021, once. <a href="/about#guess">How we guess</a></p>{/if}
+				</details>
+			{/if}
 		{/if}
 	</div>
 </div>
@@ -104,6 +117,8 @@
 	.art { position: relative; }
 	.art :global(svg) { position: absolute; inset: 0; }
 	.step { align-self: end; padding: 24px; border-radius: 30px; background: #fff; }
+	/* It grows when they pick a time, and what they are about to press stays where it is. */
+	.pocket .step { align-self: start; }
 	h2 { margin-bottom: 6px; }
 	h2 a { text-decoration-thickness: 2px; text-underline-offset: 4px; }
 	.step .pill { width: 100%; margin-top: 10px; }
@@ -116,6 +131,9 @@
 	@media (scripting: none) { .two { grid-template-columns: 1fr; } }
 	.told { margin-top: 10px; }
 	.easy { text-wrap: balance; margin-top: 16px; font-weight: 600; }
+	details { margin-top: 8px; }
+	summary { display: flex; align-items: center; width: fit-content; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+	details p + p { margin-top: 8px; }
 	.quiet { margin-top: 4px; color: var(--quiet); }
 	@media (max-width: 899px) {
 		.card { grid-template: auto 1fr auto / minmax(0, 1fr); gap: 0; }

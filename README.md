@@ -27,7 +27,8 @@ No account, no ratings, no tracking. Built on AWS Amplify Gen 3 with the `aws-am
 - **Bars** say that they may be 21 and over, and between five in the morning and five in the afternoon nobody is sent to one without asking. **Museums** say that entry may cost money, unless the map knows. **Outdoor chess tables** are only on the map, since nobody lists their hours.
 - **Seven cities**, each at its own address, such as `/la`. Opening hours follow that city's clock. A link to a place opens in the right city, and Near me says when you are closer to another one.
 - **The little models** are drawn by `node scripts/sprites.ts` from shapes in that file, into small pixel sheets. The site plays them as pictures, so there is no 3D library to download. They move for about five seconds, or when pointed at, and stay still for people who ask their device for less motion.
-- **Little plans** stay on your device until you finish with them.
+- **How this was picked** is under every card dealt to you: how many places there were, how many were left after each thing that had a part, and that one was drawn. The counts come from the dealer itself (`deal()` in `src/lib/ui.ts`), and `tests/week.test.ts` counts them again on its own.
+- **Little plans** stay on your device until you finish with them. Pick a later time and the browser makes a calendar file with a reminder half an hour before. Times are only offered when we can read the hours and the place stays open for at least 45 minutes more. Nothing is sent anywhere.
 - **Shared links** have a picture with the suggestion and the place in it. The server draws it with `src/lib/server/picture.ts`, from the same models and letters, and only from words that are already in this repository.
 - **Notes** are one or two sentences. A person checks each one before it is public.
 - **Strings** on the map join two real notes when one followed the other to the same kind of moment in a second place. Made-up examples say so and never get a string.
@@ -113,7 +114,9 @@ Real phones and screen readers have not been tested yet, and WebKit is close to 
 
 ## The mood model
 
-The eight moods come from a study of third places by Langlais and Vaux (2022). Two different things read them, and only the first one runs on the site.
+The eight moods come from a study by [Langlais and Vaux (2022)](https://doi.org/10.4018/ijthi.293201). It found nine traits of a third place and tested its scale on four social networks: Facebook, Snapchat, Instagram and Twitter. It did not test cafes. We borrowed eight of the nine and wrote our own questions for cafes and shops ([`classifier/dimensions.json`](classifier/dimensions.json)). Nobody has tested those on places.
+
+Two different things read the moods, and only the first one runs on the site.
 
 1. **What you type** is read in your browser with a list of 3,000 words and word pairs. It is counting, not a neural network.
 2. **What suits a place** was worked out once, offline. We trained an open 0.8B model ([Intern-Decision-0.8B](https://huggingface.co/internlm/Intern-Decision-0.8B)) on public reviews of New York places, from a collection made in 2021. Gemma 4 31B and Muse Glimmer 1.5 30B, two larger open models, scored 11,125 reviews, and the small model learned from their average. It then read at least ten reviews for each of 2,510 places in the seven cities, and 2,294 places on the site today have moods from it. The site holds only the averages, 100 KB in all.
