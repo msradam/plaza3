@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import type { Place } from './data.ts';
-import { closest, night, type Sight } from './near.ts';
+import { readFileSync } from 'node:fs';
+import { CITIES } from './city.ts';
+import type { Place, Sight } from './data.ts';
+import { closest, night } from './near.ts';
+import { trying } from './tries.ts';
+import { miles, way } from './ui.ts';
 
 const here: Pick<Place, 'name' | 'at'> = { name: 'Moa Coffee', at: [-73.92, 40.745] };
 /** So many feet north of here. */
@@ -35,4 +38,19 @@ test('every city has sights that can be named, and most places are near one', ()
 	}
 	console.log(`${some} of ${all}; ${helped} of the ${bare} we knew nothing else about`);
 	assert.ok(some / all > 0.5);
+});
+
+test('the sight joined to a place is one from our own files, close by, with a name that fits', () => {
+	const read = (f: string) => JSON.parse(readFileSync(`static/places/${f}.json`, 'utf8')), letters = JSON.parse(readFileSync('src/lib/server/letters.json', 'utf8')).sizes[56];
+	for (const { slug } of CITIES) {
+		const known = new Set((read(`${slug}-near`) as Sight[]).map(String)), joined = (read(slug).places as Place[]).filter((p) => p.by);
+		assert.ok(joined.length > 100, slug);
+		for (const p of joined) {
+			const [what, name, lng, lat] = p.by!;
+			assert.ok(known.has(String(p.by)) && miles(p.at, [lng, lat]) <= 0.155 && name.length > 0 && name.length <= 28 && what !== 'viewpoint' && name !== p.name && p.kind !== 'chess', `${p.name}: ${p.by}`);
+			const line = trying('near-1', p)!;
+			assert.ok(line.includes(name) && line.length < 105 && [...line].every((c) => c in letters), line);
+			assert.match(way(p)!.says, /^“.+” is (?:right next door|about \d+ feet away)\.$/);
+		}
+	}
 });

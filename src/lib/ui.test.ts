@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { FRAMES, MARK, MARKS, SIZE, TURNS } from './sprites.ts';
-import type { Area, Kind, Place, Story } from './data.ts';
+import type { Area, Kind, Place, Sight, Story } from './data.ts';
+import type { Eight } from './moments.ts';
 import { asking } from './asks.ts';
 import { pickTry, TRIES, trying } from './tries.ts';
 import { cityAt, visit } from './city.ts';
@@ -104,15 +105,35 @@ test('a plan is asked about from two hours on, oldest first, once a week, until 
 	assert.equal(planHref(plan('book-3@n12', 0, { place: 'n12' })), '/?go=n12&try=book-3&card=1');
 	assert.equal(planHref(plan('s1', 0, { story: 's1' })), '/?story=s1&card=1');
 });
-test('seventy-two short things to try, and only ones that suit the place', () => {
+test('ninety-six short things to try, and only ones that suit the place', () => {
 	const all = Object.values(TRIES).flat();
-	assert.equal(all.length, 72);
-	assert.equal(new Set(all).size, 72);
+	assert.equal(all.length, 96);
+	assert.equal(new Set(all).size, 96);
 	for (const t of all) assert.ok(t.length < 60, t);
 	assert.equal(trying('book-3', { kind: 'book' }), 'Find the tiniest book on one shelf.');
 	assert.equal(trying('any-2', { kind: 'cafe' }), 'Count three shades of blue.');
-	for (const bad of ['book-3', 'cafe-0', 'cafe-9', 'cafe-1.5', 'cafe-1-more', 'toString-1', '', null]) assert.equal(trying(bad, { kind: 'cafe' }), null, String(bad));
+	for (const bad of ['book-3', 'cafe-0', 'cafe-12', 'cafe-1.5', 'cafe-1-more', 'toString-1', '', null]) assert.equal(trying(bad, { kind: 'cafe' }), null, String(bad));
 	for (const kind of Object.keys(KINDS) as Kind[]) for (let r = 0; r < 1; r += 0.01) assert.ok(trying(pickTry({ kind }, r), { kind }));
+});
+test('a line is about the place first, then a sight close by, then the kind of place', () => {
+	const by: Sight = ['mural', 'Paper Chase', -74, 40.7], bare = { kind: 'cafe' } as const, all = (here: Parameters<typeof pickTry>[0], ...more: [mood?: Eight | null, things?: string[], not?: string[]]) => [...new Set(Array.from({ length: 200 }, (_, i) => pickTry(here, i / 200, ...more)))].sort();
+	assert.deepEqual(all({ ...bare, by, has: ['cat'] }), ['thing-cat']);
+	assert.deepEqual(all({ ...bare, by, has: ['cat'] }, null, [], ['thing-cat']), ['near-1', 'near-2'], 'what they had already gives way');
+	assert.deepEqual(all({ ...bare, by }, null, [], ['near-2']), ['near-1']);
+	assert.equal(trying('near-1', { ...bare, by }), 'Find the mural “Paper Chase” nearby, then one of its colors in here.');
+	assert.equal(trying('near-1', { ...bare, by: ['mural', 'Jazz Mural', 0, 0] }), 'Find “Jazz Mural” nearby, then one of its colors in here.');
+	for (const bad of ['near-0', 'near-3', 'near-1x', 'near-toString', 'near']) assert.equal(trying(bad, { ...bare, by }), null, bad);
+	assert.equal(trying('near-1', bare), null);
+	for (const kind of Object.keys(KINDS) as Kind[]) if (kind !== 'chess') {
+		assert.ok(all({ kind }).every((n) => n.startsWith(`${kind}-`)), kind);
+		for (const mood of ['communication_activity', 'relationship_initiation'] as const) {
+			const said = all({ kind, by, has: ['cat'] }, mood);
+			assert.ok(said.length >= 3, kind);
+			for (const n of said) assert.match(trying(n, { kind })!, /\b(?:ask|tell|say|whisper)\b.+(?:,|\.|”) /i);
+			assert.deepEqual(all({ kind, has: ['cat'] }, mood, ['cat']), ['thing-cat'], 'what they asked for comes first');
+		}
+		assert.ok(!all({ kind }, 'cognitive_separation').some((n) => Number(n.split('-')[1]) > 8), 'nobody is sent to talk when they want quiet');
+	}
 });
 test('only places surely open for a while are ever dealt', () => {
 	const p = (id: string, hours: string | undefined, kind: Place['kind'] = 'cafe', lng = -74): Place => ({ id, name: id, kind, at: [lng, 40.7], hours });

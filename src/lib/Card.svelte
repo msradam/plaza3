@@ -5,7 +5,7 @@
 	import Art from './Art.svelte';
 	import Die from './Die.svelte';
 	import { mentioned, THINGS } from './things.ts';
-	import { about, directions, heads, look, sight } from './ui.ts';
+	import { about, directions, heads, look, sight, way } from './ui.ts';
 
 	type Props = {
 		place: Place;
@@ -44,6 +44,8 @@
 	let { place, text, label, by, seed, tint, rolled, pocket, town, planned, got, kept, now, back, card, href, onback, onplan, onfinish, onanother, onshare }: Props = $props();
 	const { paint, drawing } = $derived(look(place.kind, seed, tint));
 	const open = $derived(doors(place, now).open);
+	/** Where to look, when the sight close by is what this is about. */
+	const spot = $derived(seed.startsWith('near-') ? way(place) : null);
 	const address = $derived([place.street, place.area].filter(Boolean).join(', '));
 	/** Which card's link is on the clipboard. */
 	const link = $derived(`${place.id} ${text}`);
@@ -62,7 +64,7 @@
 		</div>
 		<!-- What we could not find is said before the heading, which is where a screen reader starts. -->
 		<h1 tabindex="-1" data-focus dir="auto" aria-describedby="why" class={{ long: text.length > 70 }}>{text}</h1>
-		<div class="by"><p>{by}</p>{#await sight(place) then got}{#if got?.found}<got.Nearby {...got.found} />{/if}{:catch}<!-- Something nice to have. The rest does not wait for it. -->{/await}</div>
+		<div class="by"><p>{by}</p>{#if spot}<p class="spot">{spot.says} <a href={spot.href} target="_blank" rel="noopener">See where</a></p>{:else}{#await sight(place) then got}{#if got?.found}<got.Nearby {...got.found} />{/if}{:catch}<!-- Something nice to have. The rest does not wait for it. -->{/await}{/if}</div>
 		<div class="art"><Art {drawing} /></div>
 	</div>
 	<div class="step">
@@ -97,6 +99,8 @@
 	h1 { margin: 8px 4px 0; font-size: clamp(44px, 5.4vw, 80px); line-height: 0.98; letter-spacing: -0.04em; text-wrap: balance; }
 	h1.long { font-size: clamp(32px, 3.6vw, 52px); line-height: 1.04; }
 	.by { margin: 14px 4px 0; font-weight: 600; }
+	.spot { margin-top: 10px; line-height: 1.35; overflow-wrap: anywhere; }
+	.spot a { color: inherit; }
 	.art { position: relative; }
 	.art :global(svg) { position: absolute; inset: 0; }
 	.step { align-self: end; padding: 24px; border-radius: 30px; background: #fff; }

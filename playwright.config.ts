@@ -14,7 +14,7 @@ export default defineConfig({
 	timeout: 40_000,
 	use: { baseURL: 'http://localhost:4317', trace: 'retain-on-failure' },
 	projects: [
-		{ name: 'chromium', testMatch: ['app.spec.ts', 'axe.spec.ts', 'offline.spec.ts'], use: { ...devices['Desktop Chrome'], ...gl } },
+		{ name: 'chromium', testMatch: ['app.spec.ts', 'axe.spec.ts', 'offline.spec.ts', 'same.spec.ts'], use: { ...devices['Desktop Chrome'], ...gl } },
 		{ name: 'chromium phone', testMatch: ['app.spec.ts', 'axe.spec.ts'], use: { ...devices['Desktop Chrome'], ...gl, ...phone } },
 		{ name: 'webkit phone', testMatch: ['app.spec.ts', 'offline.spec.ts'], use: { ...devices['Desktop Safari'], ...phone } },
 		{ name: 'firefox', testMatch: 'app.spec.ts', use: devices['Desktop Firefox'] },

@@ -69,7 +69,8 @@ export function picture(place: Place, town: string, text: string | null, seed: s
 	write('3', 28, write('plaza', 40, 64, 92) + 2, 76);
 	const name = written(place.name), kind = written(about(place)), title = written(text ?? '') || name || kind, room = WIDE - 128;
 	const size: Size = lines(title, 76, room).length <= 2 ? 76 : 56;
-	lines(title, size, room, 3).forEach((line, i) => write(line, size, 64, 116 + size + Math.round(i * size * 1.02)));
+	const drawnTitle = lines(title, size, room, 3);
+	drawnTitle.forEach((line, i) => write(line, size, 64, 116 + size + Math.round(i * size * 1.02)));
 
 	const inside = 460, where = lines(title === kind ? town : `${kind}, ${town}`, 28, inside, 2), what = title === name || !name ? [] : lines(name, 40, inside, 2);
 	const pw = Math.ceil(Math.max(...what.map((l) => wide(l, 40)), ...where.map((l) => wide(l, 28)))) + 60, ph = what.length * 42 + where.length * 34 + 48, px = 64, py = TALL - 56 - ph, round = 28;
@@ -79,5 +80,6 @@ export function picture(place: Place, town: string, text: string | null, seed: s
 	}
 	what.forEach((line, i) => write(line, 40, px + 30, py + 58 + i * 42));
 	where.forEach((line, i) => write(line, 28, px + 30, py + what.length * 42 + 50 + i * 34));
-	return png(WIDE, TALL, 2, rows, [], 6);
+	// What the picture says goes into the file too, as text.
+	return png(WIDE, TALL, 2, rows, [['iTXt', Buffer.from(`Description\0\0\0\0\0${drawnTitle.join(' ')}`)]], 6);
 }

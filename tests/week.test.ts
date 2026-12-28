@@ -70,3 +70,40 @@ test('a simulated week in seven cities', () => {
 	assert.ok(count.deals > (process.env.CITY ? 1500 : 20_000));
 	for (const [what, n] of Object.entries(count)) if (what !== 'deals') assert.equal(n, 0, what);
 });
+
+test('first cards in a week: where the thing to try comes from', () => {
+	const share: Record<string, number[]> = { place: [], sight: [], kind: [], any: [] }, talk: Record<string, number[]> = { communication_activity: [], relationship_initiation: [] };
+	for (const { slug } of CITIES.filter((c) => !process.env.CITY || c.slug === process.env.CITY)) {
+		visit(slug);
+		seed = 7;
+		const { places } = read(slug) as { places: Place[] }, moods = read(`${slug}-moods`) as Moods, count = { place: 0, sight: 0, kind: 0, any: 0 };
+		let all = 0;
+		const spoken = { communication_activity: [0, 0], relationship_initiation: [0, 0] };
+		const orders = Object.keys(spoken).map((m) => [m as keyof typeof spoken, suited(places.map((p) => p.id), only(m as keyof typeof spoken), moods)] as const);
+		for (let day = 0; day < 7; day++) for (const hour of [10, 14, 18, 21]) {
+			// The clock of this city, in a plain week that starts on Monday January 4.
+			const utc = new Date(Date.UTC(2027, 0, 4 + day, hour)), now = new Date(utc.getTime() - (cityTime(utc).minute - hour * 60 - (cityTime(utc).minute > hour * 60 ? 1440 : 0)) * 60_000);
+			assert.equal(cityTime(now).minute, hour * 60);
+			const open = places.filter((p) => (openFor(p.hours, now) ?? 0) >= 45);
+			for (let i = 0; i < 60; i++) {
+				const got = deal(open, now, { random });
+				if (!got) continue;
+				all++;
+				count[got.name.startsWith('thing-') ? 'place' : got.name.startsWith('near-') ? 'sight' : got.name.startsWith('any-') ? 'any' : 'kind']++;
+			}
+			for (const [mood, order] of orders) for (let i = 0; i < 20; i++) {
+				const got = deal(open, now, { mood, order, random });
+				if (got) { spoken[mood][0] += +/\b(?:ask|tell|say|show|offer|invite|swap|wish|whisper)\b/i.test(trying(got.name, got.place)!); spoken[mood][1]++; }
+			}
+		}
+		for (const k of Object.keys(count) as (keyof typeof count)[]) share[k].push((100 * count[k]) / all);
+		for (const [m, [n, of]] of Object.entries(spoken)) talk[m].push((100 * n) / of);
+		console.log(`${slug.padEnd(8)} ${all} first cards: ${Object.entries(count).map(([k, n]) => `${k} ${((100 * n) / all).toFixed(0)}%`).join(', ')}; say something: ${Object.entries(spoken).map(([m, [n, of]]) => `${m} ${((100 * n) / of).toFixed(0)}%`).join(', ')}`);
+	}
+	for (const n of share.any) assert.equal(n, 0, 'the list that fits anywhere is never dealt');
+	for (const n of [...talk.communication_activity, ...talk.relationship_initiation]) assert.equal(n, 100, 'something to say to somebody');
+	share.place.forEach((n, i) => assert.ok(n + share.sight[i] >= 38, `${n} and ${share.sight[i]}`));
+	const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
+	console.log('cities weighted equally:', Object.fromEntries([...Object.entries(share), ...Object.entries(talk)].map(([k, a]) => [k, +mean(a).toFixed(1)])));
+	if (!process.env.CITY) assert.ok(mean(share.place) + mean(share.sight) >= 50);
+});

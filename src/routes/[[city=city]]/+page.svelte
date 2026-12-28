@@ -640,7 +640,8 @@
 			<Feed items={shown.slice(0, limit)} {now} href={hrefOf} />
 			{#if shown.length > limit}<button class="pill soft" onclick={() => (limit += 20)}>Show more</button>{/if}
 		{:else if !trouble.length}
-			<div class="empty"><p>{feed.length ? 'No note like this yet.' : `No notes around ${CITY.name} yet.`}{#if !feed.length}<small>A note is a sentence or two about what happened when you tried something.</small>{/if}</p><div class="art"><Art drawing="cup and notebook" /></div><a class="pill" href="{ROOT}?leave=new">Leave the first one</a></div>
+			<!-- A city with no notes at all says nothing of them here. "Leave a note" is at the top of every page. -->
+			{#if feed.length}<div class="empty"><p>No note like this yet.</p><div class="art"><Art drawing="cup and notebook" /></div><a class="pill" href="{ROOT}?leave=new">Leave the first one</a></div>{/if}
 			{#if elsewhere.items.length}
 				<h2>{elsewhere.says}</h2>
 				<Feed items={elsewhere.items.slice(0, limit)} {now} href={hrefOf} />
@@ -833,7 +834,6 @@
 	.empty { display: grid; justify-items: start; align-content: space-between; gap: 24px; min-height: 260px; padding: 26px; border-radius: 28px; background: var(--pink); }
 	.empty:has(.art) { grid-template: 1fr auto / 1fr minmax(0, 400px); gap: 0 24px; }
 	.empty .art { grid-area: 1 / 2 / 3; align-self: end; height: 220px; margin: -6px 0 -14px; }
-	.empty small { display: block; margin-top: 12px; font-size: 17px; font-weight: 500; line-height: 1.35; letter-spacing: 0; }
 	.empty p { max-width: 16em; text-wrap: balance; font-size: 30px; font-weight: 750; line-height: 1.06; letter-spacing: -0.025em; }
 	.lost { margin: 18px var(--edge); }
 	.lost h1 { max-width: 9em; font-size: 38px; }

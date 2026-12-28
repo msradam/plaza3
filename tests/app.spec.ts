@@ -278,6 +278,13 @@ test('a note that was taken down is gone', async ({ page }) => {
 	await page.goto('/?story=00000000-0000-4000-8000-000000000099');
 	await expect(page.getByRole('heading', { name: 'That note is not here' })).toBeVisible();
 });
+test('a city without notes has no empty place for them, and still a way to leave one', async ({ page }) => {
+	await open(page, '/la');
+	await expect(page.locator('.blanks')).toHaveCount(0);
+	await expect(page.locator('.empty, .intro')).toHaveCount(0);
+	await expect(page.locator('main')).not.toContainText(/No notes|first one/);
+	await expect(page.getByRole('link', { name: 'Leave a note' })).toBeVisible();
+});
 test('without scripts the button still deals a place', async ({ browser }) => {
 	const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
 	await page.goto('/');

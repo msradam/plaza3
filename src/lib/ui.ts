@@ -373,11 +373,9 @@ export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused =
 	else if (!one.place.has) { const next = draw(); if (next.place.has && !dated(next.place, now)) one = next; }
 	const here = things.filter((k) => holds(one.place, k)), play = games(one) && !here.includes('games') ? ['games'] : [], lacking = things.filter((k) => !here.includes(k));
 	const wide = fair.some(named) ? fair.filter(named) : fair, nowhere = lacking.filter((k) => !choose(wide.filter((x) => holds(x.place, k))));
-	// Nobody wants the patio on a January night or the fire in July, unless they asked for one. Somebody who did gets nothing else from pickTry.
+	// Nobody wants the patio on a January night or the fire in July, unless they asked for one.
 	const { date, minute } = cityTime(now), month = new Date(date).getUTCMonth(), cold = warmer(now) ? ['thing-fire'] : (minute >= 1020 || minute < 300) && (month > 9 || month < 3) ? ['thing-yard', 'thing-roof'] : [];
-	const something = () => pickTry(one.place, random(), got.mood ? mood : null, [...things, ...play]);
-	let name = something();
-	for (let n = 0; n < 40 && (cold.includes(name) || (n < 12 && tried.includes(name))); n++) name = something();
+	const wish = [...things, ...play], name = pickTry(one.place, random(), mood, wish, [...cold, ...tried]);
 	const spurned = nowhere.length > 0 && !!choose(every.filter((x) => refused.includes(x.place.kind) && nowhere.every((k) => holds(x.place, k))));
 	return { place: one.place, name, spurned, able, things: [...here, ...play], lacking, nowhere, barred: dry && !kinds.length && nowhere.length > 0 && nowhere.every((k) => choose(open.filter((x) => x.place.kind === 'bar' && holds(x.place, k)))), gone: lacking.length > 0 && !!choose(likely.filter((x) => held(x) === things.length)), kind: named(one), mood: got.mood, ...(centers.length && { area: one.area, far: one.far }), missing: named(one) ? [] : kinds, spent: !named(one) && !!choose(asked) };
 }
@@ -417,10 +415,9 @@ const warmer = (now: Date): boolean => { const month = new Date(cityTime(now).da
 const today = (now: Date, id = 0): number => ((cityTime(now).date / 86_400_000) * 0.618034 + id * 0.414214) % 1;
 /** Something small to try at a place on the front page, the same one all day, and none that was `told` already. Nothing about a patio, which may be cold. */
 export function daily(place: Place, now: Date, mood: Eight | null = null, told: string[] = []): string {
-	// Not the number that chose the place, or the chosen ones would all get the first thing in the book.
-	let r = ((cityTime(now).date / 86_400_000) * 0.754878 + (Number(place.id.slice(1)) || 0) * 0.56984) % 1, name = pickTry(place, r, mood);
-	for (let n = 0; n < 20 && (told.includes(name) || /^thing-(?:yard|roof)$/.test(name) || (name === 'thing-fire' && warmer(now))); n++) name = pickTry(place, (r = (r + 0.37) % 1), mood);
-	return name;
+	// Not in step with the number that chose the place, or the chosen ones would get the same few things. Hence the square.
+	const r = ((cityTime(now).date / 86_400_000) * 0.754878 + ((Number(place.id.slice(1)) || 0) % 9973) ** 2 * 0.56984) % 1;
+	return pickTry(place, r, mood, [], [...told, 'thing-yard', 'thing-roof', ...(warmer(now) ? ['thing-fire'] : [])]);
 }
 /** A few places that are open for a while, one or two of each kind, from all over the city. The same ones all day for as long as they are open, and others tomorrow. */
 export function few(places: Iterable<Place>, now: Date): Place[] {
@@ -445,6 +442,16 @@ export function keepDraft(draft: Draft): void {
 		else sessionStorage.removeItem('third-plaza:draft');
 	} catch { /* The draft still lives in the page. */ }
 }
+
+/** Where the sight is that a suggestion is about. */
+export function way({ at, by }: Pick<Place, 'at' | 'by'>): { says: string; href: string } | null {
+	if (!by) return null;
+	const [, name, lng, lat] = by;
+	return { says: `“${name}” is ${feet(miles(at, [lng, lat]))}.`, href: seen(lng, lat) };
+}
+/** "about 200 feet away". */
+export const feet = (far: number): string => { const n = Math.round((far * 5280) / 50) * 50; return n < 100 ? 'right next door' : `about ${n} feet away`; };
+export const seen = (lng: number, lat: number) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
 
 /** Something to look for on the way to a place. Come too late, it would push the buttons out from under a finger, so then it stays away until the next time. */
 export const sight = async (p: Place) => (typeof document === 'undefined' ? null : within(700, import('./Nearby.svelte').then(async (m) => ({ Nearby: m.default, found: await m.nearby(p) }))));
