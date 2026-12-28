@@ -6,7 +6,7 @@
 	type Props = { place: Place; /** The line on the card. */ text: string; /** The id of that line. */ seed: string; link: string; now: Date; /** The time they picked before, if any. */ on?: number; onpick: (at: number | undefined) => void };
 	let { place, text, seed, link, now, on, onpick }: Props = $props();
 	const { today, later, closed } = $derived(times(place, now, seed));
-	const ahead = $derived(on && on > +now ? on : undefined);
+	const ahead = $derived(on && on > +now - 3 * 3_600_000 ? on : undefined);
 	let open = $state<'today' | 'later' | null>(null);
 	let made = $state('');
 	const list = $derived(open === 'today' ? today : open === 'later' ? later : []);
@@ -30,7 +30,7 @@
 		</div>
 		{#if list.length}
 			<div class="row times">{#each list as t (t.at)}<button class={['pill', { soft: t.at !== ahead }]} aria-pressed={t.at === ahead} onclick={() => pick(t.at)}>{t.says}</button>{/each}</div>
-			{#if !made}<p class="hint">{open === 'later' && closed ? `${closed} is a holiday, so its hours may differ. ` : ''}Picking one saves a calendar file with a reminder.</p>{/if}
+			{#if !made}<p class="hint">{open === 'later' && closed.length ? `${closed.join(' and ')} ${closed.length > 1 ? 'are holidays, so the' : 'is a holiday, so its'} hours may differ. ` : ''}Picking one saves a calendar file with a reminder.</p>{/if}
 		{/if}
 		<div role="status">{#if ahead}<p>{made ? `${made}. Open the calendar file to add it.` : `You picked ${named(ahead, now)}.`} Hours may change, so check before you go.</p>{/if}</div>
 		{#if ahead && !made}<button class="link" onclick={() => pick(ahead)}>Get the calendar file</button>{/if}

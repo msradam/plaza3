@@ -12,7 +12,7 @@
 	import { holds } from '#lib/things.ts';
 	import { pickTry, trying } from '#lib/tries.ts';
 	import {
-		about, access, arrive, beginning, blank, deal, due, daily, few, followers, LEFT, headline, inside, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, miles, nearest, openFirst, pairs, planHref, reason, titled, together,
+		about, access, arrive, beginning, blank, deal, due, daily, few, followers, LEFT, headline, inside, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, miles, nearest, openFirst, pairs, planHref, titled, together,
 		type Draft, type Mine, type Plan
 	} from '#lib/ui.ts';
 	import Art from '#lib/Art.svelte';
@@ -167,7 +167,7 @@
 	let asking = $state.raw<(plan: string, where: string) => string>();
 	const ask = $derived.by(() => {
 		const plan = reply?.plan ?? due(plans, asOf.getTime(), (p) => places.has(p.place)), p = plan && places.get(plan.place);
-		return plan && p && asking ? { plan, name: p.name, says: asking(plan.id, p.name) } : null;
+		return plan && p && asking && (reply || !next || next.id === plan.id) ? { plan, name: p.name, says: asking(plan.id, p.name) } : null;
 	});
 	$effect(() => { if (plans.length && !asking) within(700, import('#lib/asks.ts')).catch(() => null).then((m) => { asking = m?.asking ?? ((_, at) => `Did you make it to ${at}?`); }); });
 	// Asked once and left alone, it waits a week.
@@ -176,7 +176,10 @@
 	const going = $derived(plans.filter((p) => places.has(p.place)).sort((a, b) => b.at - a.at));
 
 	/** The newest plan still to do. */
-	const ahead = $derived(going.find((p) => !p.went));
+	const soon = (p: Plan) => !!p.on && !p.went && p.on > +now - 3 * 3_600_000;
+	/** A plan with a time comes first when that time is near. */
+	const next = $derived(going.filter((p) => soon(p) && p.on! < +now + 12 * 3_600_000).sort((a, b) => a.on! - b.on!)[0]);
+	const ahead = $derived(next ?? going.find((p) => !p.went));
 
 	/** The mood button that was pressed on the page a card was opened from. The address of a card does not say. */
 	let chip = $state<Eight | null>(null);
@@ -396,6 +399,7 @@
 		dealing = true;
 		// What to look for on the way, fetched now so that it is there when the card is.
 		import('#lib/Nearby.svelte').then((m) => m.warm(), () => {});
+		const telling = import('#lib/how.ts').catch(() => null);
 		try {
 			if (!areas.length) await load();
 			// The box has waited for it already when it says that it could not read.
@@ -416,15 +420,15 @@
 			close = nearby;
 			const from = !near || away ? null : me, wants = { ...asks, mood, order, from, ...(close && from && { areas: [], borough: undefined }) };
 			const found = deal(places.values(), new Date(), { ...wants, not: dealt, tried });
-			const cheap = /\b(?:cheap(?:er|est|ish)?|inexpensive|affordable|budget)\b/i.test(wish);
+			const odd = reader?.cannot(wish);
 			const strange = reader?.unknown(wish, asks, CITY.name), plain = !!reader?.plainly(asks);
 			const scope = asks.areas.length || asks.borough ? 'goes by the place you typed' : `is from ${!me ? `all of ${CITY.name}` : closer ? `anywhere in ${CITY.name}` : 'anywhere there'}`;
-			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this ${scope}.` : `We do not know where you are, so this ${scope}.`) : strange && !(close && from) ? `We do not know where “${strange}” is, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain && !cheap ? 'We could not tell which mood that is, so here is somewhere open.' : from && rough ? ROUGH : '';
-			const says = found ? [lost, cheap && 'We do not know prices.', found.missing.length && isHoliday(new Date()) && 'It’s a holiday.', reason(found, { ...wants, city: CITY.name, rough, has: new Set([...places.values()].map((p) => p.kind)) })].filter(Boolean).join(' ') : '';
+			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this ${scope}.` : `We do not know where you are, so this ${scope}.`) : strange && !(close && from) ? `We do not know where “${strange}” is, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain && !odd ? 'We could not tell which mood that is, so here is somewhere open.' : from && rough ? ROUGH : '';
+			const told = found && (await within(3000, telling));
+			if (mine !== turn || where() !== here) return;
+			const says = found ? [lost, odd, order?.length && !found.mood && !plain && !asks.refused.length && `Nothing new that we would guess for that mood is open long enough ${from ? 'near you' : 'right now'}.`, found.missing.length && isHoliday(new Date()) && 'It’s a holiday.', told?.reason(found, { ...wants, city: CITY.name, rough, has: new Set([...places.values()].map((p) => p.kind)) })].filter(Boolean).join(' ') : '';
 			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined } : null;
-			count = null;
-			// Something extra, so the card does not wait for it.
-			if (found) import('#lib/how.ts').then(({ how }) => { count = { place: found.place.id, says: how(found, CITY.name, wants), guess: found.mood }; }, () => {});
+			count = found && told && { place: found.place.id, says: told.how(found, CITY.name, wants), guess: found.mood };
 			// The word list may have come since, so only the first card says it did not.
 			if (typed.deaf) typed = { ...typed, deaf: false };
 			// Only when something they said no to is what is open.
@@ -551,6 +555,7 @@
 <!-- Another tab may take or finish a plan, so this one keeps up instead of writing over it. -->
 <svelte:window onkeydowncapture={() => (keys = true)} onpointerdowncapture={() => (keys = false)} onclickcapture={twice} onstorage={recall} onpageshow={(e) => { if (e.persisted) recall(); }} onkeydown={(e) => { if (e.key !== 'Escape' || e.defaultPrevented) return; if (view === 'map' && picked) unpick(); else if (!(view === 'place' && (e.target as Element).closest('form')) && (view === 'place' || view === 'tell' || view === 'card')) back(); }} />
 
+{#snippet time(p: Plan)}{#await import('#lib/when.ts') then { named }}{named(p.on!, now)}{/await}{/snippet}
 <svelte:document onvisibilitychange={() => { seen = !document.hidden; if (!seen) return; now = new Date(); if (now.getTime() - asOf.getTime() > 30 * 60_000) asOf = now; }} />
 
 <main class={view}>
@@ -580,7 +585,7 @@
 				{/if}
 			</section>
 		{:else if ahead && asking}
-			<p class="going"><a href={planHref(ahead)}><b>Your little plan</b> {ahead.text} <span>{places.get(ahead.place)?.name}</span></a></p>
+			<p class="going"><a href={planHref(ahead)}><b>Your little plan</b> {ahead.text} <span>{places.get(ahead.place)?.name}{#if soon(ahead)}, {@render time(ahead)}{/if}</span></a></p>
 		{/if}
 		<div class="hero">
 			<div class="hello">
@@ -663,7 +668,7 @@
 			<ul class="plans">
 				{#each going as p (p.id)}
 					<li>
-						<a href={planHref(p)}><b dir="auto">{p.text}</b> {places.get(p.place)?.name}{#if p.on && p.on > +now}{#await import('#lib/when.ts') then { named }}<br />{named(p.on, now)}{/await}{/if}</a>
+						<a href={planHref(p)}><b dir="auto">{p.text}</b> {places.get(p.place)?.name}{#if soon(p)}<br />{@render time(p)}{/if}</a>
 						<span>
 							{#if p.told}You left a note{:else}{#if p.went}You went. {/if}<a class="link" href={noteHref(p)}>Leave a note</a>{/if}
 							<button class="link" onclick={() => finish(p.id)}>Remove<span class="sr"> the plan “{p.text}”</span></button>

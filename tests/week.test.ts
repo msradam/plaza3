@@ -13,8 +13,8 @@ import { cityTime, openFor, openNow } from '../src/lib/opening.ts';
 import { holds } from '../src/lib/things.ts';
 import { trying } from '../src/lib/tries.ts';
 import { times } from '../src/lib/when.ts';
-import { how } from '../src/lib/how.ts';
-import { deal, miles, reason, type Step } from '../src/lib/ui.ts';
+import { how, reason } from '../src/lib/how.ts';
+import { deal, miles, type Step } from '../src/lib/ui.ts';
 
 const ASKED = ['', 'coffee', 'a library', 'chess', 'not a cafe', 'I dont want a cafe', 'books, no coffee', 'anywhere but a library', 'a bar', 'a museum', 'records', 'sober', 'a fireplace', 'a bar with a pool table', 'no cats', 'coffee outside', 'a wheelchair accessible library', 'no cafes, bars or museums', 'a pool table', 'a cat and a fireplace', 'an art gallery'];
 const KIND: Record<Kind, RegExp> = { book: /bookstore/, cafe: /cafe(?<!game cafe)/, library: /librar/, game: /game cafe/, bar: /\bbars?\b/, museum: /museum/, gallery: /galler/, music: /record store/, chess: /chess/ };

@@ -7,25 +7,25 @@ import { LEFT, unkind } from './ui.ts';
 const HOUR = 3_600_000, DAY_MS = 24 * HOUR;
 export type Time = { at: number; says: string };
 /** Up to three whole hours today and up to three other days this week, all in the city's own time. Only when the hours can be read for that very day, so never on a guess, and the place is open for at least 45 minutes more. */
-export function times(place: Place, now: Date, id = ''): { today: Time[]; later: Time[]; /** The first holiday in the next three days, which is left out because the hours may differ. */ closed: string } {
+export function times(place: Place, now: Date, id = ''): { today: Time[]; later: Time[]; /** Holidays in the next four days, which are left out because the hours may differ. */ closed: string[] } {
 	const { date } = cityTime(now), days = new Map<number, { at: number; day: number; minute: number }[]>();
 	// The reminder is half an hour before, so nothing sooner than an hour from now.
 	for (let at = Math.ceil((+now + HOUR) / HOUR) * HOUR; at < +now + 7 * DAY_MS; at += HOUR) {
 		const then = new Date(at), t = cityTime(then);
-		if (t.minute < 540 || t.minute > 1260 || t.date - date > 6 * DAY_MS || (place.kind === 'bar' && t.minute < 1020) || unkind(then).includes(id)) continue;
+		if (t.minute < 540 || t.minute > (place.kind === 'bar' ? 1380 : 1260) || t.date - date > 6 * DAY_MS || (place.kind === 'bar' && t.minute < 1020) || unkind(then).includes(id)) continue;
 		if ((openFor(place.hours, then) ?? 0) < LEFT || (openLikely(place, then) ?? 0) < LEFT) continue;
 		days.set(t.date, [...(days.get(t.date) ?? []), { at, day: t.day, minute: t.minute }]);
 	}
 	// The line does not suit any of these hours, but the place does.
 	if (id && !days.size) return times(place, now);
-	const today = days.get(date) ?? [], off = [1, 2, 3].map((n) => date + n * DAY_MS).find((d) => holiday(d) && !days.has(d));
+	const today = days.get(date) ?? [], off = [1, 2, 3, 4].map((n) => date + n * DAY_MS).filter((d) => holiday(d) && !days.has(d));
 	days.delete(date);
 	// After work in the week and early in the afternoon at the weekend, or the nearest hour to that.
 	const best = [...days].map(([on, hours]) => { const free = hours[0].day > 4 ? 840 : 1080, one = [...hours].sort((a, b) => Math.abs(a.minute - free) - Math.abs(b.minute - free))[0]; return { ...one, on }; });
 	// The first day that works, then the weekend, then the rest.
 	const later = [...best.slice(0, 1), ...best.slice(1).sort((a, b) => Number(b.day > 4) - Number(a.day > 4))].slice(0, 3).sort((a, b) => a.at - b.at);
 	return {
-		closed: off && later.length ? LONG[(new Date(off).getUTCDay() + 6) % 7] : '',
+		closed: later.length ? off.map((d) => LONG[(new Date(d).getUTCDay() + 6) % 7]) : [],
 		today: [...new Set([0, Math.floor((today.length - 1) / 2), today.length - 1])].flatMap((i) => (today[i] ? [{ at: today[i].at, says: clock(today[i].minute) }] : [])),
 		later: later.map(({ at, day, minute, on }) => ({ at, says: `${on - date === DAY_MS ? 'Tomorrow' : LONG[day]}, ${clock(minute)}` }))
 	};
@@ -56,7 +56,7 @@ export function calendar({ place, text, link, at, now }: { place: Place; text: s
 		'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//plaza3//A little plan//EN', 'CALSCALE:GREGORIAN',
 		'BEGIN:VTIMEZONE', `TZID:${CITY.zone}`, ...change('DAYLIGHT', 'DT', winter, winter - 1, '20070311T020000', 'BYMONTH=3;BYDAY=2SU'), ...change('STANDARD', 'ST', winter - 1, winter, '20071104T020000', 'BYMONTH=11;BYDAY=1SU'), 'END:VTIMEZONE',
 		'BEGIN:VEVENT', `UID:${place.id}-${at}@plaza3`, `DTSTAMP:${stamp(now)}`, `DTSTART;TZID=${CITY.zone}:${local(at)}`, `DTEND;TZID=${CITY.zone}:${local(at + LEFT * 60_000)}`,
-		`SUMMARY:${plain(place.name)}`, `LOCATION:${plain([place.name, place.street, CITY.name].filter(Boolean).join(', '))}`, `DESCRIPTION:${plain(`${text}\n\nHours may change, so check before you go.\n${link}`)}`, `URL:${link}`,
+		`SUMMARY:${plain(place.name)}`, `LOCATION:${plain([place.name, place.street, place.area, CITY.name].filter(Boolean).join(', '))}`, `DESCRIPTION:${plain(`${text}\n\nHours may change, so check before you go.\n${link}`)}`, `GEO:${place.at[1]};${place.at[0]}`, `URL:${link}`,
 		'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${plain(place.name)}`, 'TRIGGER:-PT30M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'
 	].map((l) => `${fold(l)}\r\n`).join('');
 }

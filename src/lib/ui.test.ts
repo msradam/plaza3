@@ -8,7 +8,8 @@ import { asking } from './asks.ts';
 import { pickTry, TRIES, trying } from './tries.ts';
 import { cityAt, visit } from './city.ts';
 import { openNow } from './opening.ts';
-import { beginning, deal, due, daily, few, findAreas, findMarks, followers, miles, reason, nearest, oneOff, pairs, planHref, sentences, together, when, type Plan } from './ui.ts';
+import { reason } from './how.ts';
+import { beginning, deal, due, daily, few, findAreas, findMarks, followers, miles, nearest, oneOff, pairs, planHref, sentences, together, when, type Plan } from './ui.ts';
 import { around, arrive, blank, findPlaces, hasContact, headline, KINDS, look, MOOD_LOOK, openFirst, recent, string, titled, type Mine } from './ui.ts';
 
 test('around finds the phrase, or leaves the words whole', () => {

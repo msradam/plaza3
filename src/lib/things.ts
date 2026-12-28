@@ -21,7 +21,7 @@ export const THINGS: Record<string, Thing> = {
 	jukebox: { says: 'a jukebox', try: 'Pick one song on the jukebox.', ask: 'pick a song' },
 	photobooth: { says: 'a photo booth', try: 'Take one very serious photo booth picture.', ask: 'take a photo booth picture' },
 	piano: { says: 'a piano', try: 'Find the piano. Playing is optional.', ask: 'find the piano' },
-	live: { says: 'live music', try: 'Find out who’s playing here next.', ask: 'find out who’s playing' },
+	live: { says: 'live music', try: 'Find out who’s playing here next.', ask: 'find out who’s playing', not: ['museum', 'library'] },
 	karaoke: { says: 'karaoke', try: 'Choose your karaoke song. Singing is optional.', ask: 'choose a karaoke song' },
 	trivia: { says: 'trivia nights', try: 'Find out which night is trivia night.', ask: 'find out about trivia night' },
 	dance: { says: 'a dance floor', try: 'Dance to half a song. Tapping a foot counts.', ask: 'dance a little' },

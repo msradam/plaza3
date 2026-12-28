@@ -6,7 +6,7 @@ import { best } from '../src/lib/near.ts';
 /** Kinds that a playful line suits. Views want daylight and book boxes are everywhere, so those stay in the smaller line. */
 const FUN = new Set(['mural', 'mosaic', 'statue', 'bust', 'sculpture', 'installation', 'artwork', 'fountain', 'clock']);
 /** Tributes, protest and faith, and names that would read badly on a playful card. They keep the smaller line too. */
-const SERIOUS = /saytheirname|black lives|yusuf hawkins|tribute|stop guns|illegal|vietnam|emancipation|prayer|\bpax\b|covenant|lenin|indian|dillinger|death|shotgun|ordonez|religion|pope|monsignor|archbishop|pilgrim|oppression|climate|ohlone|issei|mother teresa|goddess problems|have a dream|wounded|equality|human|fat boy|healer|torso|jerusalem|reclining|magdalene|totem|confucius|shinran|garment|albizu|zapata|black panther|graffiti|holy|democracy/i;
+const SERIOUS = /jennifer aniston|garth brooks|meg saligman|saytheirname|black lives|yusuf hawkins|tribute|stop guns|illegal|vietnam|emancipation|prayer|\bpax\b|covenant|lenin|indian|dillinger|death|shotgun|ordonez|religion|pope|monsignor|archbishop|pilgrim|oppression|climate|ohlone|issei|mother teresa|goddess problems|have a dream|wounded|equality|human|fat boy|healer|torso|jerusalem|reclining|magdalene|totem|confucius|shinran|garment|albizu|zapata|black panther|graffiti|holy|democracy/i;
 /** The letters that shared pictures can draw. */
 const letters = JSON.parse(readFileSync('src/lib/server/letters.json', 'utf8')).sizes[76];
 const suits = ([what, name]: Sight) => FUN.has(what) && name.length > 0 && name.length <= 28 && !SERIOUS.test(name) && [...name].every((c) => c in letters);

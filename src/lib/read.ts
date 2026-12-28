@@ -2,7 +2,7 @@ import { ask, meant } from './ask.ts';
 import type { Area } from './data.ts';
 import type { Lean, Words } from './mood.ts';
 
-export { ask, plainly, unknown } from './ask.ts';
+export { ask, cannot, plainly, unknown } from './ask.ts';
 
 /** Words that say nothing about a mood, however a sentence is put. */
 const FILLER = new Set(('a about am an and any anyone anything anywhere are around as at be bit by can cause could did do does else even ever feel feeling find for from get getting give go going good got great guys have having help here hey hi hoping how id if ill im in into is it its ive just kind kinda know let lets like little ll look looking love lot lots maybe me might mood more much my near need needs of off ok okay on one or our out perfect place places please pretty probably really recommend recommendation recommendations right so some someone something sometime sometimes somewhere sort spot spots suggest suggestion suggestions super than thank thanks that thats the their them then there these they thing things think this those to today tonight too town try trying up us very want wanna wanting was we well were what whats when where which while who will with would you your zone').split(' '));

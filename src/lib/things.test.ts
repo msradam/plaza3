@@ -6,7 +6,8 @@ import type { Place } from './data.ts';
 import { doable, holds, mapped, mentioned, THINGS } from './things.ts';
 import { asking } from './asks.ts';
 import { pickTry, trying } from './tries.ts';
-import { deal, reason } from './ui.ts';
+import { reason } from './how.ts';
+import { deal } from './ui.ts';
 
 const noon = new Date('2027-01-05T17:00:00Z');
 const p = (id: string, kind: Place['kind'], more: Partial<Place> = {}): Place => ({ id, name: id, kind, at: [-73.98, 40.73], hours: 'Mo-Su 00:00-24:00', checked: '2026-12', ...more });

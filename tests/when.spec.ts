@@ -49,3 +49,10 @@ test('picking a time makes a calendar file here, and sends nothing', async ({ pa
 	await expect(page.locator('main > .gone')).toBeInViewport();
 	await expect(page.locator('main > .gone')).toHaveCount(0, { timeout: 7000 });
 });
+test('today shows the plan for today, with its time, and not an older one', async ({ page }) => {
+	await open(page);
+	await page.evaluate(() => { const at = Date.now(), one = (id: string, more: object) => ({ id, place: id.split('@')[1], text: `Line ${id}`, at: at - 9e7, ...more }); localStorage.setItem('third-plaza:plans', JSON.stringify([one('cafe-1@n4762031974', { on: at - 1_800_000 }), one('cafe-2@n4762031974', {})])); });
+	await page.goto('/');
+	await expect(page.locator('.going')).toContainText(/Line cafe-1@.+Today, /);
+	await expect(page.locator('.ask')).toHaveCount(0);
+});

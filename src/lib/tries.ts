@@ -18,7 +18,7 @@ export const TRIES: Record<Tried, string[]> = {
 	library: [
 		'Pick a shelf by its color, not its label.', 'Read one page from a book you didn’t expect.', 'Find a title that makes you smile.', 'Look up a word you’ve always wondered about.',
 		'Read a poem silently, just once.', 'Find the oldest date on a nearby book.', 'Sit quietly for two minutes. That’s the whole plan.', 'Find a book about a place you’ve never been.',
-		'Ask a librarian for an odd fact, if they’re not busy.', 'Ask what gets borrowed most, if the desk is quiet.', 'Whisper hello to somebody. A nod counts, too.'
+		'Ask a librarian for an odd fact, if they’re not busy.', 'Ask what gets borrowed most, if the desk is quiet.', 'Whisper hello to whoever is at the desk, if they’re free.'
 	],
 	game: [
 		'Pick a game by its box art.', 'Find the smallest game on the shelf.', 'Read one rule from a game you’ve never played.', 'Spot the game with the funniest name.',

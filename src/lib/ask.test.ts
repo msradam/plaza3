@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import raw from './words.json' with { type: 'json' };
-import { ask, meant, slip, unknown } from './ask.ts';
+import { ask, meant, slip, unknown, cannot } from './ask.ts';
 import { CITIES } from './city.ts';
 import type { Area } from './data.ts';
 import { CALM, settle, type Words } from './mood.ts';
@@ -158,7 +158,7 @@ test('neighborhoods are read the way people name them, and what was refused stay
 		['I don’t need much I want a bar', 'bar|||||'],
 		['a Mission cafe', 'cafe||||Mission|', 'sf'], ['a Loop coffee shop', 'cafe||||The Loop|', 'chicago'],
 		// Words that only look like a kind or a thing.
-		['a bar to watch the game', 'bar|||||'], ['hot dog', '|||||'], ['sushi bar', '|||||'], ['a bar near the library', 'bar|||||'], ['lunch before the museum', '|||||'], ['cafe with board games', 'game,cafe||games|||'], ['board games and beer', 'game,bar||games|||'], ['a bar with music', 'bar||live|||']
+		['a bar to watch the game', 'bar|||||'], ['hot dog', '|||||'], ['sushi bar', '|||||'], ['a bar near the library', 'bar|||||'], ['lunch before the museum', '|||||'], ['cafe with board games', 'game,cafe||games|||'], ['board games and beer', 'game,bar||games|||'], ['a bar with music', 'bar||live|||'], ['a cafe, no coffee snobs', 'cafe|||||'], ['a museum, no modern art', 'museum|||||'], ['a bar, no beer snobs', 'bar|||||']
 	]) assert.equal(all(text, city), want, text);
 	assert.ok(ask('not far from me').near);
 	const but = ask('a bar in williamsburg not brooklyn', areas.nyc);
@@ -219,4 +219,9 @@ test('landmarks are places to look around, and never get in the way of a neighbo
 test('stairs refuse only what is listed with them, and a stroller somebody does not want is no need', () => {
 	const read = (text: string) => { const a = ask(text); return [a.kinds.join(), a.refused.join(), a.things.join()].join('|'); };
 	for (const [text, is] of [['no steps, coffee or tea', 'cafe||chair'], ['can’t leave the stroller outside', '||chair'], ['a cafe that doesn’t mind a stroller', 'cafe||chair'], ['a cafe, no stroller', 'cafe||'], ['a cafe with no kids or stroller', 'cafe||'], ['a cafe, didn’t bring the stroller', 'cafe||'], ['a cafe, not without a stroller', 'cafe||chair'], ['a cafe, most places don’t let me bring a stroller inside', 'cafe||chair'], ['I can’t bring a pushchair inside most cafes', 'cafe||chair'], ['never without a stroller inside', '||chair'], ['can’t bring the stroller through narrow doors', '||chair'], ['a bar with no cover or two drink minimum', 'bar||'], ['a bar with no cover or two-drink minimum', 'bar||'], ['I can’t bring the stroller up stairs', '||chair'], ['a cafe, no kids or stroller inside', 'cafe||'], ['I don’t hate elevators, need one', '||chair'], ['no cover or wine bars', '|bar|'], ['no cover or bookstores', '|book|'], ['no cover or a museum', 'museum||'], ['bad knees and coffee', 'cafe||chair'], ['no stairs, bars or museums', '|bar,museum|chair'], ['a cafe without strollers', 'cafe||'], ['no cover bar tonight', 'bar||'], ['no cover or bars', '|bar|'], ['no cover or a museum', 'museum||'], ['no cover or drink minimum, live music', '||live'], ['a cafe without a stroller in sight', 'cafe||'], ['I hate elevators', '||'], ['a museum, no cash but I have a card', 'museum||'], ['no cash', '||free'], ['a chill free place', '||free'], ['avoid places without elevators', '||chair'], ['crutches, a museum', 'museum||chair']]) assert.equal(read(text), is, text);
+});
+test('what cannot be looked for is said, and nothing else is', () => {
+	for (const text of ['lunch under $10', 'a cheap bar', 'cheapest coffee']) assert.equal(cannot(text), 'We do not know prices.');
+	for (const text of ['cafe tomorrow morning', 'a bar open late', 'a cafe open until midnight', 'museum on Sunday', 'bookstore at 3pm']) assert.match(cannot(text), /^This goes by what is open now\./);
+	for (const text of ['somewhere quiet', 'a bar at the High Line', 'open to anything', 'a sunny cafe tonight', 'ice cream sundae']) assert.equal(cannot(text), '');
 });
