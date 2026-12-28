@@ -5,7 +5,7 @@
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { CALM, grave, listen, loadReader, loadWords, only, settle, type Lean } from './mood.ts';
 	import { MOMENTS, type Eight } from './moments.ts';
-	import { within, type Area } from './data.ts';
+	import { within, type Area, type Place } from './data.ts';
 	import { MOOD_LOOK } from './ui.ts';
 	import Art from './Art.svelte';
 
@@ -15,8 +15,8 @@
 		areas: Area[];
 		/** The mood the cover is painted for. */
 		mood: Eight | null;
-		/** The place whose whole name they typed, if there is one. */
-		called?: string;
+		/** The place whose whole name they typed, if there is one. The words may be a wish all the same: "best coffee shop" is a shop, too. */
+		called?: Place;
 		/** True while a place is being found. */
 		busy: boolean;
 		/** The last one is true when the word list did not come, so nobody could read a mood. */
@@ -38,7 +38,7 @@
 	let reading = $state(false);
 	let form = $state<HTMLFormElement>(), nearby = $state<HTMLButtonElement>();
 	const heavy = $derived(grave(text));
-	const press = $derived(called ? 'Open its page' : text.trim() ? 'Find me a place' : 'Surprise me');
+	const press = $derived(text.trim() ? 'Find me a place' : 'Surprise me');
 	// app.html holds a press that came before this could hear it.
 	onMount(() => { document.documentElement.dataset.ready = ''; const held = form?.dataset.waiting; if (held !== undefined) { delete form!.dataset.waiting; form!.requestSubmit(held ? nearby : null); } });
 	onDestroy(() => { clearTimeout(pause); clearTimeout(wait); });
@@ -69,7 +69,8 @@
 		reading = true;
 		if (text !== done) await read();
 		reading = false;
-		onsurprise(close);
+		// They may have written something else meanwhile.
+		if (!heavy) onsurprise(close);
 	}
 	function swap(to: Eight) {
 		other = calm.mood;
@@ -83,7 +84,7 @@
 	<input type="hidden" name="go" value="surprise" />
 	<label for="wish">What are you in the mood for?</label>
 	<textarea
-		id="wish" rows="2" maxlength="120" dir="auto" autocomplete="off" placeholder="Somewhere quiet, but not lonely" aria-describedby="wish-note" bind:value={text}
+		id="wish" rows="2" maxlength="240" dir="auto" autocomplete="off" placeholder="Somewhere quiet, but not lonely" aria-describedby="wish-note" bind:value={text}
 		onfocus={listen}
 		oninput={() => { clearTimeout(pause); pause = setTimeout(read, 120); }}
 		onkeydown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
@@ -93,8 +94,8 @@
 	</div>
 	<div class="foot">
 		<div class="mood">
-			<p role="status" class={{ puzzled: !mood }}>{#if heavy}That sounds heavy. You can call or text 988 at any hour. It is free and private.{:else if called}We know that one.{:else if text.trim() && mood}<span class="sr">Sounds like: </span>{MOMENTS[mood].wants}{:else if puzzled && puzzled === text}Not sure what that means, but we’ll find you somewhere.{/if}</p>
-			{#if text.trim() && other && !heavy && !called}<button type="button" class="link" onclick={() => swap(other!)}>or {MOMENTS[other].wants.toLowerCase()}?</button>{/if}
+			<p role="status" class={{ puzzled: !mood }}>{#if heavy}That sounds heavy. You can call or text 988 at any hour. It is free and private.{:else if text.trim() && mood}<span class="sr">Sounds like: </span>{MOMENTS[mood].wants}{:else if puzzled && puzzled === text && !called}Not sure what that means, but we’ll find you somewhere.{/if}</p>
+			{#if called && !heavy}<p class="called">Do you mean <a href="{ROOT}?place={called.id}">{called.name}</a>?</p>{:else if text.trim() && other && !heavy}<button type="button" class="link" onclick={() => swap(other!)}>or {MOMENTS[other].wants.toLowerCase()}?</button>{/if}
 		</div>
 		<div class="go">
 			{#if heavy}
@@ -102,7 +103,7 @@
 				<a class="pill white" href="sms:988">Text 988</a>
 			{:else}
 				<button class="pill" aria-disabled={busy || reading}>{busy || reading ? 'Finding a place' : press}</button>
-				{#if !called}<button class="pill white" data-near aria-label="{press} nearby" aria-disabled={busy || reading} bind:this={nearby}>Nearby</button>{/if}
+				<button class="pill white" data-near aria-label="{press} nearby" aria-disabled={busy || reading} bind:this={nearby}>Nearby</button>
 			{/if}
 		</div>
 		<p id="wish-note">What you type stays on this device.</p>
@@ -120,7 +121,9 @@
 	.foot { position: relative; display: grid; gap: 8px; margin-top: 12px; }
 	.mood { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; min-height: 44px; }
 	.puzzled { font-weight: 600; }
-	.mood p:not(:empty, .puzzled) { padding: 8px 16px; border-radius: 99px; background: #fff; font-weight: 700; }
+	.mood p:not(:empty, .puzzled, .called) { padding: 8px 16px; border-radius: 99px; background: #fff; font-weight: 700; }
+	.called { font-weight: 600; overflow-wrap: anywhere; }
+	.called a { display: inline-block; padding: 10px 0; }
 	.go { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 	.pill { min-height: 58px; font-size: 20px; }
 	/* Only the page can ask the device where it is. */

@@ -184,13 +184,15 @@
 	#what { resize: none; field-sizing: content; min-height: 120px; max-height: 300px; font-size: 20px; }
 	textarea::placeholder { color: var(--quiet); opacity: 1; }
 	#how { resize: none; field-sizing: content; min-height: 74px; max-height: 200px; }
-	select { min-width: 0; }
+	/* Safari gives a menu its own height until it is told not to. */
+	select { min-width: 0; appearance: none; padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%231d1433' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; background-size: 12px; }
 	details .label { margin-top: 10px; }
 	summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 	.preview { width: 100%; margin-top: 20px; align-self: end; }
-	.when { display: grid; grid-template-columns: 1fr 1fr; column-gap: 10px; }
+	.when { margin-top: 12px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 10px; }
 	.lines span { min-width: 0; padding: 6px 0; overflow-wrap: anywhere; }
-	.when legend { margin-bottom: 6px; }
+	/* A margin above the legend itself does nothing in Chrome. */
+	.when legend { margin: 0 0 6px; }
 	legend { padding: 0; }
 	fieldset label { display: flex; align-items: center; gap: 8px; min-height: 44px; line-height: 1.15; cursor: pointer; }
 	input[type='radio'] { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }

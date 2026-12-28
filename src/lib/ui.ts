@@ -167,10 +167,10 @@ export function oneOff(a: string, b: string): boolean {
 }
 /** Every typed word must be in the name, street, neighborhood or kind. When that finds fewer than three, words of four letters or more may have one typo. */
 export function findPlaces(places: Iterable<Place>, query: string, limit = 20): Place[] {
-	const q = plain(query.trim());
+	const q = plain(query.trim()).replace(/^the (?=\S)/, '');
 	if (!q) return [];
 	const words = q.split(/\s+/);
-	const all = [...places].map((p) => ({ p, name: plain(p.name), text: plain(`${p.name} ${p.street ?? ''} ${p.area ?? ''} ${ALSO[p.kind]}`) }));
+	const all = [...places].map((p) => ({ p, name: plain(p.name).replace(/^the /, ''), text: plain(`${p.name} ${p.street ?? ''} ${p.area ?? ''} ${ALSO[p.kind]}`) }));
 	const exact = all.filter((x) => words.every((w) => x.text.includes(w)));
 	const close = exact.length > 2 ? [] : all.filter((x) => !exact.includes(x) && words.every((w) => x.text.includes(w) || (w.length > 3 && x.text.split(/\s+/).some((t) => oneOff(w, t)))));
 	const rank = ({ name }: { name: string }) => (name.startsWith(q) ? 0 : name.includes(q) ? 1 : 2);
@@ -178,13 +178,13 @@ export function findPlaces(places: Iterable<Place>, query: string, limit = 20): 
 	return [...sorted(exact), ...sorted(close)].slice(0, limit).map((x) => x.p);
 }
 
-/** Words that ask for a kind of place, even when a place is called that: "The Coffee Shop", "Good Bar". */
-const COMMON = new Set('a an and at bagel bakery bar board book books cafe cat club coffee corner day dog espresso gallery game garden good happy home house in jazz library lounge love music pub record room secret shop store sunshine tavern tea the time'.split(' '));
-/** The one place whose whole name this is. */
+/** Words that ask for a kind of place, even when a place is called that: "The Coffee Shop", "A Bar". */
+const COMMON = new Set('a an art at bar board book books cafe cat club coffee game gallery good in jazz library museum music pub record shop store tea the wine'.split(' '));
+/** The one place with this whole name, give or take a "the", an "&" or a "please". */
 export function titled(places: Iterable<Place>, text: string): Place | undefined {
-	const q = plain(text.trim()).replace(/[!?]+$/, ''), words = q.split(/\s+/);
-	if (words.length < 2 || words.every((w) => COMMON.has(w))) return;
-	const found = [...places].filter((p) => plain(p.name) === q);
+	const bare = (s: string) => plain(s.trim()).replace(/&/g, ' and ').replace(/^the |[!?]+$| please$/g, '').replace(/\s+/g, ' ').trim(), q = bare(text), words = q.split(' ');
+	if (plain(text.trim()).split(/\s+/).length < 2 || words.every((w) => COMMON.has(w))) return;
+	const found = [...places].filter((p) => bare(p.name) === q);
 	return found.length === 1 ? found[0] : undefined;
 }
 
@@ -195,12 +195,12 @@ export function findAreas(areas: Area[], places: Iterable<Place>, query: string,
 	const all = [...places], used = new Set(all.map((p) => p.area));
 	return byName(areas.filter(([n]) => used.has(n)), all, q, limit);
 }
-/** Landmarks by name, in the same way. One that is a place here, such as a museum, is left to the places. */
-export function findMarks(marks: Area[], places: Iterable<Place>, query: string, limit = 3): Area[] {
+/** Landmarks by name, in the same way. One that is a museum already `found` by the same words is left to the places. */
+export function findMarks(marks: Area[], places: Iterable<Place>, query: string, found: Place[], limit = 3): Area[] {
 	const q = plain(query.trim()).replace(/^the /, '');
 	if (q.length < 3) return [];
-	const all = [...places], bare = (s: string) => plain(s).replace(/^the /, '');
-	return byName(marks.filter(([n, lng, lat, , also = []]) => { const by = all.filter((p) => (p.kind === 'museum' || p.kind === 'library') && miles([lng, lat], p.at) < 0.15).map((p) => bare(p.name)); return ![n, ...also].some((x) => by.some((name) => name.startsWith(bare(x)))); }), all, q, limit);
+	const near = found.filter((p) => p.kind === 'museum' || p.kind === 'library');
+	return byName(marks.filter(([n, lng, lat]) => !near.some((p) => miles([lng, lat], p.at) < 0.15 && (p.kind === 'museum' || /library/i.test(n)))), [...places], q, limit);
 }
 function byName(areas: Area[], all: Place[], q: string, limit: number): Area[] {
 	const words = q.split(/\s+/);
@@ -262,7 +262,8 @@ export const due = (plans: Plan[], now: number, here: (p: Plan) => boolean = () 
 export const planHref = (p: Plan): string => (p.story ? `${ROOT}?story=${p.story}&card=1` : `${ROOT}?go=${p.place}&try=${p.id.split('@')[0]}&card=1`);
 
 /** The least time a place must still be open for us to send somebody there, and the time we would rather have. */
-const LEFT = 45, RATHER = 90;
+export const LEFT = 45;
+const RATHER = 90;
 /** Minutes to walk a mile, with something added because streets are not straight lines. */
 const WALK = 25;
 /** Some corner shops are mapped as cafes. They stay on the map, but nobody is sent to one by surprise. */
@@ -336,7 +337,7 @@ export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused =
 	}
 	// A way in is no extra. With one within reach, nothing else is looked at, and with none, not a place that is known to have none.
 	const need = things.includes('chair'), ramp = fair.filter((x) => holds(x.place, 'chair')), able = need && !!choose(ramp), maybe = fair.filter((x) => x.place.chair !== 'no');
-	const all = able ? ramp : need && choose(maybe) ? maybe : fair;
+	const all = able ? ramp : need && maybe.length ? maybe : fair;
 	/** Past two miles there is no choosing, only the nearest. */
 	const closest = (some: One[]) => (some.length ? { from: [some.reduce((a, b) => (b.far < a.far ? b : a))], mood: false } : null);
 	const asked = all.filter(named), again = all.filter((x) => x.place.id !== not.at(-1));
@@ -412,19 +413,18 @@ export function reason({ place, kind, mood, area, far, missing, spent, things, l
 
 /** A number from 0 up to 1 that is the same for a whole day in this city and different on the next. */
 const today = (now: Date, id = 0): number => ((cityTime(now).date / 86_400_000) * 0.618034 + id * 0.414214) % 1;
-/** Something small to try at a place on the front page, the same one all day. Nothing about a patio, which may be cold. */
-export function daily(place: Place, now: Date): string {
-	let r = today(now, Number(place.id.slice(1)) || 0), name = pickTry(place, r);
-	for (let n = 0; n < 20 && /^thing-(?:yard|roof)$/.test(name); n++) name = pickTry(place, (r = (r + 0.37) % 1));
+/** Something small to try at a place on the front page, the same one all day, and none that was `told` already. Nothing about a patio, which may be cold. */
+export function daily(place: Place, now: Date, mood: Eight | null = null, told: string[] = []): string {
+	let r = today(now, Number(place.id.slice(1)) || 0), name = pickTry(place, r, mood);
+	for (let n = 0; n < 20 && (told.includes(name) || /^thing-(?:yard|roof)$/.test(name)); n++) name = pickTry(place, (r = (r + 0.37) % 1), mood);
 	return name;
 }
-/** A few places that are open for a while, one or two of each kind, from all over the city. The same ones for the same moment, and others tomorrow. */
+/** A few places that are open for a while, one or two of each kind, from all over the city. The same ones all day for as long as they are open, and others tomorrow. */
 export function few(places: Iterable<Place>, now: Date): Place[] {
 	const open = [...places].filter((p) => !shop(p) && (openLikely(p, now) ?? 0) >= LEFT);
 	const kinds = (['book', 'cafe', 'library', 'museum', 'music', 'bar'] as const).filter((k) => open.some((p) => p.kind === k) && !(k === 'bar' && early(now))), each = kinds.length > 3 ? 1 : 2;
 	return kinds.flatMap((kind) => {
-		const some = open.filter((p) => p.kind === kind);
-		return some.length <= each ? some : Array.from({ length: each }, (_, i) => some[Math.floor(((i + today(now)) * some.length) / each)]);
+		return open.filter((p) => p.kind === kind).map((p) => ({ p, r: today(now, Number(p.id.slice(1)) || 0) })).sort((a, b) => a.r - b.r).slice(0, each).map((x) => x.p);
 	});
 }
 

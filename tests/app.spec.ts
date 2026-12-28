@@ -360,14 +360,28 @@ test('somebody who writes that they want to die is given a number and not an err
 	await expect(page.getByRole('button', { name: 'Find me a place', exact: true })).toBeVisible();
 });
 
-test('a place is opened by its whole name, a landmark is found on the map, and the front page shows things to try', async ({ page }) => {
+test('the front page list is made again once something in it has closed', async ({ page }) => {
+	await page.clock.setFixedTime(new Date('2027-01-13T17:10:00-06:00'));
+	await page.goto('/chicago');
+	const list = page.locator('section[aria-labelledby=starters]');
+	await expect(list).toContainText('Library');
+	await page.clock.setFixedTime(new Date('2027-01-13T17:11:00-06:00'));
+	await list.locator('a').first().click();
+	await expect(page.locator('.step h2')).toBeVisible();
+	await page.clock.setFixedTime(new Date('2027-01-13T23:30:00-06:00'));
+	await page.goBack();
+	await expect(list).toBeVisible();
+	await expect(list).not.toContainText('Library');
+});
+
+test('a place is offered by its whole name, a landmark is found on the map, and the front page shows things to try', async ({ page }) => {
 	await open(page);
 	expect(await wish(page, 'I have no money')).toMatch(/free/);
 	await page.locator('.step h2 a').click();
 	await expect(page).toHaveURL(/\?place=/);
 	await page.goto('/chicago');
 	await page.locator('#wish').fill('myopic books');
-	await page.getByRole('button', { name: 'Open its page' }).click();
+	await page.getByRole('link', { name: 'Myopic Books' }).first().click();
 	await expect(page.getByRole('heading', { name: 'Myopic Books' })).toBeVisible();
 	await page.goto('/chicago');
 	await page.locator('section[aria-labelledby=starters] a').first().click();
@@ -399,7 +413,10 @@ test('places that fit a mood are lit on the map they are shown on', async ({ pag
 	await open(page);
 	await page.getByRole('link', { name: 'Laugh', exact: true }).click();
 	await page.getByRole('link', { name: 'See them on the map' }).click();
-	await expect(page.locator('.find .lit')).toHaveText('Open now, for a laugh');
+	await expect(page.locator('.find .lit')).toHaveText('Open now, for a laugh Clear');
+	await page.getByRole('link', { name: 'Clear' }).click();
+	await expect(page.locator('.find .lit')).toHaveCount(0);
+	await expect(page.locator('.find')).toContainText('New York');
 });
 
 test('a holiday goes by the usual hours and says to check them', async ({ page }) => {
@@ -414,7 +431,7 @@ test('a holiday goes by the usual hours and says to check them', async ({ page }
 	await says('/sf?place=n366713190', 'Usually opens at 5 pm. It’s a holiday, so check before you go.');
 	await says('/sf?place=w225063373', 'Closed on holidays, as far as we know');
 	await says('/sf?view=map', 'Pale dots are usually closed at this hour');
-	await says('/sf', /Usually open now around San Francisco\s*It’s a holiday/);
+	await says('/sf', /Usually open now around San Francisco\s*Each with a little thing to try\.\s*It’s a holiday/);
 });
 
 test('a wish may name a landmark', async ({ page }) => {

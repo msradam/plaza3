@@ -20,8 +20,24 @@ export const listen = () => { loadReader().catch(() => {}); loadWords().catch(()
 /** What somebody who typed nothing asked for. */
 export const NOTHING: Asked = { kinds: [], refused: [], areas: [], avoid: [], borough: null, near: false, things: [], without: [], rest: [] };
 
-/** Whether somebody writes that they want to hurt themselves. No errand is an answer to that. Read here in the page, like everything else they type. */
-export const grave = (text: string): boolean => /\b(?:kill(?:ing)? my ?self|suicid(?:e|al)\b(?! squad)|end(?:ing)? (?:my (?:own )?life|it all)|(?:want|wanna|going|ready) (?:to )?die\b(?! (?:of|from|for|laughing))|(?:want to be|wanna be|wish i was|wish i were|better off) dead|dont (?:want to|wanna) (?:live|be alive|exist)(?= ?(?:$|[.,!?]|any ?more))|dont (?:want to|wanna) (?:be here|wake up) any ?more|(?:want to|wanna|going to|gonna) (?:hurt|harm|cut) my ?self|(?:hurting|harming|cutting) my ?self|self harm|no reason to live|unalive)/.test(text.toLowerCase().replace(/['’]/g, '').replace(/[-\s]+/g, ' ').trim());
+/** Whether somebody writes that they want to hurt themselves, or that a friend does. No errand is an answer to that. Read here in the page, like everything else they type.
+ *  When a sentence could be either, such as "I want to die, this heat", it says yes: a number too many costs less than one too few. */
+const GRAVE = new RegExp([
+	String.raw`\b(?:kill?(?:ing)?|end(?:ing)?|unaliv(?:e|ing)|hang(?:ing)?|shoot(?:ing)?) ?my ?(?:self|slef)\b(?! (?:with|at|over|laughing|on the)\b)`,
+	String.raw`\b(?:wants?|going|trying|tried|threatening|threatened) to (?:kill|hurt|harm|unalive) (?:him|her|them)sel(?:f|ves)`, String.raw`\bkms\b`,
+	String.raw`\bsui?cid(?:e|al|le)\b(?! (?:squad|wings?|tendencies|prevention))`,
+	String.raw`\b(?:end|ending|take|taking) my (?:own )?life\b`, String.raw`\bmy life to (?:end|be over)\b`, String.raw`\b(?:want to|wanna|ready to|going to|gonna) end (?:it|everything)\b(?! with| all (?:with|on))|\bending it all\b(?! with| on)|\bwant it (?:all )?to (?:end|be over)\b|\b(?:somewhere|place) to die\b|\bwant to unalive\b`,
+	String.raw`\b(?:wants?|wanted|wanting|ready|wish i could) (?:(?:to|2) )?die+\b(?! (?:of|laughing|my|hard)\b)|\bwann?a die\b(?! (?:of|laughing|my|hard)\b)|\b(?:feel like|thinking (?:of|about)) (?:dying|killing my ?self)|\b(?:hope i|should) die\b`,
+	String.raw`\b(?:want to be|wanna be|wish i was|wish i were) (?:dead|never born)\b|\bwish i (?:wasnt|werent) (?:alive|here anymore|born)\b|(?<!called |watch )\bbetter off dead\b(?! (?:dvd|movie|film|poster|vhs))|\bbetter off without me\b`,
+	String.raw`\b(?:dont|not|no longer|stop) ?(?:want(?:ing)? to |wanna )?(?:be alive|liv(?:e|ing)|exist)\b(?= ?(?:$|[.!?]|, (?!laugh)|any ?more|no more|like this|this way|right now|and\b))(?<!\b(?:do|does) (?:they|you|we) .*)`,
+	String.raw`\b(?:want to|wanna) not exist\b`, String.raw`\bdont (?:want to|wanna) (?:be here any ?more|wake up)\b|\bhope i dont wake up\b|\bnever wake up\b(?! (?:early|before))|\btake all (?:of )?(?:my|the) pills\b|\bhate my life\b`, String.raw`\bcant (?:go on|do this any ?more|take it any ?more)\b(?= ?(?:$|[.!?]|any ?more|like this))`,
+	String.raw`\b(?:tired|sick) of (?:living|being alive)\b(?! (?:in|with|at|on|near|here|alone|by|out)\b)|\b(?:nothing|no reason|no point|the point|dont deserve) (?:to |in |of )?(?:liv(?:e|ing)|be alive|being alive)\b(?! (?:in|near|with|at|on)\b)|\blife (?:isnt|is not) worth living\b|\bdone with life\b`,
+	String.raw`(?<!\bnot )\b(?:want to|wanna|going to|gonna|need to|might|urge to|ill|stop) (?:hurt|harm|cut|hurting|harming|cutting) my ?self\b(?! (?:on|if|climbing|running|some)\b)|\bi (?:keep )?(?:cut|cutting|harm|harming) my ?self\b(?! (?:shaving|cooking|on|off|a|some|with|while)\b)`,
+	String.raw`\bself ?(?:harm(?:ing)?\b(?! reduction)|injury)\b`,
+	String.raw`\b(?:want to|wanna|going to|gonna|tried to) (?:(?:overdose|od)\b(?! on (?:coffee|caffeine|sugar|chocolate|books|art|cheese|tea|pastr))|jump (?:off|in front of)\b)`,
+	String.raw`\bquiero (?:morir|matarme|suicidarme)|\bme quiero (?:morir|matar)|\bno quiero vivir\b(?! (?:en|con|sin|cerca))`
+].join('|'));
+export const grave = (text: string): boolean => GRAVE.test(text.toLowerCase().replace(/['’]/g, '').replace(/[-\s]+/g, ' ').replace(/\b(do|does|was|were) not\b/g, '$1nt').replace(/\b(?:fucking|fuckin|really|just|actually|honestly|literally|seriously) /g, '').trim());
 
 /** A lean to one mood and nothing else, for when somebody picks it by name. */
 export const only = (mood: Eight): Lean => Object.fromEntries(MOMENT_KEYS.map((m) => [m, m === mood ? 1 : 0])) as Lean;

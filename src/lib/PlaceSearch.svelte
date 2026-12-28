@@ -23,10 +23,11 @@
 	let active = $state(-1);
 	const chosen = $derived(value ? places.get(value) : undefined);
 	const text = $derived(chosen ? [chosen.name, chosen.street].filter(Boolean).join(', ') : typed);
+	const here = $derived(open && !value ? findPlaces(places.values(), typed) : []);
 	const found = $derived<{ id: string; name: string; more: string; place?: Place; area?: Area }[]>(open && !value ? [
 		...(onarea ? findAreas(areas, places.values(), typed) : []).map((area) => ({ id: `area ${area[0]}`, name: area[0], more: 'Neighborhood', area })),
-		...(onarea ? findMarks(marks, places.values(), typed) : []).map((area) => ({ id: `mark ${area[0]}`, name: area[0], more: 'Landmark', area })),
-		...findPlaces(places.values(), typed).map((place) => ({ id: place.id, name: place.name, more: `${about(place)}${place.street ? `, ${place.street}` : ''}`, place }))
+		...(onarea ? findMarks(marks, places.values(), typed, here) : []).map((area) => ({ id: `mark ${area[0]}`, name: area[0], more: 'Landmark', area })),
+		...here.map((place) => ({ id: place.id, name: place.name, more: `${about(place)}${place.street ? `, ${place.street}` : ''}`, place }))
 	] : []);
 
 	/** The list is taller than its box, so it follows the keys. */

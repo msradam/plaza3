@@ -1,6 +1,6 @@
 <script lang="ts" module>
 	/** Where the big map was left, so that coming back from a place finds the same streets. */
-	let left: { center: [number, number]; zoom: number; at: string } | undefined;
+	let left: { center: [number, number]; zoom: number; at: string; show: string } | undefined;
 </script>
 
 <script lang="ts">
@@ -32,10 +32,12 @@
 		glow?: string;
 		/** Set to bring these points into view. */
 		show?: [number, number][] | null;
+		/** One point to name on the map. */
+		spot?: { name: string; at: [number, number] } | null;
 		/** What lies over the bottom of the map on a phone, which points have to stay clear of. */
 		panel?: HTMLElement;
 	};
-	let { places, stories, areas = [], focus, now, onpick, pairs = [], onpair, picked = null, lit = [], glow = '#ffcf45', show = null, panel }: Props = $props();
+	let { places, stories, areas = [], focus, now, onpick, pairs = [], onpair, picked = null, lit = [], glow = '#ffcf45', show = null, spot = null, panel }: Props = $props();
 
 	let box: HTMLDivElement;
 	let gl: typeof import('maplibre-gl') | undefined;
@@ -175,7 +177,7 @@
 					m.getCanvas().removeAttribute('tabindex');
 					return;
 				}
-				m.on('moveend', () => { const { lng, lat } = m.getCenter(); left = { center: [lng, lat], zoom: m.getZoom(), at: location.href }; });
+				m.on('moveend', () => { const { lng, lat } = m.getCenter(); left = { center: [lng, lat], zoom: m.getZoom(), at: location.href, show: String(show) }; });
 				m.touchZoomRotate.disableRotation();
 				m.getCanvas().setAttribute('aria-label', `Map of places in ${CITY.name}. Arrow keys move it, plus and minus zoom. Every place is also in the search box.`);
 				// A glowing dot is larger than the dots under it, so anywhere on it means that place.
@@ -222,6 +224,11 @@
 		return () => marker.remove();
 	};
 
+	const flagged = (at: [number, number]) => (element: HTMLElement) => {
+		const marker = new gl!.Marker({ element, anchor: 'bottom' }).setLngLat(at).addTo(map!);
+		return () => marker.remove();
+	};
+
 	$effect(() => {
 		(map?.getSource('places') as GeoJSONSource | undefined)?.setData(dots);
 	});
@@ -238,7 +245,7 @@
 		const first = fresh;
 		fresh = false;
 		// Coming back from a place to the same map, it already stands where it was left.
-		if (!show?.length || (turned && !untrack(() => picked)) || (first && left?.at === location.href)) return;
+		if (!show?.length || (turned && !untrack(() => picked)) || (first && left?.at === location.href && left.show === String(show))) return;
 		const xs = show.map((p) => p[0]), ys = show.map((p) => p[1]);
 		// The library jumps instead of flying for anybody who asked for less motion.
 		map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: room(), maxZoom: 15.4, duration: 700 });
@@ -271,6 +278,7 @@
 			<a class="cup" href="{ROOT}?place={c.place.id}" aria-label={c.story ? `“${headline(c.story)}” ${c.place.name}` : c.place.name} title={c.place.name} inert={!!focus} {@attach pinned(c)}><Art disc={c.paint} kind={c.place.kind} /></a>
 		{/each}
 	{/if}
+	{#if map && spot}{#key spot}<div class="spot" {@attach flagged(spot.at)}>{spot.name}</div>{/key}{/if}
 	{#if hovering}<p class="name" aria-hidden="true">{hovering}</p>{/if}
 	{#if coming}<p class="failed coming">Loading the map</p>{/if}
 	{#if failed}<div class="failed" role="alert"><p>The map did not load.</p><button class="pill" onclick={() => start()}>Try again</button></div>{/if}
@@ -282,6 +290,8 @@
 	.cup { display: block; width: 50px; height: 50px; border-radius: 50%; }
 	.cup:hover, .cup:focus-visible { z-index: 1; }
 	.name { position: absolute; bottom: 36px; left: 50%; translate: -50%; padding: 6px 14px; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 600; pointer-events: none; }
+	.spot { padding: 5px 12px; border-radius: 99px; background: #fff; border: 2.5px solid var(--ink); font-size: 15px; font-weight: 700; pointer-events: none; }
+	.spot::after { content: ''; position: absolute; top: 100%; left: 50%; translate: -50% 0; border: 8px solid transparent; border-top-color: var(--ink); border-bottom: 0; }
 	.failed { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; }
 	/* Most of the time the map is here before anybody would read this. */
 	.coming { font-weight: 600; animation: show 0s 2s both; }
