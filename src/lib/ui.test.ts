@@ -49,6 +49,7 @@ test('open first, then unknown, then closed, newest first inside each', () => {
 test('contact details are caught, ordinary numbers are not', () => {
 	for (const s of ['write to me@home.net', 'call (212) 555-0142 ok', 'call 212.555.0142', '+1 212 555 0142', 'see my-shop.nyc now', 'www.x', 'http://x', 'FOO.COM', 'bit.ly/abc', 't.me/someone', 'find me @someone'])
 		assert.ok(hasContact(s), s);
+	for (const s of ['212/555/0100', '212\u2013555\u20130100', '212\u00a0555\u00a00100', 'snailband.co']) assert.ok(hasContact(s), s);
 	for (const s of ['We met @ 7.', 'From 1998 to 2004, then 2011', 'I sat down.Nobody minded.', '9 to 5, table 12', 'He commented. Community!', 'It was 50.5/50 and/or luck']) assert.ok(!hasContact(s), s);
 });
 test('a followed link sets the place, and a pick by hand survives reload and Back', () => {
@@ -289,7 +290,7 @@ test('a deal stays close, leaves time, and never gives what was refused', () => 
 	assert.equal(says(one, { kinds: ['cafe'], areas: [HARLEM], mood: 'playful_mood', order: ['in'] }), 'A cafe in Harlem. Maybe good for a laugh.');
 	assert.equal(says(one, { mood: 'playful_mood', order: ['x', 'y', 'z', 'in'] }), '', 'a place that suits a mood less than most is not said to suit it');
 	assert.equal(says(one, { kinds: ['game', 'library'] }), 'We have no game cafes in New York. We found no libraries open right now. Here is a cafe instead.');
-	assert.equal(says(one, { from: [-73.95, 40.81] }), 'A cafe about 5 minutes from you on foot.');
+	assert.equal(says(one, { from: [-73.95, 40.81] }), 'A cafe 0.2 miles from you.');
 	assert.equal(says([all[4], ...one], { areas: [HARLEM], refused: ['cafe'] }), 'Not a cafe, 1.4 miles from Harlem.');
 	assert.equal(says([all[4], ...one], { kinds: ['cafe'], not: ['in'] }), 'You have seen the cafes open right now. Here is a bookstore instead.');
 });

@@ -14,7 +14,7 @@
 	<div class={['in', size, { back }]}>
 		<!-- On its own page a story starts here, so the words are heard before the place. -->
 		<p dir="auto" {...back && story ? { tabindex: -1, 'data-focus': '' } : {}}>{words}</p>
-		{#if !back && story?.started}<p class="slip" dir="auto"><span class="sr">How it started: </span>{story.started}</p>{/if}
+		{#if !back && story?.started}<p class="slip" dir="auto"><span class="sr">How it started: </span><span class="paper">{story.started}</span></p>{/if}
 		<div class="art"><Art {drawing} /></div>
 	</div>
 </div>
@@ -27,9 +27,11 @@
 	.long p { font-size: 20px; line-height: 1.2; letter-spacing: -0.01em; max-width: none; }
 	.art { grid-row: 3; position: relative; min-height: 0; }
 	/* How it started, on a slip of paper left on the table. */
-	.in .slip { place-self: start; margin: 0 22px; padding: 9px 14px; max-width: calc(100% - 44px); border-radius: 3px; background: #fff; font-size: 19px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; rotate: -1.6deg; }
+	.in .slip { place-self: start; margin: 0 22px; padding: 6px 0; max-width: calc(100% - 44px); font-size: 19px; font-weight: 600; line-height: 1.72; letter-spacing: -0.01em; text-wrap: balance; rotate: -1.6deg; }
+	/* Each line gets a slip as long as its words. */
+	.paper { padding: 6px 12px; border-radius: 3px; background: #fff; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 	.art :global(svg) { position: absolute; inset: 0; }
-	.back { padding-top: 80px; }
+	.back { padding-top: 84px; }
 	@container (min-width: 480px) {
 		.short p { font-size: 38px; }
 		.medium p { font-size: 29px; }

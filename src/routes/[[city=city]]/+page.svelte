@@ -14,6 +14,7 @@
 		about, access, arrive, beginning, blank, deal, due, daily, few, followers, LEFT, headline, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, miles, nearest, openFirst, pairs, planHref, reason, titled, together,
 		type Draft, type Mine, type Plan
 	} from '#lib/ui.ts';
+	import Art from '#lib/Art.svelte';
 	import Card from '#lib/Card.svelte';
 	import Feed, { type Item } from '#lib/Feed.svelte';
 	import MapView from '#lib/MapView.svelte';
@@ -44,6 +45,8 @@
 	let was = $state<string | null>(null);
 	/** Where the person is, once they press for it. It stays in this page. */
 	let me = $state.raw<[number, number] | null>(null);
+	/** Whether the device only knows it to within a kilometer or worse, as phones do when told to keep it vague. */
+	let rough = $state(false);
 	let finding = $state<'' | 'looking' | 'refused' | 'failed'>('');
 	let moods = $state.raw<Moods | null>(null);
 	/** What somebody typed, how it leans, and the mood it was read as. All of it stays in this page. */
@@ -57,8 +60,8 @@
 	// A phone may throw a tab away and load it again. What was asked for is still there then, in this tab only.
 	snapshot({
 		id: 'wish',
-		capture: () => ({ wish, typed, dealt, tried, because, close }),
-		restore: (was) => { if (!wish && !dealt.length) ({ wish, typed, dealt, tried = [], because, close = false } = was); }
+		capture: () => ({ wish, typed, dealt, tried, because, close, chip }),
+		restore: (was) => { if (!wish && !dealt.length) ({ wish, typed, dealt, tried = [], because, close = false, chip = null } = was); }
 	});
 	/** True when nothing was left after what they said no to. */
 	let picky = $state(false);
@@ -170,8 +173,11 @@
 	/** The newest plan still to do. */
 	const ahead = $derived(going.find((p) => !p.went));
 
-	const mood = $derived(wish.trim() ? typed.mood : moment);
-	const want = $derived(wish.trim() ? typed.want : moment && only(moment));
+	/** The mood button they had pressed when the first card was dealt. The address of a card does not say. */
+	let chip = $state<Eight | null>(null);
+	const pressed = $derived(moment ?? (view === 'card' ? chip : null));
+	const mood = $derived(wish.trim() ? typed.mood : pressed);
+	const want = $derived(wish.trim() ? typed.want : pressed && only(pressed));
 	/** What did not load, as far as this screen has any use for it. */
 	const trouble = $derived(faults.filter((t) => t !== NO_MOODS || (want && (view === 'home' || view === 'map'))));
 	$effect(() => { if (want && !moods) needMoods(); });
@@ -202,14 +208,14 @@
 
 	const threads = $derived(pairs(local));
 	const pair = $derived(threads.find((t) => t.id === picked));
-	const PALE = $derived(`${isHoliday(now) ? 'Pale dots are usually closed at this hour, or closed for the holiday.' : 'Pale dots are closed now.'} Dark ones are open, or we don’t know their hours.`);
+	const PALE = $derived(isHoliday(now) ? 'Usually closed at this hour, or for the holiday' : 'Closed now');
 	const near = $derived(me ? nearest(places.values(), me, now) : null);
 	/** What to call a list of open places. It is about the hours in it and not the date, since last night's run past midnight. */
 	const listed = (list: Place[], at: Date) => { const guesses = list.filter((p) => doors(p, at).guess).length; return { open: guesses * 2 > list.length ? 'Usually open now' : 'Open now', check: guesses ? check(at) : '' }; };
 	/** What a list says about a place under its name. */
-	const row = (p: Place, at: Date) => [about(p), doors(p, at).says, access(p)].filter(Boolean).join('. ');
+	const row = (p: Place, at: Date) => [about(p), [doors(p, at).says, access(p)].filter(Boolean).join('. ')].filter(Boolean);
 	/** Places with something small to do at each, which open as cards. No two in a list are the same. */
-	const errands = (list: Place[], at: Date, mood: Eight | null = null): Row[] => { const told: string[] = []; return list.map((p) => { const name = daily(p, at, mood, told); told.push(name); return { id: p.id, href: `${ROOT}?go=${p.id}&try=${name}`, paint: mood ? MOOD_LOOK[mood].paint : look(p.kind, p.id).paint, kind: p.kind, title: p.name, tries: trying(name, p)!, more: [row(p, at)] }; }); };
+	const errands = (list: Place[], at: Date, mood: Eight | null = null): Row[] => { const told: string[] = []; return list.map((p) => { const name = daily(p, at, mood, told); told.push(name); return { id: p.id, href: `${ROOT}?go=${p.id}&try=${name}`, paint: mood ? MOOD_LOOK[mood].paint : look(p.kind, p.id).paint, kind: p.kind, title: p.name, tries: trying(name, p)!, more: row(p, at) }; }); };
 	const nearby = $derived(listed((near?.found ?? []).slice(0, limit).map((x) => x.place), now)), started = $derived(listed(starters, madeAt));
 	const nearRows = $derived((near?.found ?? []).slice(0, limit).map(({ place: p, far }): Row => {
 		const s = all.find((x) => x.place_id === p.id);
@@ -371,6 +377,7 @@
 		pending = here;
 		// Those words are not a wish, so whoever asks for a place somewhere else on the site gets any.
 		if (view !== 'home' && grave(wish)) wish = '';
+		if (view !== 'card') chip = moment;
 		dealing = true;
 		// What to look for on the way, fetched now so that it is there when the card is.
 		import('#lib/Nearby.svelte').then((m) => m.warm(), () => {});
@@ -396,7 +403,7 @@
 			const found = deal(places.values(), new Date(), { ...wants, not: dealt, tried });
 			const strange = reader?.unknown(wish, asks, CITY.name), plain = !!reader?.plainly(asks);
 			const scope = asks.areas.length || asks.borough ? 'goes by the place you typed' : `is from ${!me ? `all of ${CITY.name}` : closer ? `anywhere in ${CITY.name}` : 'anywhere there'}`;
-			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this ${scope}.` : `We do not know where you are, so this ${scope}.`) : strange && !(close && from) ? `We do not know where “${strange}” is, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain ? 'Not sure what that means, but here is somewhere.' : '';
+			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this ${scope}.` : `We do not know where you are, so this ${scope}.`) : from && rough ? ROUGH : strange && !(close && from) ? `We do not know where “${strange}” is, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain ? 'Not sure what that means, but here is somewhere.' : '';
 			const says = found ? [lost, found.missing.length && isHoliday(new Date()) && 'It’s a holiday.', reason(found, { ...wants, city: CITY.name, has: new Set([...places.values()].map((p) => p.kind)) })].filter(Boolean).join(' ') : '';
 			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined } : null;
 			// The word list may have come since, so only the first card says it did not.
@@ -427,7 +434,7 @@
 		if (!navigator.geolocation) { finding = 'failed'; return Promise.resolve(); }
 		finding = 'looking';
 		const found = new Promise<true>((done) => navigator.geolocation.getCurrentPosition(
-			({ coords }) => { me = [coords.longitude, coords.latitude]; since = Date.now(); finding = ''; asOf = new Date(); done(true); },
+			({ coords }) => { me = [coords.longitude, coords.latitude]; rough = coords.accuracy > 1000; since = Date.now(); finding = ''; asOf = new Date(); done(true); },
 			(e) => { me = null; finding = e.code === e.PERMISSION_DENIED ? 'refused' : 'failed'; done(true); },
 			{ timeout: 10_000, maximumAge: 60_000 }
 		));
@@ -485,7 +492,8 @@
 	$effect(() => { if (placesDone) delete document.documentElement.dataset.plan; });
 
 	/** Only New York has enough game cafés on the map to promise one. */
-	const KINDS = 'Cafés, bookshops, bars, museums and record shops';
+	const ROUGH = 'We only know roughly where you are.';
+	const KINDS = 'Cafes, bookshops, bars, museums and record shops';
 	const TAGLINE = 'A little thing to try, somewhere you can walk in.';
 	/** The picture of a shared card or place. */
 	const pictured = $derived(!place || !['card', 'place'].includes(view) ? null : card && !card.story ? `/card.png?go=${place.id}&try=${at.get('try')}` : `/card.png?place=${place.id}`);
@@ -564,7 +572,6 @@
 			<div class="also">
 				<a class="pill soft" href="{ROOT}?view=map">Browse the map</a>
 				<Cities />
-				<p class="quiet">Your location stays on this device.</p>
 			</div>
 		</div>
 		<nav aria-label="Moods" data-sveltekit-reset="false">
@@ -580,7 +587,7 @@
 				<a class="pill soft" href="{ROOT}?view=map{moment ? `&moment=${moment}` : ''}">See them on the map</a>
 			</section>
 		{/if}
-		{#if mood && order && !fits.length}<p class="quiet nothing">Nothing we would guess for that is open now. The button above looks further.</p>{/if}
+		{#if mood && order && !fits.length}<p class="quiet nothing">{asks.kinds.length && !asks.kinds.some((k) => ['cafe', 'book', 'library', 'game'].includes(k)) ? 'We have no moods for those, but the button above finds one.' : `Nothing we would guess for that is open now.${starters.length ? ' The button above looks further.' : ''}`}</p>{/if}
 		{#if !mood && starters.length}
 			<section class="fits" aria-labelledby="starters">
 				<h2 id="starters">{started.open} around {CITY.name}</h2>
@@ -620,7 +627,7 @@
 			<Feed items={shown.slice(0, limit)} {now} href={hrefOf} />
 			{#if shown.length > limit}<button class="pill soft" onclick={() => (limit += 20)}>Show more</button>{/if}
 		{:else if !trouble.length}
-			<div class="empty"><p>{feed.length ? 'No note like this yet.' : `No notes around ${CITY.name} yet.`}</p><a class="pill" href="{ROOT}?leave=new">Leave the first one</a></div>
+			<div class="empty"><p>{feed.length ? 'No note like this yet.' : `No notes around ${CITY.name} yet.`}</p><div class="art"><Art drawing="cup and notebook" /></div><a class="pill" href="{ROOT}?leave=new">Leave the first one</a></div>
 			{#if elsewhere.items.length}
 				<h2>{elsewhere.says}</h2>
 				<Feed items={elsewhere.items.slice(0, limit)} {now} href={hrefOf} />
@@ -647,7 +654,7 @@
 			{#if going.length}<h2 class="first">Places</h2>{/if}
 			<Feed items={keeping} {now} href={hrefOf} ways />
 		{:else}
-			<div class="empty"><p>Places you save will be here, on this device only.</p><a class="pill" href={ROOT}>Find a place</a></div>
+			<div class="empty"><p>Places you save will be here, on this device only.</p><div class="art"><Art drawing="two seats" /></div><a class="pill" href={ROOT}>Find a place</a></div>
 		{/if}
 		{#if places.size > 200 && [...saved, ...plans.map((p) => p.place)].some((id) => !places.has(id))}
 			<div class="also other"><p>Missing something? It may be in another city.</p><Cities view="saved" /></div>
@@ -660,7 +667,7 @@
 				{:else if finding === 'failed'}<p>We could not find where you are. Search for a neighborhood instead.</p>
 				{:else if away}<p>{closer ? `You look closer to ${closer.name}.` : `plaza³ is not where you are yet. You can still explore ${CITY.name} from here.`}</p>
 				{:else if near && !near.sure}<p>{isHoliday(now) ? 'It’s a holiday, so we can’t be sure what is open near here.' : 'Nothing near here is open right now, as far as we know.'}</p>
-				{:else if near}<p>{nearby.open}, nearest first. {nearby.check}</p>{/if}
+				{:else if near}<p>{nearby.open}, nearest first. {nearby.check}{#if rough} {ROUGH}{/if}</p>{/if}
 			</div>
 			{#if away}
 				{#if closer}<a class="pill" data-sveltekit-reload href={rootOf(closer)}>Go to {closer.name}</a>{/if}
@@ -694,12 +701,11 @@
 				<Rows rows={[pair.from, pair.to].map((s) => ({ id: s.id, href: `${ROOT}?story=${s.id}`, paint: look(places.get(s.place_id)?.kind ?? 'cafe', s.id).paint, kind: places.get(s.place_id)?.kind, title: `“${headline(s)}”`, more: [places.get(s.place_id)?.name ?? '', 'A note from a visitor'] }))} />
 				<button class="link" onclick={() => { picked = null; refocus('.strings button'); }}>Close</button>
 			{:else if threads.length}
-				<p>Each string joins two real notes. {PALE}</p>
+				{@render key()}
 				{#each threads.slice(0, 3) as t (t.id)}<button class="link" onclick={() => follow(t.id)}>{places.get(t.from.place_id)?.name} to {places.get(t.to.place_id)?.name}</button>{/each}
 			{:else}
-				<p>{PALE} When a note leads to the same kind of moment somewhere else, a string joins the two.</p>
+				{@render key()}
 			{/if}
-			{#if !pair && local.some((s) => s.example)}<p class="quiet">{local.every((s) => s.example) ? 'The round pictures are made-up examples.' : 'Some round pictures are made-up examples.'}</p>{/if}
 		</section>{/if}
 	{:else if view === 'tell' && (left || !lost)}
 		{#key `${first?.id} ${at.get('leave')}`}
@@ -732,7 +738,16 @@
 		<div class="empty lost"><h1 tabindex="-1" data-focus>{at.get('story') || lost ? 'That note is not here' : 'That place is not here'}</h1><a class="pill" href={ROOT}>Back to plaza³</a></div>
 	{/if}
 </main>
-{#if view === 'home' || view === 'saved' || view === 'near'}<footer><a class="link" href="/about">About</a></footer>{/if}
+{#if view === 'home' || view === 'saved' || view === 'near'}<footer><a class="link" href="/about">About</a><p>Places and hours from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p></footer>{/if}
+
+{#snippet key()}
+	<ul class="key">
+		<li><i style:background="#6a5b8f"></i>Open, or hours not listed</li>
+		<li><i style:background="#c3bad6"></i>{PALE}</li>
+		{#if local.length}<li><i class="note"></i>{local.every((s) => s.example) ? 'Notes, all made-up examples' : local.some((s) => s.example) ? 'Notes, some made-up examples' : 'Notes'}</li>{/if}
+		{#if threads.length}<li><i class="thread"></i>Joins two real notes</li>{/if}
+	</ul>
+{/snippet}
 
 <style>
 	.home, .saved, .near:is(main) { padding: 18px var(--edge) 40px; }
@@ -742,14 +757,17 @@
 	.hello { display: grid; align-content: end; justify-items: start; gap: 22px; }
 	.hello h1 { max-width: 8.2em; font-size: clamp(52px, 6.4vw, 104px); line-height: 0.94; letter-spacing: -0.045em; text-wrap: balance; }
 	.saved > h1, .near > h1 { font-size: clamp(49px, 5.6vw, 78px); line-height: 0.95; letter-spacing: -0.045em; margin-bottom: 30px; }
+	.line, .intro + .quiet { text-wrap: pretty; }
 	.line { max-width: 25em; font-size: 21px; line-height: 1.3; }
 	.also { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
 	.other { margin-top: 28px; }
 	.quiet { color: var(--quiet); }
-	.quiet a { display: inline-block; padding: 10px 0; }
+	.quiet a { display: inline-block; padding: 10px 0; margin: -10px 0; }
 	.intro + .quiet { margin-bottom: 18px; }
-	.fits { margin-bottom: 44px; }
-	.nothing { margin-bottom: 44px; }
+	.fits, .nothing { margin-bottom: 44px; }
+	.fits > .quiet { margin: 8px 0 6px; }
+	/* Four are two and two, so none sits in a row of its own. */
+	@media (min-width: 900px) { .fits :global(ol:has(> li:nth-child(4):last-child)) { grid-template-columns: 1fr 1fr; } }
 	.fits :global(ol) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); column-gap: 32px; margin-bottom: 10px; }
 	.going { margin-bottom: 20px; }
 	:global([data-plan]) .home:not(:has(> .going, > .ask))::before { content: ''; display: block; height: 76px; margin-bottom: 20px; }
@@ -768,10 +786,14 @@
 	.lit { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-weight: 600; }
 	.lit a { padding: 11px 0; margin: -11px 0; }
 	.lit i { flex: none; forced-color-adjust: none; width: 16px; height: 16px; border: 2.5px solid var(--ink); border-radius: 50%; }
-	.strings { position: absolute; z-index: 2; left: 16px; bottom: 40px; width: min(320px, calc(100% - 32px)); max-height: calc(100% - 232px); overflow: auto; padding: 14px 18px; border-radius: 24px; background: #fff; }
+	.key { display: grid; gap: 7px; font-size: 15px; font-weight: 550; line-height: 1.25; }
+	.key li { display: grid; grid-template-columns: 22px 1fr; align-items: center; gap: 10px; }
+	.key i { justify-self: center; width: 10px; height: 10px; border-radius: 50%; forced-color-adjust: none; }
+	.key .note { width: 20px; height: 20px; background: linear-gradient(90deg, #ff6a45 50%, var(--pink) 50%); }
+	.key .thread { width: 22px; height: 4px; border-radius: 9px; background: var(--ink); }
+	.key + .link { margin-top: 6px; }
+	.strings { position: absolute; z-index: 2; left: 16px; bottom: 40px; width: min(320px, calc(100% - 32px)); max-height: calc(100% - 232px); overflow: auto; padding: 16px; border-radius: 24px; background: #fff; }
 	.strings h2 { font-size: 24px; }
-	.strings p { font-weight: 600; }
-	.strings .quiet { font-weight: 450; }
 	.strings .link { display: flex; text-align: left; }
 	.ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-bottom: 28px; padding: 22px 26px; border-radius: 28px; background: var(--pink); }
 	.ask h2 { font-size: 27px; }
@@ -780,8 +802,9 @@
 	div.near { display: grid; gap: 16px; max-width: 620px; justify-items: start; }
 	div.near > :global(*) { width: 100%; }
 	div.near > .pill { width: fit-content; }
-	nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 30px; }
-	nav a { display: inline-flex; align-items: center; min-height: 48px; padding: 12px 17px; border-radius: 99px; background: var(--soft); font-weight: 650; line-height: 1.2; text-decoration: none; white-space: nowrap; }
+	/* All ten fit in one row on a laptop. */
+	nav { display: flex; flex-wrap: wrap; gap: 8px 6px; margin: 26px 0 36px; }
+	nav a { display: inline-flex; align-items: center; min-height: 48px; padding: 12px 14px; border-radius: 99px; background: var(--soft); font-size: 16px; font-weight: 650; line-height: 1.2; text-decoration: none; white-space: nowrap; }
 	nav a:hover { background: #e2daee; }
 	nav a[aria-current] { background: var(--ink); color: #fff; }
 	.bare { padding: 18px var(--edge); font-weight: 600; }
@@ -791,7 +814,9 @@
 	.place .blanks, .tell .blanks, .map .blanks { padding: 18px var(--edge); }
 	.home > .pill { display: flex; width: fit-content; margin: 12px auto 0; }
 	.empty { display: grid; justify-items: start; align-content: space-between; gap: 24px; min-height: 260px; padding: 26px; border-radius: 28px; background: var(--pink); }
-	.empty p { max-width: 16em; font-size: 30px; font-weight: 750; line-height: 1.06; letter-spacing: -0.025em; }
+	.empty:has(.art) { grid-template: 1fr auto / 1fr minmax(0, 400px); gap: 0 24px; }
+	.empty .art { grid-area: 1 / 2 / 3; align-self: end; height: 220px; margin: -6px 0 -14px; }
+	.empty p { max-width: 16em; text-wrap: balance; font-size: 30px; font-weight: 750; line-height: 1.06; letter-spacing: -0.025em; }
 	.lost { margin: 18px var(--edge); }
 	.lost h1 { font-size: 38px; }
 	.home > h2 { margin: 36px 0 8px; }
@@ -800,25 +825,29 @@
 	.place > .trouble, .tell > .trouble, .card:is(main) > .trouble { margin: 18px var(--edge); }
 	.map > .trouble { position: absolute; z-index: 3; left: 16px; bottom: 40px; width: min(320px, calc(100% - 32px)); margin: 0; padding: 14px 16px; border-radius: 24px; background: #fff; }
 	.map { position: relative; height: calc(100svh - 84px); min-height: 380px; }
-	.find { position: absolute; z-index: 3; top: 16px; left: 16px; width: min(320px, calc(100% - 32px)); padding: 12px 14px 14px; border-radius: 24px; background: #fff; }
+	.find { position: absolute; z-index: 3; top: 16px; left: 16px; width: min(320px, calc(100% - 32px)); padding: 14px 16px 16px; border-radius: 24px; background: #fff; }
 	/* The map moves both ends of an open string clear of the panel, and on a short screen there is no room for the search box as well. Map.svelte knows these numbers. */
 	@media (max-width: 699px) and (max-height: 799px) { .map:has(.strings h2) .find { display: none; } }
-	footer { padding: 0 var(--edge) 28px; }
+	footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; padding: 0 var(--edge) 28px; color: var(--quiet); }
+	footer .link { color: var(--ink); }
 	@media (max-width: 899px) { .hero { grid-template: none / minmax(0, 1fr); gap: 24px; } .hero > :global(.wish) { grid-area: auto; } .hero > .also { padding-bottom: 0; } }
 	@media (max-width: 1099px) { .blanks { grid-template-columns: 1fr 1fr; } .blanks div:first-child { grid-column: 1 / -1; } }
 	@media (max-width: 599px) {
-		.home, .saved, .near:is(main) { padding-top: 8px; }
+		.home { padding-top: 8px; }
+		.empty:has(.art) { grid-template: none / minmax(0, 1fr); gap: 14px; }
+		.empty .art { grid-area: auto; justify-self: stretch; height: 170px; margin: 0; }
+		.find, .strings { width: calc(100% - 32px); }
 		.hello { display: contents; }
 		.hello h1 { font-size: clamp(36px, 11.4vw, 52px); }
 		.line { font-size: 18px; }
 		.hero { gap: 14px; }
-		.strings:not(:has(h2)) { padding: 10px 16px; font-size: 15px; }
+		.strings:not(:has(h2)) .link { font-size: 15px; }
 		.ask { padding: 20px; }
 		.ask h2 { font-size: 24px; }
 		/* Somebody who has been here before knows what this is, and the main button matters more. */
 		.home:has(> .ask) .line { display: none; }
 		nav { flex-wrap: nowrap; margin: 14px calc(var(--edge) * -1); padding: 6px var(--edge); overflow-x: auto; scrollbar-width: none; }
-		nav a { flex: none; }
+		nav a { flex: none; padding: 12px 16px; }
 		.blanks { grid-template-columns: 1fr; }
 		.blanks div { height: 350px; }
 		.map { height: calc(100svh - 68px); }

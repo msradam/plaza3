@@ -26,7 +26,7 @@
 
 	<h2 id="guess">How we guess your mood</h2>
 	<p>When you type what you are in the mood for, a list of about three thousand words is loaded into the page and adds up which of eight moods your words lean to. It is simple counting. It can be wrong, and you can press the other mood when two are close. The words you type are never sent anywhere.</p>
-	<p>The places have moods too. For those we trained an open 0.8B model, once and offline. It learned from the average scores that two larger open models, Gemma and Muse, gave to public reviews from 2021. Then it read reviews of about 2,300 of our cafés, bookshops, libraries and game cafés, and we kept only the averages. Bars, museums, galleries and record shops have no moods yet. It never sees what you type. No review text is on this site, and no model runs here. When a mood has no good match we pick from everything that is open.</p>
+	<p>The places have moods too. For those we trained an open 0.8B model, once and offline. It learned from the average scores that two larger open models, Gemma and Muse, gave to public reviews from 2021. Then it read reviews of about 2,300 of our cafes, bookshops, libraries and game cafes, and we kept only the averages. Bars, museums, galleries and record shops have no moods yet. It never sees what you type. No review text is on this site, and no model runs here. When a mood has no good match we pick from everything that is open.</p>
 
 	<h2 id="mentioned">What people have mentioned</h2>
 	<p>A cat, a fireplace, a pool table. We counted words like these in public reviews from 2021 and before, with a fixed list and no AI. A thing is named only when at least three reviews of the same place bring it up, one of them from 2016 or later. It is a hint, not a promise: cats retire and couches wear out. We do not show the reviews, stars or who wrote them. Seats outside and wifi come from OpenStreetMap instead.</p>
@@ -38,7 +38,7 @@
 	<p>Anybody can walk in, sit down and stay, without booking or belonging. We work that out from OpenStreetMap, so takeaway counters, big chains, school libraries, members’ clubs, airports and anything inside a zoo or aquarium are left out, though a few mistakes will slip through. Many bars are 21 and over, and some museums charge, so the card says so. Outdoor chess tables are on the map but never picked, because nobody lists their hours.</p>
 
 	<h2>What is stored</h2>
-	<p>The place, your words, the line you put on the cover, the mood they lean to, how and when it started if you say, the time you sent it and the note you followed. There is no name, email or account. A person checks each note before it is public. If you ask us to remove a note or tell us about a place, we store your reason and note, and only the people who check notes see them. This browser keeps your saved places, your little plans, and a copy of your note for up to 14 days while it waits. An unfinished note and what you said you were in the mood for are kept until you close the tab. Nearby and Near me use your location inside the page only, and forget it when you leave.</p>
+	<p>The place, your words, the line you put on the cover, the mood they lean to, how and when it started if you say, the time you sent it and the note you followed. There is no name, email or account. A person checks each note before it is public. If you ask us to remove a note or tell us about a place, we store your reason and note, and only the people who check notes see them. This browser keeps your saved places, your little plans, and a copy of your note for up to 14 days while it waits. An unfinished note and what you said you were in the mood for are kept until you close the tab. Nearby and Near me use your location inside the page only, and forget it when you leave. Their miles are in a straight line, so a river may be in the way.</p>
 	<p>The streets on the map come from OpenFreeMap. Your browser asks it for the part of the map on your screen, so it can see your internet address and roughly which area you are looking at. It gets nothing you typed and not your location.</p>
 	<p>To stop one person sending hundreds of notes, we turn your internet address into a code that changes every day and keep the code with the hour. Codes older than two days are deleted the next time anybody sends something. We do not store the address itself with it, and the code is never stored with your note. The company that hosts this site may keep addresses in its own logs of visits.</p>
 
@@ -75,5 +75,14 @@
 	th, td { padding: 6px 12px 6px 0; text-align: left; vertical-align: top; overflow-wrap: break-word; }
 	tbody th { font-weight: 450; }
 	@media (max-width: 374px) { th, td { padding-right: 8px; font-size: 14px; } }
-	@media (min-width: 700px) { th, td { white-space: nowrap; } }
+	@media (min-width: 700px) { th, td { white-space: nowrap; } th, td { padding-right: 24px; } }
+	/* Headings beside what they are about, where there is room. */
+	@media (min-width: 1000px) {
+		main { display: grid; grid-template-columns: 17em minmax(0, 66ch); column-gap: 40px; max-width: none; align-content: start; }
+		main > * { grid-column: 2; }
+		main > h1, main > h2 { grid-column: 1; }
+		main > h1 { grid-row: span 4; }
+		main > h2 { text-wrap: balance; }
+		main > h2 + * { margin-top: 40px; }
+	}
 </style>

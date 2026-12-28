@@ -67,7 +67,7 @@
 		<h2><a href="{ROOT}?place={place.id}">{place.name}</a></h2>
 		<p>{[pocket ? address || about(place) : about(place), town].filter(Boolean).join(', ')}</p>
 		<p>{hoursOf(place, now).replace(/^Open /, 'Open now, ').replace(/^Opens/, 'Closed now. Opens')}</p>
-		{#if heads(place)}<p>{heads(place)}</p>{/if}
+		{#if heads(place)}<p>{heads(place).replace(/\.$/, '')}</p>{/if}
 		{#if mentioned(place)}<p class="told">{mentioned(place)}</p>{/if}
 		{#if pocket}
 			<a class={['pill', { soft: open === false }]} href={directions(place)} target="_blank" rel="noopener" onclick={() => { if (!planned) onplan(); }}>Open directions</a>
@@ -76,7 +76,7 @@
 			<div role="status">{#if planned}<p class="quiet">{kept ? 'This device keeps the plan until you finish with it.' : 'This browser cannot keep the plan after you leave.'}</p>{/if}</div>
 			{#if planned}<button class="link" onclick={onfinish}>Finish with this plan</button>{/if}
 		{:else}
-			<a class="pill" href={card} onclick={onplan}>Take this with me</a>
+			<a class="pill take" href={card} onclick={onplan}>Take this with me</a>
 			<div class="two">
 				<a class="pill soft" href={directions(place)} target="_blank" rel="noopener">Get directions</a>
 				<button class="pill soft js" onclick={onanother}>Try another place</button>
@@ -102,11 +102,14 @@
 	h2 a { text-decoration-thickness: 2px; text-underline-offset: 4px; }
 	.step .pill { width: 100%; margin-top: 10px; }
 	h2 ~ a.pill:first-of-type { margin-top: 20px; }
+	/* The last card may have had "Try another place" right here, under a finger that is still tapping. */
+	.take { animation: settle 1s; }
+	@keyframes settle { from, to { pointer-events: none; } }
 	.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 	.two .pill { padding: 12px; }
 	@media (scripting: none) { .two { grid-template-columns: 1fr; } }
 	.told { margin-top: 10px; }
-	.easy { margin-top: 16px; font-weight: 600; }
+	.easy { text-wrap: balance; margin-top: 16px; font-weight: 600; }
 	.quiet { margin-top: 4px; color: var(--quiet); }
 	@media (max-width: 899px) {
 		.card { grid-template: auto 1fr auto / minmax(0, 1fr); gap: 0; }

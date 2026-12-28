@@ -31,7 +31,7 @@ test('every city file names only things we know, and only what the counted list 
 test('a suggestion about a thing is only made where somebody mentioned it', () => {
 	const cat = p('Shop', 'book', { has: ['cat', 'used'] });
 	assert.equal(trying('thing-cat', cat), THINGS.cat.try);
-	for (const bad of ['thing-fire', 'thing-toString', 'thing-', 'thing']) assert.equal(trying(bad, cat), null, bad);
+	for (const bad of ['any-1--#x', 'any-01', 'thing-fire', 'thing-toString', 'thing-', 'thing']) assert.equal(trying(bad, cat), null, bad);
 	assert.equal(trying('thing-cat', p('Other', 'book')), null);
 	assert.deepEqual(doable(p('Records', 'music', { has: ['vinyl', 'cat'] })), ['thing-cat']);
 	const names = Array.from({ length: 300 }, (_, i) => pickTry(cat, i / 300));

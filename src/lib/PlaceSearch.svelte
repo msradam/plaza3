@@ -75,6 +75,7 @@
 		aria-activedescendant={active >= 0 && found[active] ? `${uid}-${active}` : undefined}
 		aria-invalid={invalid}
 		aria-describedby={describedby}
+		placeholder={marks.length ? `${marks[0][0]}, for example` : undefined}
 		value={text}
 		oninput={(e) => {
 			typed = e.currentTarget.value;
@@ -105,7 +106,7 @@
 	</ul>
 	<p role="status">
 		{#if open && typed.trim() && !value}
-			{#if found.length}<span class="sr">{found.length} shown. Use the arrow keys.</span>{:else if places.size}<span class="none">Nothing matches. Try a street, a neighborhood, or “bookstore”.</span>{/if}
+			{#if found.length}<span class="sr">{found.length} shown. Use the arrow keys.</span>{:else if places.size > 200}<span class="none">Nothing matches. Try a street, a neighborhood, or “bookstore”.</span>{/if}
 		{/if}
 	</p>
 </div>

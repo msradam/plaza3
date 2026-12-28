@@ -4,15 +4,15 @@ import type { Handle } from '@sveltejs/kit/hooks';
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
 
-/** A page that sets its own stricter rule keeps it. */
+/** A page that sets its own stricter rule keeps it. No request says which page it came from, since the address of a card names a place that may be near somebody. */
 function safe(response: Response): Response {
-	for (const [name, value] of [['x-content-type-options', 'nosniff'], ['referrer-policy', 'strict-origin-when-cross-origin'], ['x-frame-options', 'SAMEORIGIN']])
+	for (const [name, value] of [['x-content-type-options', 'nosniff'], ['referrer-policy', 'strict-origin'], ['x-frame-options', 'SAMEORIGIN']])
 		if (!response.headers.has(name)) response.headers.set(name, value);
 	return response;
 }
 
-/** What a chat leaves on the end of a link: the full stop or bracket of the sentence around it. No address here ends in one. */
-const TAIL = /(?:[.,;:!?)>\]*'"\/]|%(?:22|27|29|2C|3E|5D|E2%80%99|E2%80%9D))+$/i;
+/** What a chat leaves on the end of a link: the full stop or bracket of the sentence around it. No address here ends in one. It looks only from the first of them, or a long row of dots would be read again from each. */
+const TAIL = /(?<![.,;:!?)>\]*'"\/]|%(?:22|27|29|2C|3E|5D|E2%80%99|E2%80%9D))(?:[.,;:!?)>\]*'"\/]|%(?:22|27|29|2C|3E|5D|E2%80%99|E2%80%9D))+$/i;
 
 /** Keeps the preview closed. The files the pages load (scripts, open map data) are served before this runs and stay readable. */
 export const handle: Handle = async ({ event, resolve }) => {

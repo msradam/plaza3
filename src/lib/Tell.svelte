@@ -173,7 +173,7 @@
 
 <style>
 	.tell { display: grid; grid-template-columns: 1.1fr 1fr; gap: 24px; margin: 18px var(--edge) 48px; padding: 24px; border-radius: 34px; background: var(--pink); }
-	.say { display: grid; grid-template-rows: auto auto auto minmax(320px, 1fr); justify-items: start; }
+	.say { display: grid; grid-template-rows: auto auto auto minmax(250px, 1fr); justify-items: start; }
 	h1 { margin: 24px 4px 0; font-size: clamp(45px, 5vw, 72px); line-height: 0.95; letter-spacing: -0.04em; }
 	.theirs { margin: 16px 4px; font-size: 20px; font-weight: 650; overflow-wrap: anywhere; }
 	.theirs span { display: block; font-weight: 450; }

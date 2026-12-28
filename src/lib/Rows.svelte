@@ -17,7 +17,7 @@
 					{#if r.lead}<span>{r.lead}</span>{/if}
 					<b>{r.title}{#if r.tries}<span class="sr">.</span>{/if}</b>
 					{#if r.tries}<span class="tries">{r.tries}</span>{/if}
-					{#each r.more as line, i (i)}<span class="quiet">{line}</span>{/each}
+					{#each r.more as line, i (i)}<span class="quiet">{line.replace(/(?<=\d) (?=[ap]m\b)|(?<=\b(?:Some|No|Wheelchair)) (?=wheelchair|access)|(?<=wheelchair) (?=access)/g, '\u00a0')}</span>{/each}
 				</span>
 			</a>
 		</li>

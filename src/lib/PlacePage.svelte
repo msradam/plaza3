@@ -42,7 +42,7 @@
 	<div class="top">
 		<a class="pill white back" href={ROOT} onclick={onback}>Back</a>
 		<div class="keep">
-			{#if story && !mine}<button class="pill white" onclick={async () => { const id = story.id; if (await onshare()) copied = id; }}>{copied === story.id ? 'Link copied' : 'Share'}</button>{/if}
+			{#if story && !mine}<button class="pill white js" onclick={async () => { const id = story.id; if (await onshare()) copied = id; }}>{copied === story.id ? 'Link copied' : 'Share'}</button>{/if}
 			<button class="pill white js" onclick={onsave}>{#key saved}<span>{saved ? 'Saved' : 'Save'}</span>{/key}</button>
 		</div>
 		<Cover {place} {story} back />
@@ -52,7 +52,7 @@
 		{#if saved && !kept}<p class="quiet">This browser will forget that you saved it when you leave.</p>{/if}
 		<p class="quiet">{[about(place), place.street, town()].filter(Boolean).join(', ')}</p>
 		<p class="quiet">{place.kind === 'chess' && !place.hours ? 'No hours listed. Bring your own pieces.' : hoursOf(place, now)}</p>
-		{#if heads(place) || mapped(place)}<p class="quiet">{[heads(place), mapped(place)].filter(Boolean).join(' ')}</p>{/if}
+		{#if heads(place) || mapped(place)}<p class="quiet">{[heads(place), mapped(place)].filter(Boolean).join(' ').replace(/\.$/, '')}</p>{/if}
 		{#if site}<a class="link" href={site.href} rel="external noopener nofollow">{site.hostname.replace(/^www\./, '')}</a>{/if}
 
 		{#if place.has}
@@ -117,9 +117,9 @@
 <style>
 	article { display: grid; grid-template: auto 1fr / 1.1fr 1fr; gap: 24px 40px; align-items: start; padding: 18px var(--edge) 48px; }
 	.top { position: relative; }
-	.back, .keep { position: absolute; z-index: 1; top: 16px; }
-	.back { left: 16px; }
-	.keep { display: flex; gap: 8px; right: 16px; }
+	.back, .keep { position: absolute; z-index: 1; top: 20px; }
+	.back { left: 22px; }
+	.keep { display: flex; gap: 8px; right: 22px; }
 	.about h1 { font-size: clamp(30px, 4vw, 52px); margin-bottom: 8px; }
 	.quiet { color: var(--quiet); }
 	.told { margin-top: 14px; font-size: 19px; line-height: 1.35; }
@@ -129,7 +129,7 @@
 	.how p:not(.quiet) { margin: 6px 0 2px; font-size: 25px; font-weight: 750; line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 	.row :first-child:not(:nth-last-child(2)) { grid-column: 1 / -1; }
 	.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 20px 0; }
-	.row .pill { padding: 12px 16px; }
+	.row .pill { padding: 12px 8px; }
 	.map { height: 220px; border-radius: 24px; overflow: hidden; }
 	.rule { margin-top: 12px; }
 	/* Beside the place on a wide screen, under the cover. After the place on a narrow one. */
@@ -145,6 +145,10 @@
 	@media (max-width: 599px) {
 		article { padding-top: 0; }
 		.top { margin: 0 calc(var(--edge) * -1); }
+		.back, .keep { top: 16px; }
+		.back { left: 12px; }
+		.keep { right: 12px; }
+		.top :global(.cover p) { padding-inline: 16px; }
 		.top :global(.cover) { border-radius: 0 0 34px 34px; }
 		.map { height: 190px; }
 		.row:has(#opens-form) { grid-template-columns: 1fr; }

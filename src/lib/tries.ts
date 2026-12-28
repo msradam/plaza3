@@ -49,12 +49,12 @@ type Here = Pick<Place, 'kind' | 'has' | 'sort'>;
 const ODD: Record<string, string[]> = { 'Comic shop': ['book-6'], 'Kava bar': ['bar-4'], 'Beer garden': ['bar-2', 'bar-6', 'bar-8', 'any-4'] };
 /** The words behind a name such as "book-3" or "thing-cat", if they suit the place. */
 export function trying(name: string | null, here: Here): string | null {
-	const { kind } = here, [of, n, more] = (name ?? '').split('-');
+	const { kind } = here, [of, n] = (name ?? '').split('-');
 	if (of === 'thing') return doable(here).includes(name!) ? THINGS[n].try! : null;
-	return !more && (of === kind || of === 'any') ? (TRIES[of as Tried]?.[Number(n) - 1] ?? null) : null;
+	return name === `${of}-${Number(n)}` && (of === kind || of === 'any') ? (TRIES[of as Tried]?.[Number(n) - 1] ?? null) : null;
 }
 /** Things to do alone and in silence, which would be an odd answer to somebody who wants company. */
-const HUSH = new Set(['cafe-3', 'library-5', 'library-7', 'museum-4', 'gallery-7']);
+const HUSH = new Set(['cafe-3', 'cafe-4', 'game-8', 'library-5', 'library-7', 'museum-4', 'gallery-7']);
 const COMPANY = new Set<Eight | null>(['playful_mood', 'communication_activity', 'relationship_initiation', 'equalizer', 'people_over_place']);
 /** Things to do from a chair, and the places that seldom have one to spare. */
 const SEATED = new Set(['any-6', 'any-7']), STANDING = new Set<Place['kind']>(['book', 'music', 'gallery', 'museum']);

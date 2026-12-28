@@ -8,7 +8,7 @@ CITIES = {  # name, time zone, Wikidata ids of the city limits
     "philly": ("Philadelphia", "America/New_York", ["Q1345"]), "dc": ("Washington, DC", "America/New_York", ["Q61"]), "austin": ("Austin", "America/Chicago", ["Q16559"]),
     "nola": ("New Orleans", "America/Chicago", ["Q34404"])}
 CHAIN = re.compile(r"(?i)\b(7-?eleven|gamestop|dunkin|starbucks|mcdonald|krispy|tim hortons|pret a manger|barnes ?& ?noble|gregorys|joe & the juice|paris baguette|le pain quotidien|kung fu tea|gong cha|"
-                   r"blue ?stone lane|peet'?s|coffee bean|phil'?z|gregory'?s?(?= coffee|$)|blue bottle|capital one|captial one|intelligentsia|stumptown|la colombe|saxbys|argo tea|luckin|foxtrot|nordstrom|caff[eéè] bene|mixue|heytea|molly tea|m[oö]ge tee|yi fang|tropical smoothie|paper source|moleskine|tatte|caribou coffee|half price books|books-?a-?million|boba guys|tully'?s|scooter'?s|dutch bros|einstein bros|blank street)\b")
+                   r"blue ?stone lane|peet'?s|coffee bean|phil'?z|gregory'?s?(?= coffee|$)|blue bottle|capital one|captial one|intelligentsia|stumptown|la colombe|saxby'?s|argo tea|luckin|foxtrot|nordstrom|caff[eéè] bene|mixue|heytea|molly tea|m[oö]ge tee|yi fang|tropical smoothie|paper source|moleskine|tatte|caribou coffee|half price books|books-?a-?million|boba guys|tully'?s|scooter'?s|dutch bros|einstein bros|blank street)\b")
 GAME = re.compile(r"(?i)\buncommons\b|^hex ?&|board ?game|game (lab|cafe|café)|sip ?& ?play|\bchess\b")
 
 # A dot has to be earned: anybody can walk in, sit down and stay, without booking or belonging.
@@ -18,7 +18,7 @@ MEMBERS = re.compile(r"(?i)\b(law|medical|health|hospital|school|academy|college
 NOT_BAR = re.compile(r"(?i)\b(gentlem[ae]n'?s?|strip|topless|exotic|hookah|shisha|airport|terminal|night ?club|nail|brow|blow ?dry|salad|juice|oxygen|v\.?f\.?w|legion|elks|lodge|private|members)\b")
 NOT_MUSEUM = re.compile(r"(?i)\b(child(ren)?'?s?|kids?|ice cream|illusions?|selfies?|tussauds|wax|ripley'?s|believe it or not|escape|immersive|sex|cannabis|visitors? cent(er|re)|herbarium|framing|frames?|tattoo|holocaust|memorial|jewish heritage|tolerance|genocide|slavery|9/11|prison|penitentiary|police|mortuary|funeral|death|ground zero|please touch|vistor center|illadelph)\b")
 NOT_MUSIC = re.compile(r"(?i)\b(guitars?|pianos?|violins?|strings?|drums?|percussion|brass|woodwinds?|instruments?|lessons?|school|academy|studios?|rehearsal|repairs?|sheet music|dj|audio|sam ash|library)\b")
-MEAL = re.compile(r"(?i)\b(pizza|pizzeria|sushi|poke|burgers?|ramen|noodles?|kebab|shawarma|gyros?|teriyaki|seafood|oyster|soups?|tapas|taqueria|grill|restaurant|trattoria|bento|empanadas?|meat_pie|cannabis|thai cuisine)\b")
+MEAL = re.compile(r"(?i)\b(pizza|pizzeria|sushi|pok[eé]|burgers?|ramen|noodles?|kebab|shawarma|gyros?|teriyaki|seafood|oyster|soups?|tapas|taqueria|grill|restaurant|trattoria|bento|empanadas?|meat_pie|cannabis|thai cuisine)\b")
 NOT_CAFE = re.compile(r"(?i)\b(hookah|shisha|hospital|gym|fitness|pilates|yoga)\b")
 # Somebody who edits the map says so in words: gone, shut for now, or only by arrangement.
 SHUT = re.compile(r"(?i)\b(temporar\w+ closed|permanently closed|museum closes on|by (appointment|reservation) only|still exist)\b|\(closed\)")
@@ -67,7 +67,8 @@ assert closes("Th-Su 11:00-18:00; Jan 01 off, Dec 24-25 off; Nov Th[4] off") == 
 
 THINGS = json.loads(f.read_text()) if (f := ROOT / "scripts/things.json").exists() else {}   # what people have mentioned at each place, from classifier/things.py
 LEFT_OUT = {i for some in json.loads((ROOT / "scripts/left-out.json").read_text()).values() for i in some}   # looked at one by one: no rule here finds them, and they are no place to wander into
-WRONG_HOURS = {"n5457035870", "w439036343", "n13563215324", "n6925129153", "w1106481263", "n9439993879", "n13088669685", "n5567714035", "n1949982645", "n6030861392", "n4843833623", "n3985401493", "n2547241713", "n12047551069", "n2396891149", "w87325391", "n6680708848", "n4161865223", "n11918740847"}   # hours nobody could mean, such as a bakery open until three in the morning, a bar that never closes where the law says it must, a gallery open every day of the week, or a summer museum in winter
+WRONG_HOURS = {"n8047166470", "n5457035870", "w439036343", "n13563215324", "n6925129153", "w1106481263", "n9439993879", "n13088669685", "n5567714035", "n1949982645", "n6030861392", "n4843833623", "n3985401493", "n2547241713", "n12047551069", "n2396891149", "w87325391", "n6680708848", "n4161865223", "n11918740847",
+               "n3864057558", "n2351282630", "n6125305150", "n5364834478", "n5758465202", "n6709932501", "n2568566978", "n7366099843", "n8889129293", "n11378679120", "n10968324908", "n12520976005", "n2567557167", "n6240316485", "n9807449448", "n6316968107", "n4923194675", "n2568783161", "n4847529522", "n9106019889", "n2131716660", "n1539275003", "w115681579", "w283132887"}   # hours nobody could mean, such as a bar that shuts at four in the afternoon and not at four in the morning, a bakery open until three in the morning, a bar that never closes where the law says it must, a gallery open every day of the week, or a summer museum in winter
 MARKS = json.loads((ROOT / "scripts/landmarks.json").read_text())   # parks, stations and sights people steer by: name, where it is, and what else it is called. Positions from Wikipedia
 BLOCKED = json.loads(f.read_text()) if (f := ROOT / "scripts/blocked-links.json").exists() else {}   # websites scripts/links.py found taken over or parked
 
@@ -159,7 +160,7 @@ LOCAL = {"Center City": "Downtown", "Central Business District": "Downtown", "Th
 # Better known by its short name.
 RENAME = {"North of Panhandle": "NoPa"}
 # The map puts the name of a long neighborhood at one end. This is where its other end is.
-ALSO_AT = {"nyc": [("Greenpoint", [-73.9545, 40.7352]), ("Morningside Heights", [-73.9640, 40.8035]), ("Roosevelt Island", [-73.9560, 40.7555]), ("Bushwick", [-73.9235, 40.7055]), ("Astoria", [-73.9250, 40.7570]), ("Tribeca", [-74.0040, 40.7185]), ("Chelsea", [-73.9965, 40.7455]), ("Battery Park City", [-74.0178, 40.7065]), ("Sunset Park", [-74.0060, 40.6560]), ("Chinatown", [-73.9990, 40.7155]), ("Lower East Side", [-73.9885, 40.7200]), ("East Village", [-73.9875, 40.7245]), ("SoHo", [-74.0025, 40.7225])], "sf": [("Mission", [-122.4219, 37.7695]), ("North Beach", [-122.4068, 37.7980])],
+ALSO_AT = {"nyc": [("Greenpoint", [-73.9545, 40.7352]), ("Greenpoint", [-73.9420, 40.7279]), ("Long Island City", [-73.9505, 40.7515]), ("Morningside Heights", [-73.9640, 40.8035]), ("Roosevelt Island", [-73.9560, 40.7555]), ("Bushwick", [-73.9235, 40.7055]), ("Astoria", [-73.9250, 40.7570]), ("Tribeca", [-74.0040, 40.7185]), ("Chelsea", [-73.9965, 40.7455]), ("Battery Park City", [-74.0178, 40.7065]), ("Sunset Park", [-74.0060, 40.6560]), ("Chinatown", [-73.9990, 40.7155]), ("Lower East Side", [-73.9885, 40.7200]), ("East Village", [-73.9875, 40.7245]), ("SoHo", [-74.0025, 40.7225])], "sf": [("Mission", [-122.4219, 37.7695]), ("North Beach", [-122.4068, 37.7980])],
            "boston": [("Fenway-Kenmore", [-71.0985, 42.3385]), ("Charlestown", [-71.0550, 42.3735]), ("Jamaica Plain", [-71.1085, 42.3225]), ("South End", [-71.0660, 42.3430]), ("South Boston", [-71.0555, 42.3425])], "philly": [("Spruce Hill", [-75.2085, 39.9495])], "seattle": [("Wallingford", [-122.3335, 47.6480]), ("Georgetown", [-122.3215, 47.5475]), ("Capitol Hill", [-122.3212, 47.6148]), ("Capitol Hill", [-122.3165, 47.6142]), ("Capitol Hill", [-122.3240, 47.6190])]}
 # The other city on the Boston page, as its neighborhoods.
 CAMBRIDGE = {"Avon Hill", "Baldwin", "Cambridge Highlands", "Cambridgeport", "Central Square", "Coolidge Hill", "East Cambridge", "Harlow Square", "Harvard Square", "Huron Village", "Inman Square", "Larchwood", "MIT", "Mid-Cambridge", "Neighborhood Nine", "North Cambridge", "Old Cambridge", "Riverside", "Strawberry Hill", "The Port", "Wellington-Harrington", "West Cambridge"}
@@ -177,12 +178,12 @@ def boroughs(slug, raw, areas):
         b = BOROUGH.get(e["tags"].get("addr:postcode", "")[:3]); c = e.get("center", e)
         if b and not e["tags"].get("place"): seen[nearest(slug, (c["lon"], c["lat"]), areas)[1]][b] += 1
     known = {a: n.most_common(1)[0][0] for a, n in seen.items()}
-    return {a: known.get(a) or known[min(known, key=lambda k: km(areas[a], areas[k]))] for a in areas}
+    return {a: known.get(a) or known[min(known, key=lambda k: km(areas[a], areas[k]))] for a in areas} | {"Morris Heights": "The Bronx"}   # Manhattan is just over the river
 
 # Tagged as a cafe or a bar, and known as the other.
-REALLY = {"n2268954771": "bar", "n2159323127": "bar", "n12790135024": "bar", "n679520105": "bar", "n4181508248": "bar", "n4843833623": "cafe", "n6197156486": "gallery"}
+REALLY = {"n2268954771": "bar", "n2159323127": "bar", "n12790135024": "bar", "n679520105": "bar", "n4181508248": "bar", "n4843833623": "cafe", "n6197156486": "gallery", "n10682285034": "game", "n7185921676": "game", "n14197467302": "game", "w412864377": "cafe", "n5908598837": "museum"}
 # Slips on the map: a name misspelled, a free museum with a price, a film museum filed under art.
-SPELL = {"The Seattle Public Library - International District / Chinatown Branch Branch": "The Seattle Public Library - International District / Chinatown Branch", "Anat Egbi": "Anat Ebgi", "McnNally Jackson": "McNally Jackson", "Michael Rosenfield Art": "Michael Rosenfeld Art", "Reena Spauldings Fine Art": "Reena Spaulings Fine Art", "Luz De Jesus": "La Luz de Jesus", "Tashcen": "Taschen", "The Dial Boomshop": "The Dial Bookshop"}
+SPELL = {"The Seattle Public Library - International District / Chinatown Branch Branch": "The Seattle Public Library - International District / Chinatown Branch", "Anat Egbi": "Anat Ebgi", "McnNally Jackson": "McNally Jackson", "Michael Rosenfield Art": "Michael Rosenfeld Art", "Reena Spauldings Fine Art": "Reena Spaulings Fine Art", "Luz De Jesus": "La Luz de Jesus", "Tashcen": "Taschen", "Old South Meeting Place": "Old South Meeting House", "Lowrider Brewing": "Lowlander Brewing", "Taleo Beer Co.": "Talea Beer Co.", "Botantica Bar": "Botanica Bar", "Arvaci Ciffee": "Arvaci Coffee", "Mamman": "Maman", "Kolkota Chai Company": "Kolkata Chai Company", "Marlton Esprsso Bar": "Marlton Espresso Bar", "Sahola Cofee Shop": "Sahola Coffee Shop", "Backyard Bar & Billards": "Backyard Bar & Billiards", "Compton's Coffe House": "Compton's Coffee House", "Kaufer's Cathloc Books": "Kaufer's Catholic Books", "The Dial Boomshop": "The Dial Bookshop"}
 FIX = {"w427817500": {"fee": "no"}, "w430894601": {"fee": "no"}, "w913293590": {"sort": None}, "n12188861257": {"sort": None}, "w265357846": {"street": "Pier 86"}}
 def kind_of(t):
     if "chess" in t.get("sport", "") and t.get("leisure") in ("picnic_table", "pitch", "table", "chess_table"): return "chess"
@@ -204,8 +205,8 @@ def chess(raw):
 
 # The middle of each airport's terminals inside these city limits, and how far they reach in km. Nobody walks in past security.
 AIRPORTS = [((-73.7825, 40.6440), 1.1), ((-73.8726, 40.7740), 1.05), ((-87.9060, 41.9780), 1.4), ((-87.7405, 41.7868), .6), ((-118.4040, 33.9430), 1.0), ((-71.0180, 42.3660), .9), ((-75.2430, 39.8760), 1.1)]
-# Zoos, islands and studios where the art is behind a ticket, a boat or a guard.
-TICKETED = [((-122.5030, 37.7332), .4), ((-73.9718, 40.7678), .12), ((-74.0445, 40.6892), .3), ((-74.0170, 40.6890), .6), ((-118.3190, 34.0840), .2), ((-122.3520, 47.6685), .42), ((-73.9750, 40.5740), .2), ((-118.5650, 34.0455), .3), ((-118.3550, 34.1380), .6), ((-73.9630, 40.6685), .3)]
+# Zoos, islands, studios and towers where the art or the view is behind a ticket, a boat or a guard.
+TICKETED = [((-122.5030, 37.7332), .4), ((-73.9718, 40.7678), .12), ((-74.0445, 40.6892), .3), ((-74.0170, 40.6890), .6), ((-118.3190, 34.0840), .2), ((-122.3520, 47.6685), .42), ((-73.9750, 40.5740), .2), ((-118.5650, 34.0455), .3), ((-118.3550, 34.1380), .6), ((-73.9630, 40.6685), .3), ((-73.9857, 40.7484), .05), ((-118.2545, 34.0512), .05)]
 # What is inside three zoos and an aquarium. Checked against each outline on the map, and small enough to keep the ones across the street.
 ZOOS = [((-122.5017, 37.7333), .19), ((-122.3515, 47.6680), .25), ((-73.9721, 40.7672), .05), ((-73.9759, 40.5742), .1)]
 # Downstairs at the United Nations, past its security check.
@@ -260,8 +261,10 @@ def build(slug, name, zone, ids):
         if p["id"] in THINGS: p["has"] = THINGS[p["id"]][:8]
         out.append(p)
     out = once(out) + chess(raw)
+    post = {e["type"][0] + str(e["id"]): e["tags"].get("addr:postcode") for e in raw} if slug == "nyc" else {}
     for p in out:
         far, near = nearest(slug, p["at"], areas)
+        if near in ("Ridgewood", "Bushwick"): near = {"11385": "Ridgewood", "11237": "Bushwick"}.get(post.get(p["id"]), near)   # the line between them is also the one between Queens and Brooklyn
         if far < 1.5: p["area"] = near
         # A library is named after its neighborhood more often than after anybody.
         if p["kind"] == "library" and (own := [a for a in areas if a not in MORE.get(slug, {}) and re.search(rf"\b{re.escape(a)}\b", p["name"]) and km(p["at"], areas[a]) < 2.5]) and not any(p.get("area", "").startswith(a) for a in own): p["area"] = max(own, key=len)

@@ -171,7 +171,7 @@
 				const m = made;
 				was = wide = box.clientWidth > box.clientHeight;
 				m.on('resize', () => (wide = box.clientWidth > box.clientHeight));
-				m.addControl(new gl.AttributionControl({ compact: false, customAttribution: focus ? undefined : 'Places from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }));
+				m.addControl(new gl.AttributionControl({ compact: false }));
 				m.on('style.load', () => (map = m));
 				// Streets may fail to arrive. The places are ours and still draw, so only the console hears about it.
 				m.on('error', (e) => console.warn('Map:', e.error?.message));
@@ -303,7 +303,8 @@
 	.coming { font-weight: 600; animation: show 0s 2s both; }
 	@keyframes show { from { visibility: hidden; } to { visibility: visible; } }
 	.map :global(.maplibregl-map) { font: 450 12px/1.4 'Gabarito Variable', system-ui, sans-serif; }
-	.map :global(.maplibregl-ctrl-attrib) { color: var(--ink); }
+	.map :global(.maplibregl-ctrl-attrib), .map :global(.maplibregl-ctrl-attrib a) { color: var(--quiet); }
+	.map :global(.maplibregl-ctrl-attrib) { padding: 2px 10px; border-radius: 8px 0 0; }
 	.still :global(.maplibregl-ctrl-attrib) { padding: 2px 16px 3px 8px; }
 	.map :global(.maplibregl-canvas:focus-visible) { outline-offset: -4px; }
 </style>

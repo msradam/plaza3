@@ -84,7 +84,7 @@
 	<input type="hidden" name="go" value="surprise" />
 	<label for="wish">What are you in the mood for?</label>
 	<textarea
-		id="wish" rows="2" maxlength="240" dir="auto" autocomplete="off" placeholder="Somewhere quiet, but not lonely" aria-describedby="wish-note" bind:value={text}
+		id="wish" rows="2" maxlength="240" enterkeyhint="go" dir="auto" autocomplete="off" placeholder="Somewhere quiet, but not lonely" aria-describedby="wish-note" bind:value={text}
 		onfocus={listen}
 		oninput={() => { clearTimeout(pause); pause = setTimeout(read, 120); }}
 		onkeydown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
@@ -107,7 +107,7 @@
 				<button class="pill white" data-near aria-label="{press} nearby" aria-disabled={busy || reading} bind:this={nearby}>Nearby</button>
 			{/if}
 		</div>
-		<p id="wish-note">What you type stays on this device.</p>
+		<p id="wish-note">What you type and where you are stay on this device.</p>
 		<noscript><p class="plain">Without JavaScript we cannot read it, so any place may come up.</p></noscript>
 	</div>
 </form>
@@ -121,6 +121,8 @@
 	.art > div { position: absolute; inset: 0; }
 	.foot { position: relative; display: grid; gap: 8px; margin-top: 12px; }
 	.mood { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; min-height: 44px; }
+	/* Nothing to say yet, so the drawing gets the room. */
+	.mood:not(:has(button, .called)):has(p:empty) { min-height: 0; }
 	.puzzled { font-weight: 600; }
 	.mood > p:not(:empty, .puzzled) { padding: 8px 16px; border-radius: 99px; background: #fff; font-weight: 700; }
 	.called { font-weight: 600; overflow-wrap: anywhere; }
@@ -129,10 +131,9 @@
 	.pill { min-height: 58px; font-size: 20px; }
 	/* Only the page can ask the device where it is. */
 	@media (scripting: none) { .go { grid-template-columns: 1fr; } [data-near] { display: none; } }
-	#wish-note, .plain { font-size: 15px; font-weight: 550; text-align: center; }
+	#wish-note, .plain { text-wrap: balance; font-size: 15px; font-weight: 550; text-align: center; }
 	@media (max-width: 599px) {
 		.wish { min-height: 420px; padding: 18px 18px 14px; border-radius: 30px; }
-		.mood:not(:has(button)):has(p:empty) { min-height: 0; }
 	}
 	@media (prefers-reduced-motion: reduce) { .wish { transition: none; } }
 </style>

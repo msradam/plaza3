@@ -7,7 +7,7 @@ test('nothing typed, and no location, leaves the browser', async ({ page, contex
 	await context.grantPermissions(['geolocation']);
 	await context.setGeolocation({ latitude: 40.72917, longitude: -73.98713 });
 	await open(page);
-	expect(await wish(page, 'zebra coffee near me')).toMatch(/^A cafe (right by you|about \d+ minutes from you on foot)/);
+	expect(await wish(page, 'zebra coffee near me')).toMatch(/^A cafe (right by you|\d\.\d miles from you)/);
 	await page.getByRole('button', { name: 'Try another place' }).click();
 	await expect(page.locator('.step h2')).toBeVisible();
 	expect(sent.length).toBeGreaterThan(5);
@@ -56,12 +56,12 @@ test('Nearby starts from where they are, whatever neighborhood is typed, and sta
 	const nearby = page.getByRole('button', { name: 'Find me a place nearby' });
 	expect(await fits(page)).toBe(true);
 	await nearby.click();
-	await expect(page.locator('.plan')).toHaveText(/^A cafe (right by you|about \d+ minutes from you on foot)\./);
+	await expect(page.locator('.plan')).toHaveText(/^A cafe (right by you|\d\.\d miles from you)\./);
 	await look(page);
 	const was = page.url();
 	await page.getByRole('button', { name: 'Try another place' }).click();
 	await expect(page).not.toHaveURL(was);
-	await expect(page.locator('.plan')).toHaveText(/ (right by you|from you on foot)\./);
+	await expect(page.locator('.plan')).toHaveText(/ (right by you|from you)\./);
 });
 test('Nearby asks again each time, and Surprise me is about the whole city', async ({ page, context }) => {
 	await context.grantPermissions(['geolocation']);
@@ -71,7 +71,7 @@ test('Nearby asks again each time, and Surprise me is about the whole city', asy
 	await page.evaluate(() => { const was = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation), w = window as unknown as { asked: number }; w.asked = 0; navigator.geolocation.getCurrentPosition = (...a) => { w.asked++; was(...a); }; });
 	for (const times of [1, 2]) {
 		await page.getByRole('button', { name: 'Surprise me nearby' }).click();
-		await expect(page.locator('.plan')).toHaveText(/ (right by you|from you on foot)\./);
+		await expect(page.locator('.plan')).toHaveText(/ (right by you|from you)\./);
 		expect(await near()).toBe(times);
 		await look(page);
 		await page.locator('.card .top a').click();
@@ -87,7 +87,7 @@ test('Nearby asks again each time, and Surprise me is about the whole city', asy
 	await page.locator('.card .top a').click();
 	await look(page);
 	await page.getByRole('button', { name: 'Surprise me nearby' }).click();
-	await expect(page.locator('.plan')).toHaveText(/ (right by you|from you on foot)\./);
+	await expect(page.locator('.plan')).toHaveText(/ (right by you|from you)\./);
 	await look(page);
 	await page.clock.fastForward(6 * 60_000);
 	const was = page.url();
@@ -151,7 +151,7 @@ test('a mood chosen while Nearby waits does not cancel it, and another page is f
 	await page.getByRole('link', { name: 'Get talking' }).first().click();
 	await page.waitForURL(/moment=/);
 	await page.evaluate(() => (window as unknown as { answer: () => void }).answer());
-	await expect(page.locator('.plan')).toHaveText(/ (right by you|from you on foot)\./);
+	await expect(page.locator('.plan')).toHaveText(/ (right by you|from you)\./);
 	await expect(page.locator('.plan')).not.toHaveText(/did not load/);
 	// Nobody answers now, and they go on with a card they already had.
 	await open(page);
@@ -419,6 +419,18 @@ test('places that fit a mood are lit on the map they are shown on', async ({ pag
 	await expect(page.locator('.find')).toContainText('New York');
 });
 
+test('a mood picked from the row holds for the next place too', async ({ page }) => {
+	await open(page);
+	await page.getByRole('link', { name: 'Laugh', exact: true }).click();
+	await page.waitForURL(/moment=/);
+	await page.getByRole('button', { name: 'Surprise me', exact: true }).click();
+	await expect(page.locator('main')).toContainText('good for a laugh');
+	const first = page.url();
+	await page.getByRole('button', { name: 'Try another place' }).click();
+	await expect(page).not.toHaveURL(first);
+	await expect(page.locator('main')).toContainText('good for a laugh');
+});
+
 test('a holiday goes by the usual hours and says to check them', async ({ page }) => {
 	await page.clock.setFixedTime(new Date('2027-01-18T14:00:00-05:00'));
 	const places = page.waitForResponse(/\/places\/nyc\.json$/);
@@ -430,7 +442,7 @@ test('a holiday goes by the usual hours and says to check them', async ({ page }
 	const says = async (at: string, text: string | RegExp) => { await page.goto(at); await expect(page.getByRole('main')).toContainText(text); };
 	await says('/sf?place=n366713190', 'Usually opens at 5 pm. It’s a holiday, so check before you go.');
 	await says('/sf?place=w225063373', 'Closed on holidays, as far as we know');
-	await says('/sf?view=map', 'Pale dots are usually closed at this hour');
+	await says('/sf?view=map', 'Usually closed at this hour, or for the holiday');
 	await says('/sf', /Usually open now around San Francisco\s*Each with a little thing to try\.\s*It’s a holiday/);
 });
 

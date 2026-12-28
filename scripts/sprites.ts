@@ -207,5 +207,12 @@ const OUT = new URL('../static/art/', import.meta.url);
 mkdirSync(OUT, { recursive: true });
 const save = (name: string, pixels: number[][], w: number) => { const file = png(pixels, w); writeFileSync(new URL(`${name}.png`, OUT), file); console.log(name.padEnd(18), `${(file.length / 1024).toFixed(1)} KB`); };
 const [W, H] = SIZE, some = process.argv.slice(2), wanted = (name: string) => !some.length || some.includes(name);
-for (const [name, scene] of Object.entries(SCENES)) if (wanted(name)) save(name.replaceAll(' ', '-'), Array.from({ length: FRAMES }, (_, f) => draw(scene(f / FRAMES), W, H, W / 400, W / 2, H * 0.8)).flat(), W);
+/** All frames of a drawing, a little smaller if it or its shadow would be cut off at an edge in any of them. */
+function whole(scene: (t: number) => Mesh): number[][] {
+	for (let size = 1; ; size -= 0.03) {
+		const frames = Array.from({ length: FRAMES }, (_, f) => draw(scene(f / FRAMES), W, H, (W / 400) * size, W / 2, H * 0.8));
+		if (!frames.some((px) => px.some((p, i) => p[3] && (i < W || i >= W * (H - 1) || i % W === 0 || i % W === W - 1)))) return frames.flat();
+	}
+}
+for (const [name, scene] of Object.entries(SCENES)) if (wanted(name)) save(name.replaceAll(' ', '-'), whole(scene), W);
 for (const kind of MARKS) if (wanted(kind)) save(`mark-${kind}`, Array.from({ length: TURNS }, (_, f) => draw(SYMBOLS[kind](kind === 'die' ? (f + 1) / TURNS : f / TURNS), MARK, MARK, MARK / 186, MARK / 2, MARK * 0.8, true)).flat(), MARK);

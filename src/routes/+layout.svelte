@@ -24,7 +24,7 @@
 	<nav aria-label="Site">
 		<a class="link" href="{ROOT}?view=map" aria-current={at.get('view') === 'map' ? 'page' : undefined}>Map</a>
 		<a class="link" href="{ROOT}?view=saved" aria-current={at.get('view') === 'saved' ? 'page' : undefined}>Saved</a>
-		<a class="pill" href="{ROOT}?leave=new">Leave a note</a>
+		<a class={['pill', { soft: at.has('leave') }]} href="{ROOT}?leave=new">Leave a note</a>
 	</nav>
 </header>
 {@render children()}

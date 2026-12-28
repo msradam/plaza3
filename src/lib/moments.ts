@@ -7,7 +7,7 @@ export type Eight =
 export type Moment = Eight | 'other';
 
 export const MOMENTS: Record<Eight, { wants: string; good: string; says: string; asks: string; paper: string }> = {
-	communication_activity: { wants: 'Get talking', good: 'to get talking', says: 'We got talking', asks: 'Who did you end up in conversation with?', paper: 'Communication as main activity' },
+	communication_activity: { wants: 'Get talking', good: 'for a conversation', says: 'We got talking', asks: 'Who did you end up in conversation with?', paper: 'Communication as main activity' },
 	equalizer: { wants: 'Go alone, join in', good: 'for going alone', says: 'Anyone could join in', asks: 'When were you new, and it didn’t matter?', paper: 'Equalizer' },
 	reciprocity: { wants: 'Be a regular', good: 'for becoming a regular', says: 'Somebody remembered me', asks: 'Who knew your name, your order or your face?', paper: 'Reciprocity' },
 	playful_mood: { wants: 'Laugh', good: 'for a laugh', says: 'We laughed', asks: 'What was so funny?', paper: 'Playful mood' },

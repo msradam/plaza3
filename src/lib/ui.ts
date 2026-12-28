@@ -28,9 +28,9 @@ export function openFirst<T extends { place: Place }>(items: T[], now: Date): T[
 
 /** Emails, phone numbers, web addresses and handles. The database checks most of these again. */
 export const hasContact = (body: string): boolean =>
-	/https?:\/\/|www\./i.test(body) || /[^\s@]+@[^\s@]+\.[a-z]{2,}/i.test(body) || /([0-9][ ().+-]*){10}/.test(body)
+	/https?:\/\/|www\./i.test(body) || /[^\s@]+@[^\s@]+\.[a-z]{2,}/i.test(body) || /([0-9][ ().+/\u00a0\u202f\u2010-\u2015-]*){10}/.test(body)
 	|| /(^|[\s(])@[a-z0-9_.]{2,}/i.test(body) || /\b[a-z0-9-]+\.[a-z]{2,}\/\S/i.test(body)
-	|| /\b[a-z0-9-]+\.(com|net|org|info|io|shop|xyz|ru|nyc|app)\b/i.test(body);
+	|| /\b[a-z0-9-]+\.(com?|net|org|info|io|shop|xyz|ru|nyc|app)\b/i.test(body);
 
 /** Why somebody asks for a story to go, or says a place should not be here. The database has the same two lists. */
 export const REASONS = {
@@ -201,7 +201,8 @@ export function findMarks(marks: Area[], places: Iterable<Place>, query: string,
 	if (q.length < 3) return [];
 	const bare = (s: string) => plain(s).replace(/^the /, '');
 	const near = found.filter((p) => p.kind === 'museum' || p.kind === 'library');
-	return byName(marks.filter(([n, lng, lat, , also = []]) => !near.some((p) => miles([lng, lat], p.at) < 0.15 && [n, ...also].some((x) => bare(p.name).includes(bare(x)) || bare(x).includes(bare(p.name))))), [...places], q, limit);
+	// A library named after the park it is on is not the park.
+	return byName(marks.filter(([n, lng, lat, , also = []]) => !near.some((p) => (p.kind === 'museum' || /librar/i.test(n)) && miles([lng, lat], p.at) < 0.15 && [n, ...also].some((x) => bare(p.name).includes(bare(x)) || bare(x).includes(bare(p.name))))), [...places], q, limit);
 }
 function byName(areas: Area[], all: Place[], q: string, limit: number): Area[] {
 	const words = q.split(/\s+/);
@@ -394,7 +395,7 @@ const BIG = new Set(['Central Park', 'Prospect Park', 'Griffith Park', 'Golden G
 /** Why this place, naming only what had a part in choosing it. Empty when nothing they said did. */
 export function reason({ place, kind, mood, area, far, missing, spent, things, lacking, nowhere, barred, gone, spurned, able }: Dealt, { kinds = [], refused = [], borough, mood: felt, city, has }: Pick<Want, 'kinds' | 'refused' | 'borough' | 'mood'> & { city: string; /** The kinds this city has at all. */ has: Set<Kind> }): string {
 	const by = area ? `near ${the(area)}` : far !== undefined ? 'near you' : borough ? inside(borough.name) : 'right now';
-	const where = far === undefined ? (borough ? inside(borough.name) : '') : far > (BIG.has(area ?? '') ? 2 : 1) ? `${far.toFixed(1)} miles from ${area ? the(area) : 'you'}` : area ? place.area === area ? inside(area) : `near ${the(area)}` : far < 0.1 ? 'right by you' : `about ${Math.round(far * WALK)} minutes from you on foot`;
+	const where = far === undefined ? (borough ? inside(borough.name) : '') : area && far <= (BIG.has(area) ? 2 : 1) ? place.area === area ? inside(area) : `near ${the(area)}` : far < 0.1 ? 'right by you' : `${far.toFixed(1)} miles from ${area ? the(area) : 'you'}`;
 	const none = missing.filter((k) => !has.has(k)), shut = missing.filter((k) => has.has(k)), names = (some: Kind[]) => either(some.map((k) => MANY[k]));
 	const no = kinds.length ? `no ${names(kinds)}` : 'nowhere', wanted = (some: string[]) => called(some).replace('dogs being welcome', 'a welcome for dogs'), both = wanted([...things, ...lacking]);
 	const short = gone ? `You have seen the ${kinds.length ? names(kinds) : 'places'} with ${both} open ${by}.`
