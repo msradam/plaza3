@@ -822,7 +822,7 @@
 	@media (max-width: 899px) { .fits :global(ol:has(> li:nth-child(odd):last-child)) { grid-template-columns: 1fr; } }
 	.going { margin-bottom: 20px; }
 	:global([data-plan]) .home:not(:has(> .going, > .ask))::before { content: ''; display: block; height: 76px; margin-bottom: 20px; }
-	.going a { display: block; padding: 14px 22px; border-radius: 28px; background: var(--soft); text-decoration: none; overflow-wrap: anywhere; }
+	.going a { display: block; padding: 14px 22px; border-radius: var(--box); background: var(--soft); text-decoration: none; overflow-wrap: anywhere; }
 	.going b { margin-right: 10px; }
 	.going span { color: var(--quiet); }
 	.first { margin-bottom: 14px; }
@@ -847,11 +847,10 @@
 	.key + .link { margin-top: 6px; }
 	/* The map stays light under a dark contrast theme, so its marks stay on white here too. */
 	@media (forced-colors: active) { .key i { outline: 3px solid #fff; background-clip: padding-box; } }
-	.strings { position: absolute; z-index: 2; left: 16px; bottom: 40px; width: min(320px, calc(100% - 32px)); max-height: calc(100% - 232px); overflow: auto; padding: 16px; border-radius: 24px; background: #fff; }
+	.strings { position: absolute; z-index: 2; left: 16px; bottom: 40px; width: min(320px, calc(100% - 32px)); max-height: calc(100% - 232px); overflow: auto; padding: 16px; border-radius: var(--inner); background: #fff; }
 	.strings h2 { font-size: 24px; }
 	.strings .link { display: flex; text-align: left; }
-	.ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-bottom: 28px; padding: 22px 26px; border-radius: 28px; background: var(--pink); }
-	.ask h2 { font-size: 27px; }
+	.ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-bottom: 28px; padding: 22px 26px; border-radius: var(--box); background: var(--pink); }
 	.ask div { display: flex; flex-wrap: wrap; gap: 10px; }
 	.ask .pill { min-height: 48px; }
 	div.near { display: grid; gap: 16px; max-width: 620px; justify-items: start; }
@@ -860,31 +859,31 @@
 	/* All nine fit in one row on a wide screen. Narrower, they are five and four, so none is left alone. */
 	nav { display: flex; flex-wrap: wrap; gap: 8px 6px; margin: 26px 0 36px; }
 	@media (min-width: 900px) and (max-width: 1249px) { nav { max-width: 640px; } }
-	nav a { display: inline-flex; align-items: center; min-height: 48px; padding: 12px 14px; border-radius: 99px; background: var(--soft); font-size: 16px; font-weight: 650; line-height: 1.2; text-decoration: none; white-space: nowrap; }
+	nav a { display: inline-flex; align-items: center; min-height: 48px; padding: 12px 13px; border-radius: 99px; background: var(--soft); font-weight: 650; line-height: 1.2; text-decoration: none; white-space: nowrap; }
 	nav a:hover { background: #e2daee; }
 	nav a[aria-current] { background: var(--ink); color: #fff; }
 	.bare { padding: 18px var(--edge); font-weight: 600; }
 	.bare a { display: inline-block; padding: 10px 0; }
 	.blanks { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 22px; }
-	.blanks div { height: 440px; border-radius: 28px; background: var(--soft); }
+	.blanks div { height: 440px; border-radius: var(--box); background: var(--soft); }
 	.place .blanks, .tell .blanks, .map .blanks { padding: 18px var(--edge); }
 	.home > .pill { display: flex; width: fit-content; margin: 12px auto 0; }
-	.empty { display: grid; justify-items: start; align-content: space-between; gap: 24px; min-height: 260px; padding: 26px; border-radius: 28px; background: var(--pink); }
+	.empty { display: grid; justify-items: start; align-content: space-between; gap: 24px; min-height: 260px; padding: 26px; border-radius: var(--box); background: var(--pink); }
 	.empty:has(.art) { grid-template: 1fr auto / 1fr minmax(0, 400px); gap: 0 24px; }
 	.empty .art { grid-area: 1 / 2 / 3; align-self: end; height: 220px; margin: -6px 0 -14px; }
 	.empty p { max-width: 16em; text-wrap: balance; font-size: 30px; font-weight: 750; line-height: 1.06; letter-spacing: -0.025em; }
 	.lost { margin: 18px var(--edge); }
 	.lost h1 { max-width: 9em; font-size: 38px; }
 	.lost h1 + p { margin-top: 12px; }
-	.lost p { font-size: 20px; font-weight: 600; letter-spacing: 0; }
+	.lost p { font-size: 21px; font-weight: 600; letter-spacing: 0; }
 	.lost :global(.cities summary) { background: #fff; }
 	.home > h2 { margin: 36px 0 8px; }
 	.home > h2 + :global(ul), .home > .empty { margin-top: 18px; }
 	.trouble { display: grid; justify-items: start; gap: 12px; margin: 0 0 24px; font-weight: 600; }
 	.place > .trouble, .tell > .trouble, .card:is(main) > .trouble { margin: 18px var(--edge); }
-	.map > .trouble { position: absolute; z-index: 3; left: 16px; bottom: 40px; width: min(320px, calc(100% - 32px)); margin: 0; padding: 14px 16px; border-radius: 24px; background: #fff; }
+	.map > .trouble { position: absolute; z-index: 3; left: 16px; bottom: 40px; width: min(320px, calc(100% - 32px)); margin: 0; padding: 14px 16px; border-radius: var(--inner); background: #fff; }
 	.map { position: relative; height: calc(100svh - 84px); min-height: 380px; }
-	.find { position: absolute; z-index: 3; top: 16px; left: 16px; width: min(320px, calc(100% - 32px)); padding: 14px 16px 16px; border-radius: 24px; background: #fff; }
+	.find { position: absolute; z-index: 3; top: 16px; left: 16px; width: min(320px, calc(100% - 32px)); padding: 14px 16px 16px; border-radius: var(--inner); background: #fff; }
 	/* The map moves both ends of an open string clear of the panel, and on a short screen there is no room for the search box as well. Map.svelte knows these numbers. */
 	@media (max-width: 699px) and (max-height: 799px) { .map:has(.strings h2) .find { display: none; } }
 	/* A phone held sideways has room for all of the key when it stands closer together. */
@@ -903,7 +902,7 @@
 		.find, .strings { width: calc(100% - 32px); }
 		.hello { display: contents; }
 		.hello h1 { font-size: clamp(36px, 11.4vw, 52px); }
-		.line { font-size: 18px; }
+		.line { font-size: 17px; }
 		.hero { gap: 14px; }
 		.strings:not(:has(h2)) .link { font-size: 15px; }
 		.ask { padding: 20px; }
@@ -911,7 +910,8 @@
 		/* Somebody who has been here before knows what this is, and the main button matters more. The city can still be changed. */
 		.home:has(> .ask) .line > span { display: none; }
 		nav { flex-wrap: nowrap; margin: 14px calc(var(--edge) * -1); padding: 6px var(--edge); overflow-x: auto; scrollbar-width: none; mask: linear-gradient(90deg, #000 calc(100% - 36px), #0000); }
-		nav a { flex: none; }
+		/* Wide enough that one is cut off at the edge, which says that there are more. */
+		nav a { flex: none; padding-inline: min(5.2vw, 22px); }
 		.blanks { grid-template-columns: 1fr; }
 		.blanks div { height: 350px; }
 		.map { height: calc(100svh - 68px); }

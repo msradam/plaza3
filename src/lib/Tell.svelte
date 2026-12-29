@@ -177,7 +177,7 @@
 {/if}
 
 <style>
-	.tell { display: grid; grid-template-columns: 1.1fr 1fr; gap: 24px; margin: 18px var(--edge) 48px; padding: 24px; border-radius: 34px; background: var(--pink); }
+	.tell { display: grid; grid-template-columns: 1.1fr 1fr; gap: 24px; margin: 18px var(--edge) 48px; padding: 24px; border-radius: var(--box); background: var(--pink); }
 	.say { display: grid; grid-template-rows: auto auto auto minmax(250px, 1fr); justify-items: start; }
 	h1 { margin: 24px 4px 0; font-size: clamp(45px, 5vw, 72px); line-height: 0.95; letter-spacing: -0.04em; }
 	.theirs { text-wrap: balance; margin: 16px 4px; font-size: 20px; font-weight: 650; overflow-wrap: anywhere; }
@@ -186,7 +186,7 @@
 	.art { width: 100%; min-height: 0; position: relative; }
 	.art :global(svg) { position: absolute; inset: 0; width: auto; max-width: 100%; aspect-ratio: 5 / 3; margin: 0 auto; }
 	/* A long word breaks in its box instead of pushing the box off the page. */
-	form { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; padding: 24px; border-radius: 30px; background: #fff; }
+	form { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; padding: 24px; border-radius: var(--inner); background: #fff; }
 	#what { resize: none; field-sizing: content; min-height: 120px; max-height: 300px; font-size: 20px; }
 	textarea::placeholder { color: var(--quiet); opacity: 1; }
 	#how { resize: none; field-sizing: content; min-height: 74px; max-height: 200px; }
@@ -195,7 +195,7 @@
 	details .label { margin-top: 10px; }
 	summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 	/* A white edge, since one of the covers is as pink as the page. */
-	.preview { width: 100%; margin-top: 20px; align-self: end; border: 6px solid #fff; border-radius: 34px; background: #fff; }
+	.preview { width: 100%; margin-top: 20px; align-self: end; border: 6px solid #fff; border-radius: var(--box); background: #fff; }
 	/* Under each other where "Late at night" would be cut off. */
 	.when { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8.6em, 100%), 1fr)); gap: 8px 10px; }
 	@media (forced-colors: active) { select { appearance: auto; background-image: none; } }
@@ -214,7 +214,7 @@
 	.done .back { background: var(--soft); }
 	.done h1 { margin-inline: 0; }
 	.done > p { margin: 12px 0 24px; }
-	.done .map { height: 340px; margin-top: 12px; border-radius: 28px; overflow: hidden; }
+	.done .map { height: 340px; margin-top: 12px; border-radius: var(--inner); overflow: hidden; }
 	/* The two stories stay side by side on a phone too. */
 	@media (max-width: 699px) {
 		.done :global(ul) { margin: 0 -5px; }

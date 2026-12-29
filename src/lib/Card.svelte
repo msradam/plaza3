@@ -73,7 +73,7 @@
 			<p class="plan" id="why" dir="auto">{pocket ? `${got ? 'Got it. ' : ''}Your little plan` : label}{#if other && !pocket}<a class="pill white other" data-sveltekit-reload href={other.href}>Go to {other.name}</a>{/if}</p>
 		</div>
 		<!-- What we could not find is said before the heading, which is where a screen reader starts. -->
-		<h1 tabindex="-1" data-focus dir="auto" aria-describedby="why" class={{ long: text.length > 70 }}>{text}</h1>
+		<h1 tabindex="-1" data-focus dir="auto" aria-describedby="why" class={{ mid: text.length > 45, long: text.length > 70 }}>{text}</h1>
 		<div class="by">{#if pocket || !label.endsWith('plaza³')}<p>{by}</p>{/if}{#if spot}<p class="spot">{spot.says} <a href={spot.href} target="_blank" rel="noopener">See where</a></p>{:else}{#await sight(place) then got}{#if got?.found}<got.Nearby {...got.found} />{/if}{:catch}<!-- Something nice to have. The rest does not wait for it. -->{/await}{/if}</div>
 		<div class="art"><Art {drawing} /></div>
 	</div>
@@ -111,12 +111,13 @@
 </div>
 
 <style>
-	.card { display: grid; grid-template-columns: 1.25fr 1fr; grid-template-rows: auto 1fr; gap: 20px 24px; min-height: min(720px, calc(100svh - 130px)); margin: 18px var(--edge) 48px; padding: 24px; border-radius: 34px; }
+	.card { display: grid; grid-template-columns: 1.25fr 1fr; grid-template-rows: auto 1fr; gap: 20px 24px; min-height: min(720px, calc(100svh - 130px)); margin: 18px var(--edge) 48px; padding: 24px; border-radius: var(--box); }
 	.say { display: grid; grid-template-rows: auto auto auto minmax(220px, 1fr); min-width: 0; }
 	.top { grid-column: 1 / -1; display: flex; justify-content: space-between; }
 	.why { display: flex; align-items: center; gap: 10px; min-width: 0; }
-	.plan { margin: 6px 4px; font-size: 19px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+	.plan { margin: 6px 4px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 	h1 { margin: 8px 4px 0; font-size: clamp(44px, 5.4vw, 80px); line-height: 0.98; letter-spacing: -0.04em; text-wrap: balance; }
+	h1.mid { font-size: clamp(38px, 4.5vw, 66px); line-height: 1; }
 	h1.long { font-size: clamp(32px, 3.6vw, 52px); line-height: 1.04; }
 	.by { margin: 14px 4px 0; font-weight: 600; }
 	.by p + .spot { margin-top: 10px; }
@@ -125,7 +126,7 @@
 	.art { position: relative; }
 	.art :global(svg) { position: absolute; inset: 0; }
 	.plan, .step p, .spot { text-wrap: pretty; }
-	.step { align-self: end; padding: 24px; border-radius: 30px; background: #fff; }
+	.step { align-self: end; padding: 24px; border-radius: var(--inner); background: #fff; }
 	/* It grows when they pick a time, and what they are about to press stays where it is. */
 	.pocket .step { align-self: start; }
 	h2 { margin-bottom: 6px; }

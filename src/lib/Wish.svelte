@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { CITY, ROOT, rootOf, type City } from './city.ts';
 	import { onDestroy, onMount } from 'svelte';
-	import { fade } from 'svelte/transition';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { grave } from './grave.ts';
 	import { CALM, listen, loadReader, loadWords, only, settle, type Lean } from './mood.ts';
@@ -108,7 +107,7 @@
 	></textarea>
 	{#if shown}<p class="ghost" aria-hidden="true">{shown.text}</p>{/if}
 	<div class="art">
-		{#key drawing}<div in:fade={{ duration: prefersReducedMotion.current ? 0 : 220 }}><Art {drawing} /></div>{/key}
+		{#key drawing}<div class={{ fresh: cover }}><Art {drawing} /></div>{/key}
 	</div>
 	<div class="foot">
 		<div class="mood">
@@ -131,20 +130,23 @@
 </form>
 
 <style>
-	.wish { display: grid; grid-template-rows: auto auto minmax(150px, 1fr) auto; min-height: 480px; padding: 24px 24px 20px; border-radius: 34px; overflow: hidden; transition: background-color 220ms; }
+	.wish { display: grid; grid-template-rows: auto auto minmax(150px, 1fr) auto; min-height: 480px; padding: 24px 24px 20px; border-radius: var(--box); overflow: hidden; transition: background-color 220ms; }
 	/* No bright cover and no drawing beside the number. */
 	.heavy { background: var(--soft) !important; }
 	.heavy .art { visibility: hidden; }
 	label { font-weight: 700; }
 	textarea, .ghost { grid-area: 2 / 1; margin-top: 10px; font-size: clamp(32px, 3.3vw - 8px, 44px); font-weight: 750; line-height: 1.04; letter-spacing: -0.03em; }
 	/* Over the box and as if it were not there: it takes no room and no taps. */
-	.ghost { height: 0; pointer-events: none; }
+	.ghost { height: 0; pointer-events: none; opacity: 0.72; }
 	textarea { width: 100%; padding: 0; border: 0; border-radius: 10px; background: none; resize: none; field-sizing: content; min-height: 2.2em; max-height: 4.2em; caret-color: var(--ink); }
 	textarea:focus-visible { outline-offset: 5px; }
 	textarea::placeholder { color: var(--ink); opacity: 0.72; }
 	.shown textarea::placeholder { opacity: 0; }
 	.art { position: relative; min-height: 0; }
 	.art > div { position: absolute; inset: 0; }
+	/* The first drawing is there with the page, and only a new one fades in. */
+	@media (prefers-reduced-motion: no-preference) { .fresh { animation: fresh 220ms; } }
+	@keyframes fresh { from { opacity: 0; } }
 	.foot { position: relative; display: grid; gap: 8px; margin-top: 12px; }
 	.mood { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; min-height: 44px; }
 	/* Nothing to say yet, so the drawing gets the room. */
@@ -158,12 +160,12 @@
 	.called { font-weight: 600; text-wrap: pretty; overflow-wrap: anywhere; }
 	.called a { display: inline-block; padding: 10px 0; }
 	.go { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
-	.pill { min-height: 58px; font-size: 20px; }
+	.pill { min-height: 58px; font-size: 21px; }
 	/* Only the page can ask the device where it is. */
 	@media (scripting: none) { .go { grid-template-columns: 1fr; } [data-near] { display: none; } }
 	#wish-note, .plain { text-wrap: balance; font-size: 15px; font-weight: 550; text-align: center; }
 	@media (max-width: 599px) {
-		.wish { min-height: 420px; padding: 18px 18px 14px; border-radius: 30px; }
+		.wish { min-height: 420px; padding: 18px 18px 14px; }
 	}
 	@media (max-width: 374px) { .go .pill { padding-inline: 14px; } }
 	@media (prefers-reduced-motion: reduce) { .wish { transition: none; } }

@@ -20,7 +20,7 @@
 </div>
 
 <style>
-	.cover { display: grid; container-type: inline-size; border-radius: 28px; overflow: hidden; }
+	.cover { display: grid; container-type: inline-size; border-radius: var(--box); overflow: hidden; }
 	.in { display: grid; grid-template-rows: auto auto minmax(180px, 1fr); gap: 14px; min-height: 440px; padding: 26px 0 0; }
 	p { padding: 0 26px; max-width: 13.5em; font-weight: 750; font-size: 30px; line-height: 1.06; letter-spacing: -0.025em; overflow-wrap: anywhere; text-wrap: balance; }
 	.medium p { font-size: 25px; max-width: none; }

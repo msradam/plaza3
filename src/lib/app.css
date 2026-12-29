@@ -6,6 +6,9 @@
 	--soft: #f0ecf6;
 	--pink: #ffb8d2;
 	--edge: 48px;
+	/* A box on the page, and a box inside one or over the map. */
+	--box: 34px;
+	--inner: 24px;
 }
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }

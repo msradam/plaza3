@@ -18,7 +18,7 @@
 </main>
 
 <style>
-	main { display: grid; grid-template: 1fr auto auto / 1fr minmax(0, 420px); justify-items: start; gap: 18px 24px; margin: 18px var(--edge); padding: 28px; border-radius: 28px; background: var(--pink); }
+	main { display: grid; grid-template: 1fr auto auto / 1fr minmax(0, 420px); justify-items: start; gap: 18px 24px; margin: 18px var(--edge); padding: 28px; border-radius: var(--box); background: var(--pink); }
 	div { display: flex; flex-wrap: wrap; gap: 10px; }
 	.art { grid-area: 1 / 2 / 4; justify-self: stretch; align-self: end; height: 250px; }
 	@media (max-width: 699px) { main { grid-template: none / minmax(0, 1fr); } .art { grid-area: auto; height: 190px; } }

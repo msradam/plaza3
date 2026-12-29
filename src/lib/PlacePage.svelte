@@ -125,14 +125,14 @@
 	.quiet { color: var(--quiet); }
 	.told { margin-top: 14px; font-size: 19px; line-height: 1.35; }
 	.words { margin: 18px 0 6px; font-size: 21px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
-	.how { margin-top: 20px; padding: 18px 20px; border-radius: 24px; background: var(--soft); }
+	.how { margin-top: 20px; padding: 18px 20px; border-radius: var(--inner); background: var(--soft); }
 	.how h2 { font-size: 17px; letter-spacing: 0; }
 	.how p:not(.quiet) { margin: 6px 0 2px; font-size: 25px; font-weight: 750; line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 	.row :first-child:not(:nth-last-child(2)) { grid-column: 1 / -1; }
 	.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 20px 0; }
 	.row .pill { padding: 12px 8px; }
 	.by { margin: -4px 0 18px; }
-	.map { height: 220px; border-radius: 24px; overflow: hidden; }
+	.map { height: 220px; border-radius: var(--inner); overflow: hidden; }
 	.rule { margin-top: 12px; }
 	/* Beside the place on a wide screen, under the cover. After the place on a narrow one. */
 	.about { grid-row: 1 / span 2; grid-column: 2; }
@@ -151,7 +151,7 @@
 		.back { left: 12px; }
 		.keep { right: 12px; }
 		.top :global(.cover p) { padding-inline: 16px; }
-		.top :global(.cover) { border-radius: 0 0 34px 34px; }
+		.top :global(.cover) { border-radius: 0 0 var(--box) var(--box); }
 		.map { height: 190px; }
 		.row:has(#opens-form) { grid-template-columns: 1fr; }
 	}

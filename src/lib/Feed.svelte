@@ -47,7 +47,7 @@
 <style>
 	ul { display: grid; grid-template-columns: repeat(60, 1fr); margin: 0 -11px; }
 	li { grid-column: span var(--w); grid-row: span 2; display: grid; grid-template-rows: subgrid; padding: 0 11px; }
-	a { grid-row: 1 / -1; display: grid; grid-template-rows: subgrid; margin-bottom: 14px; border-radius: 28px; text-decoration: none; }
+	a { grid-row: 1 / -1; display: grid; grid-template-rows: subgrid; margin-bottom: 14px; border-radius: var(--box); text-decoration: none; }
 	a:hover b { text-decoration: underline; text-underline-offset: 3px; }
 	.under { padding: 13px 4px; container-type: inline-size; }
 	.who { display: flex; justify-content: space-between; gap: 12px; color: var(--quiet); text-wrap: pretty; }
