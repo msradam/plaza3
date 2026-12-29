@@ -10,6 +10,6 @@
 <p class="sight">{says} <a {href} target="_blank" rel="noopener">See where</a></p>
 
 <style>
-	p { margin-top: 10px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
-	a { color: inherit; }
+	p { text-wrap: pretty; margin-top: 10px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+	a { color: inherit; white-space: nowrap; }
 </style>

@@ -14,7 +14,7 @@ test('the empty box shows two wishes once, within eight seconds, and leaves ever
 	await watch(page);
 	await open(page);
 	const box = page.getByLabel(BOX), where = () => page.evaluate(() => ['form.wish textarea', 'form.wish .go', 'nav[aria-label=Moods]', '#starters, #fits'].map((q) => { const r = document.querySelector(q)!.getBoundingClientRect(); return [r.top, r.height]; }).concat([[scrollY, document.documentElement.scrollHeight]]));
-	const before = await where(), paint = await page.locator('form.wish').evaluate((f) => f.style.background), said = await page.locator('form.wish [role=status]').allInnerTexts();
+	const before = await where(), said = await page.locator('form.wish [role=status]').allInnerTexts();
 	await expect(page.locator(ghost)).toHaveText('Somewhere quiet, but not lonely');
 	await expect(page.locator(ghost)).toHaveAttribute('aria-hidden', 'true');
 	expect(await where()).toEqual(before);
@@ -23,10 +23,10 @@ test('the empty box shows two wishes once, within eight seconds, and leaves ever
 	await expect(page.locator(ghost)).toHaveText('Meet someone');
 	expect(await where()).toEqual(before);
 	await expect(page.locator(ghost)).toHaveCount(0);
-	expect(await page.locator('form.wish').evaluate((f) => f.style.background)).toBe(paint);
 	await expect(box).toHaveValue('');
 	expect(await where()).toEqual(before);
 	const seen = await log(page), first = seen.findIndex(([, , t]) => t), last = seen.findLastIndex(([, , t]) => t) + 1;
+	expect(seen[last][1]).toBe(seen[0][1]);
 	expect(seen[last][0] - seen[first][0]).toBeLessThan(8000);
 	expect(new Set(seen.map(([, c]) => c)).size).toBe(3);
 	// Once in each tab.
@@ -59,7 +59,7 @@ test('a card dealt here says how it was picked, and a card from a link does not'
 	const how = page.locator('details', { hasText: 'How this was picked' });
 	await expect(how.locator('p').first()).toBeHidden();
 	await how.locator('summary').click();
-	await expect(how.locator('p')).toHaveText(/^3,\d{3} places in New York\. [\d,]+ open long enough\. .+\. One drawn\.$/);
+	await expect(how.locator('p')).toHaveText(/^3,\d{3} places in New York\.\s[\d,]+ open long enough\.\s.+\.\sOne drawn\.$/s);
 	await page.goto(page.url());
 	await expect(page.locator('.take')).toBeVisible();
 	// The same tab still knows. A new one, which was only sent the link, does not.
@@ -73,7 +73,7 @@ test('a card dealt here says how it was picked, and a card from a link does not'
 	await page.waitForURL(/[?&]go=/);
 	await look(page);
 	await how.locator('summary').click();
-	await expect(how).toContainText(/that may be good for a laugh\..+One drawn\./);
+	await expect(how).toContainText(/that may be good for a laugh\..+One drawn\./s);
 	await expect(how).toContainText('A small model we trained read reviews up to 2021, once.');
 	await expect(how.getByRole('link')).toHaveAttribute('href', '/about#guess');
 });

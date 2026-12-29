@@ -39,7 +39,7 @@
 	<p>Anybody can walk in and stay a while, without booking or belonging. We work that out from OpenStreetMap, so takeaway counters, big chains, school libraries, members’ clubs, airports and anything inside a zoo or aquarium are left out, though a few mistakes will slip through. Many bars are 21 and over, and some museums charge, so the card says so. Outdoor chess tables are on the map but never picked, because nobody lists their hours.</p>
 
 	<h2>What is stored</h2>
-	<p>The place, your words, the line you put on the cover, the mood they lean to, how and when it started if you say, the time you sent it and the note you followed. There is no name, email or account. A person checks each note before it is public. If you ask us to remove a note or tell us about a place, we store your reason and note, and only the people who check notes see them. This browser keeps your saved places, your little plans, and a copy of your note for up to 14 days while it waits. An unfinished note and what you said you were in the mood for are kept until you close the tab. Nearby and Near me use your location inside the page only, and forget it when you leave. Their miles are in a straight line, so a river may be in the way.</p>
+	<p>The place, your words, the line you put on the cover, the mood they lean to, how and when it started if you say, the time you sent it and the note you followed. There is no name, email or account. A person checks each note before it is public. If you ask us to remove a note or tell us about a place, we store your reason and note, and only the people who check notes see them. This browser keeps your saved places, your little plans, and a copy of your note for up to 14 days while it waits. An unfinished note and what you said you were in the mood for are kept until you close the tab. Nearby and Places near me use your location inside the page only, and forget it when you leave. Their miles are in a straight line, so a river may be in the way.</p>
 	<p>The streets on the map come from OpenFreeMap. Your browser asks it for the part of the map on your screen, so it can see your internet address and roughly which area you are looking at. It gets nothing you typed and not your location.</p>
 	<p>To stop one person sending hundreds of notes, we turn your internet address into a code that changes every day and keep the code with the hour. Codes older than two days are deleted the next time anybody sends something. We do not store the address itself with it, and the code is never stored with your note. The company that hosts this site may keep addresses in its own logs of visits.</p>
 
@@ -71,9 +71,11 @@
 	h1 { font-size: clamp(49px, 5.6vw, 78px); line-height: 0.95; letter-spacing: -0.045em; margin-bottom: 24px; }
 	.big { font-size: 24px; font-weight: 650; line-height: 1.25; }
 	h2 { margin-top: 36px; font-size: 26px; }
-	p, li { margin-top: 10px; }
+	p, li { margin-top: 10px; text-wrap: pretty; }
+	li:first-child { margin-top: 0; }
+	ul { margin-top: 10px; }
 	table { width: 100%; margin-top: 10px; border-collapse: collapse; }
-	th, td { padding: 6px 12px 6px 0; text-align: left; vertical-align: top; overflow-wrap: break-word; }
+	th, td { text-wrap: pretty; padding: 6px 12px 6px 0; text-align: left; vertical-align: top; overflow-wrap: break-word; }
 	tbody th { font-weight: 450; }
 	@media (max-width: 374px) { th, td { padding-right: 8px; font-size: 14px; } }
 	@media (min-width: 700px) { th, td { padding-right: 20px; } }
@@ -85,5 +87,7 @@
 		main > h1 { grid-row: span 4; }
 		main > h2 { text-wrap: balance; }
 		main > h2 + * { margin-top: 40px; }
+		/* Its first row has room of its own above the words. */
+		main > h2 + table { margin-top: 34px; }
 	}
 </style>

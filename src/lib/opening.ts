@@ -157,10 +157,10 @@ export function doors(p: Doors, now: Date): { says: string; open: boolean | null
 /** Goes with every guess. Past midnight it is no longer the holiday, though last night's hours began on it. */
 export const check = (now: Date): string => `${isHoliday(now) ? 'It’s a holiday' : 'Holiday hours may differ'}, so check before you go.`;
 const COMING = 'Closed now. A holiday is coming, so hours may differ';
-/** All of it in sentences, with how old the hours are. */
+/** All of it in sentences, with how old the hours are. Old ones say "probably" first, since most people read no further. */
 export const hoursOf = (p: Doors & Parameters<typeof dated>[0], now: Date): string => {
-	const { says, guess } = doors(p, now);
-	return [says.replace(/^Open /, 'Open now, ').replace(/^Opens/, 'Closed now. Opens'), guess && check(now).slice(0, -1), dated(p, now)].filter(Boolean).join('. ').replace(/(?<=\. .*[^.])$/, '.');
+	const { says, guess } = doors(p, now), old = dated(p, now);
+	return [says.replace(/^Open /, old ? 'Probably open ' : 'Open now, ').replace(/^Opens/, 'Closed now. Opens'), guess && check(now).slice(0, -1), old].filter(Boolean).join('. ').replace(/(?<=\. .*[^.])$/, '.');
 };
 
 /**

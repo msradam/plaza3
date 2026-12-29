@@ -88,10 +88,11 @@
 			{#if planned}{#await import('./When.svelte') then { default: When }}<When {place} text={seed.includes('@') ? text : 'Something from a note on plaza³'} seed={seed.split('@')[0]} link={new URL(href, location.href).href} {now} {on} {onpick} />{:catch}<!-- The plan is fine without a time. -->{/await}{/if}
 			<a class="pill soft" href={ROOT}>Back to plaza³</a>
 			<p class="easy">You can change your mind.</p>
-			<div role="status">{#if planned}<p class="quiet">{kept ? 'This device keeps the plan until you finish with it.' : 'This browser cannot keep the plan after you leave.'}</p>{/if}</div>
+			<div role="status">{#if planned}<p class="quiet">{kept ? 'It is under Saved, on this device, until you finish with it.' : 'This browser cannot keep the plan after you leave.'}</p>{/if}</div>
 			{#if planned}<button class="link" onclick={onfinish}>Finish with this plan</button>{/if}
 		{:else}
 			<a class="pill take" href={card} onclick={onplan}>Take this with me</a>
+			<p class="quiet under">Keeps it under Saved, on this device.</p>
 			<div class="two">
 				<a class="pill soft" href={directions(place)} target="_blank" rel="noopener">Get directions</a>
 				<button class="pill soft js" onclick={onanother}>Try another place</button>
@@ -101,7 +102,7 @@
 			{#if how}
 				<details>
 					<summary>How this was picked</summary>
-					<p>{how.says}</p>
+					<p class="steps">{how.says}</p>
 					{#if how.guess}<p>The mood is a guess. A small model we trained read reviews up to 2021, once. <a href="/about#guess">How we guess</a></p>{/if}
 				</details>
 			{/if}
@@ -119,9 +120,10 @@
 	h1.long { font-size: clamp(32px, 3.6vw, 52px); line-height: 1.04; }
 	.by { margin: 14px 4px 0; font-weight: 600; }
 	.spot { margin-top: 10px; line-height: 1.35; overflow-wrap: anywhere; }
-	.spot a { color: inherit; }
+	.spot a { color: inherit; white-space: nowrap; }
 	.art { position: relative; }
 	.art :global(svg) { position: absolute; inset: 0; }
+	.plan, .step p, .spot { text-wrap: pretty; }
 	.step { align-self: end; padding: 24px; border-radius: 30px; background: #fff; }
 	/* It grows when they pick a time, and what they are about to press stays where it is. */
 	.pocket .step { align-self: start; }
@@ -138,11 +140,13 @@
 	.prior { margin-top: 6px; text-align: start; overflow-wrap: anywhere; }
 	.other { display: flex; width: fit-content; margin: 8px 0 6px; }
 	.told { margin-top: 10px; }
-	.easy { text-wrap: balance; margin-top: 16px; font-weight: 600; }
+	.easy { margin-top: 16px; font-weight: 600; }
 	details { margin-top: 8px; }
 	summary { display: flex; align-items: center; width: fit-content; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+	.steps { white-space: pre-line; }
 	details p + p { margin-top: 8px; }
 	.quiet { margin-top: 4px; color: var(--quiet); }
+	.under { font-size: 15px; text-align: center; }
 	@media (max-width: 899px) {
 		.card { grid-template: auto 1fr auto / minmax(0, 1fr); gap: 0; }
 		.say { grid-template-rows: auto auto auto minmax(150px, 1fr); }

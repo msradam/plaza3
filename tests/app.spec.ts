@@ -46,7 +46,7 @@ test('a wish for a fireplace is met where people have mentioned one', async ({ p
 test('somebody who keeps their location to themselves still gets a place', async ({ page }) => {
 	await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (_, no) => no?.({ code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError); });
 	await open(page);
-	expect(await wish(page, 'a library nearby')).toBe('We do not know where you are, so this is from all of New York. A library.');
+	expect(await wish(page, 'a library nearby')).toBe('We do not know where you are, so this is from all of New York. You can name a neighborhood instead. A library.');
 });
 test('Nearby starts from where they are, whatever neighborhood is typed, and stays there', async ({ page, context }) => {
 	await context.grantPermissions(['geolocation']);
@@ -111,7 +111,7 @@ test('a location that comes late or never does not hold anybody up', async ({ pa
 	await nearby.click();
 	await expect.poll(() => page.evaluate(() => 'answer' in window)).toBe(true);
 	await page.clock.runFor(21_000);
-	await expect(page.locator('.plan')).toHaveText('We do not know where you are, so this is from all of New York.');
+	await expect(page.locator('.plan')).toHaveText('We do not know where you are, so this is from all of New York. You can name a neighborhood instead.');
 	await look(page);
 	const was = page.url();
 	await page.getByRole('button', { name: 'Try another place' }).click();
@@ -172,7 +172,7 @@ test('Nearby says so when it is not told where they are', async ({ page }) => {
 	await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (_, no) => no?.({ code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError); });
 	await open(page);
 	await page.getByRole('button', { name: 'Surprise me nearby' }).click();
-	await expect(page.locator('.plan')).toHaveText('We do not know where you are, so this is from all of New York.');
+	await expect(page.locator('.plan')).toHaveText('We do not know where you are, so this is from all of New York. You can name a neighborhood instead.');
 });
 test('a plan is kept, asked about once, and answered', async ({ page }) => {
 	await open(page);
@@ -432,7 +432,7 @@ test('a place is offered by its whole name, a landmark is found on the map, and 
 	await expect(page.getByRole('option').first()).toContainText('Landmark');
 });
 
-test('going back to Near me finds the list as long as it was left', async ({ page, context }) => {
+test('going back to Places near me finds the list as long as it was left', async ({ page, context }) => {
 	await context.grantPermissions(['geolocation']);
 	await context.setGeolocation({ latitude: 40.72917, longitude: -73.98713 });
 	await page.clock.setFixedTime(new Date('2027-01-13T14:00:00-05:00'));

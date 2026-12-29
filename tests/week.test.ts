@@ -140,7 +140,7 @@ test('the counts under "How this was picked" are the real ones', () => {
 				if (!left.includes(got.place)) { wrong++; console.log(slug, i, got.place.name, 'is not among those left'); }
 				if (got.mood !== got.steps.some((s) => s.what === 'mood') && got.mood && !left.every((p) => half.includes(p.id))) wrong++;
 				const says = how(got, city, wants);
-				assert.match(says, /^[\d,]+ places in .+\. One drawn\.$/);
+				assert.match(says, /^[\d,]+ places in .+\.\sOne drawn\.$/s);
 				assert.doesNotMatch(says, /undefined|null| {2}|\bin \./);
 				not.push(got.place.id);
 			}

@@ -20,7 +20,7 @@
 </svelte:head>
 
 <header class={{ bare }}>
-	<a class="mark" href={ROOT} aria-label="plaza cubed, home"><img src="/icon.svg" alt="" width="36" height="36" />plaza<sup aria-hidden="true">3</sup></a>
+	<a class="mark" href={ROOT}><img src="/icon.svg" alt="" width="36" height="36" />plaza<sup aria-hidden="true">3</sup><span class="sr"> cubed, home</span></a>
 	<nav aria-label="Site">
 		<a class="link" href="{ROOT}?view=map" aria-current={at.get('view') === 'map' ? 'page' : undefined}>Map</a>
 		<a class="link" href="{ROOT}?view=saved" aria-current={at.get('view') === 'saved' ? 'page' : undefined}>Saved</a>

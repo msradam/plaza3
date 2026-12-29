@@ -113,9 +113,9 @@
 	</div>
 	<div class="foot">
 		<div class="mood">
-			<p role="status" class={{ puzzled: !mood }}>{#if heavy}That sounds heavy. You can call or text 988 at any hour. It is free and private.{:else if text.trim() && mood}<span class="sr">Sounds like: </span>{MOMENTS[mood].wants}{:else if puzzled && puzzled === text && !called}We could not tell the mood, but we’ll find you somewhere.{/if}</p>
-			<div role="status">{#if called && !heavy}<p class="called">Do you mean <a href="{ROOT}?place={called.id}">{called.name}</a>?</p>{:else if echo?.says && text.trim() && !heavy}<p class="called">{echo.says}{#if echo.city}{' '}<a data-sveltekit-reload href={rootOf(echo.city)}>Go to {echo.city.name}</a>{/if}</p>{/if}</div>
+			<p role="status" class={{ puzzled: !mood }}>{#if heavy}That sounds heavy. You can call or text 988 at any hour. It is free and private.{:else if text.trim() && mood}Sounds like <b>{MOMENTS[mood].wants}</b>{:else if puzzled && puzzled === text && !called}We could not tell the mood, but we’ll find you somewhere.{/if}</p>
 			{#if !called && text.trim() && other && !heavy}<button type="button" class="link" onclick={() => swap(other!)}>or {MOMENTS[other].wants.toLowerCase()}?</button>{/if}
+			<div class="echo" role="status">{#if called && !heavy}<p class="called">Do you mean <a href="{ROOT}?place={called.id}">{called.name}</a>?</p>{:else if echo?.says && text.trim() && !heavy}<p class="called">{echo.says}{#if echo.city}{' '}<a data-sveltekit-reload href={rootOf(echo.city)}>Go to {echo.city.name}</a>{/if}</p>{/if}</div>
 		</div>
 		<div class="go">
 			{#if heavy}
@@ -138,7 +138,7 @@
 	/* Over the box and as if it were not there: it takes no room and no taps. */
 	.ghost { height: 0; pointer-events: none; }
 	textarea { width: 100%; padding: 0; border: 0; border-radius: 10px; background: none; resize: none; field-sizing: content; min-height: 2.2em; max-height: 4.2em; caret-color: var(--ink); }
-	textarea:focus-visible { outline-offset: 8px; }
+	textarea:focus-visible { outline-offset: 5px; }
 	textarea::placeholder { color: var(--ink); opacity: 0.72; }
 	.shown textarea::placeholder { opacity: 0; }
 	.art { position: relative; min-height: 0; }
@@ -149,8 +149,10 @@
 	.mood:not(:has(button, .called)):has(p:empty) { min-height: 0; }
 	/* Kept for what it may say next, without the gap beside it. */
 	.mood > p:empty { margin-right: -12px; }
-	.puzzled { font-weight: 600; }
-	.mood > p:not(:empty, .puzzled) { padding: 8px 16px; border-radius: 99px; background: #fff; font-weight: 700; }
+	.mood > p { font-weight: 600; }
+	b { font-weight: 800; }
+	/* A line of its own, or it runs on from the mood. */
+	.echo:not(:empty) { flex-basis: 100%; }
 	.called { font-weight: 600; overflow-wrap: anywhere; }
 	.called a { display: inline-block; padding: 10px 0; }
 	.go { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
@@ -161,5 +163,6 @@
 	@media (max-width: 599px) {
 		.wish { min-height: 420px; padding: 18px 18px 14px; border-radius: 30px; }
 	}
+	@media (max-width: 374px) { .go .pill { padding-inline: 14px; } }
 	@media (prefers-reduced-motion: reduce) { .wish { transition: none; } }
 </style>

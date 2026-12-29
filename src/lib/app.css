@@ -50,7 +50,8 @@ button.link { text-decoration: underline; }
 .label { display: block; margin-bottom: 6px; font-weight: 700; text-wrap: balance; }
 .field { display: block; width: 100%; min-height: 50px; padding: 12px 14px; border: 1.5px solid #857b9c; border-radius: 16px; background: #f7f5fa; }
 .field::placeholder { color: var(--quiet); opacity: 1; }
-.wrong { margin-top: 6px; font-weight: 700; }
+.field[aria-invalid='true'] { border: 3px solid var(--ink); }
+.wrong { margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: var(--pink); font-weight: 700; }
 
 /* When the device picks the colors, edges and its own highlight say what is a button and what is chosen. */
 @media (forced-colors: active) {

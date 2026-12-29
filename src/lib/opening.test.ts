@@ -97,6 +97,7 @@ test('on a holiday the usual hours are a guess, and say so', () => {
 	assert.equal(hoursOf(cafe, mlk), 'Usually open until 5 pm. It’s a holiday, so check before you go.');
 	assert.equal(hoursOf({ ...cafe, edited: '2019-03' }, mlk), 'Usually open until 5 pm. It’s a holiday, so check before you go. These hours are from 2019 or before.');
 	assert.equal(hoursOf(cafe, new Date('2027-01-19T14:00:00-05:00')), 'Open now, until 5 pm', 'no guess is needed on a plain day');
+	assert.equal(hoursOf({ ...cafe, edited: '2019-03' }, new Date('2027-01-19T14:00:00-05:00')), 'Probably open until 5 pm. These hours are from 2019 or before.');
 	// Closed at this hour on any other day, and so it says that too.
 	assert.deepEqual(doors({ kind: 'bar', hours: 'Mo-Fr 17:00-02:00' }, mlk), { says: 'Usually opens at 5 pm', open: false, guess: true });
 	assert.deepEqual(doors({ kind: 'museum', hours: 'Tu-Sa 10:00-17:00' }, mlk), { says: 'Usually opens at 10 am tomorrow', open: false, guess: true });

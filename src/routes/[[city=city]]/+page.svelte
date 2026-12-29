@@ -428,7 +428,7 @@
 			const lack = reader?.lacks(asks), odd = [lack, reader?.cannot(wish)].filter(Boolean).join(' ');
 			const strange = reader?.unknown(wish, asks, CITY.name), other = reader?.elsewhere(wish, asks, CITY.slug), plain = !!reader?.plainly(asks);
 			const scope = asks.areas.length || asks.borough ? 'goes by the place you typed' : `is from ${!me ? `all of ${CITY.name}` : closer ? `anywhere in ${CITY.name}` : 'anywhere there'}`;
-			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this ${scope}.` : `We do not know where you are, so this ${scope}.`) : other ? `This page is for ${CITY.name}.` : strange && !(close && from) ? `We do not know where “${strange}” is, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain && !odd ? 'We could not tell which mood that is, so here is somewhere open.' : from && rough ? ROUGH : '';
+			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this ${scope}.` : `We do not know where you are, so this ${scope}.${asks.areas.length || asks.borough ? '' : ' You can name a neighborhood instead.'}`) : other ? `This page is for ${CITY.name}.` : strange && !(close && from) ? `We do not know where “${strange}” is, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain && !odd ? 'We could not tell which mood that is, so here is somewhere open.' : from && rough ? ROUGH : '';
 			const told = found && (await within(3000, telling));
 			if (mine !== turn || where() !== here) return;
 			const why = found && told?.reason(found, { ...wants, city: CITY.name, rough, has: new Set([...places.values()].map((p) => p.kind)) });
@@ -549,7 +549,7 @@
 			return place && !asked ? { title: place.name, says: `${[about(place), place.street, town()].filter(Boolean).join(', ')}. ${TAGLINE}`, path: `${ROOT}?place=${place.id}`, hide: false } : { ...root, title: place?.name ?? root.title, hide: true };
 		}
 		if (view === 'map') return { ...root, title: moment ? `Places ${MOMENTS[moment].good} in ${CITY.name}` : `Map of ${CITY.name}`, path: `${ROOT}?view=map${moment ? `&moment=${moment}` : ''}` };
-		const name = { tell: left ? 'Thank you' : 'Leave a note for the next person', saved: 'Saved', near: 'Near me', none: awake ? 'Open again' : 'Nothing open right now', home: '' }[view];
+		const name = { tell: left ? 'Thank you' : 'Leave a note for the next person', saved: 'Saved', near: 'Places near me', none: awake ? 'Open again' : 'Nothing open right now', home: '' }[view];
 		return { ...root, title: name || root.title, hide: view !== 'home' };
 	});
 </script>
@@ -619,7 +619,7 @@
 		</div>
 		<nav aria-label="Moods" data-sveltekit-reset="false">
 			<a href={ROOT} aria-current={mood ? undefined : 'true'} onclick={() => (wish = '')}>Anything</a>
-			<a href="{ROOT}?view=near" data-sveltekit-reset onclick={locate}>Near me</a>
+			<a href="{ROOT}?view=near" data-sveltekit-reset onclick={locate}>Places near me</a>
 			{#each MOMENT_KEYS as m (m)}<a href="{ROOT}?moment={m}" aria-current={moment === m && !wish.trim() ? 'true' : undefined} onclick={() => (wish = '')}>{MOMENTS[m].wants}</a>{/each}
 		</nav>
 		{#if mood && fits.length}
@@ -654,7 +654,7 @@
 	{:else if view === 'map'}
 		<h1 class="sr" tabindex="-1" data-focus>Map</h1>
 	{:else if view === 'near'}
-		<h1 tabindex="-1" data-focus>Near me</h1>
+		<h1 tabindex="-1" data-focus>Places near me</h1>
 	{/if}
 
 	<!-- Where the blanks were, so nothing above it moves. -->
@@ -699,6 +699,8 @@
 		{#if keeping.length}
 			{#if going.length}<h2 class="first">Places</h2>{/if}
 			<Feed items={keeping} {now} href={hrefOf} ways />
+		{:else if going.length}
+			<p class="quiet">Places you save will be here too, on this device only.</p>
 		{:else}
 			<div class="empty"><p>Places you save will be here, on this device only.</p><div class="art"><Art drawing="two seats" /></div><a class="pill" href={ROOT}>Find a place</a></div>
 		{/if}
@@ -805,7 +807,7 @@
 	.hello { display: grid; align-content: end; justify-items: start; gap: 22px; }
 	.hello h1 { max-width: 8.2em; font-size: clamp(52px, 6.4vw, 104px); line-height: 0.94; letter-spacing: -0.045em; text-wrap: balance; }
 	.saved > h1, .near > h1 { font-size: clamp(49px, 5.6vw, 78px); line-height: 0.95; letter-spacing: -0.045em; margin-bottom: 30px; }
-	.line, .intro + .quiet { text-wrap: pretty; }
+	.line, .quiet { text-wrap: pretty; }
 	.line { max-width: 25em; font-size: 21px; line-height: 1.3; }
 	.also { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
 	.other { margin-top: 28px; }
@@ -855,8 +857,9 @@
 	div.near { display: grid; gap: 16px; max-width: 620px; justify-items: start; }
 	div.near > :global(*) { width: 100%; }
 	div.near > .pill { width: fit-content; }
-	/* All ten fit in one row on a laptop. */
+	/* All ten fit in one row on a wide screen. Narrower, they are five and five, so none is left alone. */
 	nav { display: flex; flex-wrap: wrap; gap: 8px 6px; margin: 26px 0 36px; }
+	@media (min-width: 900px) and (max-width: 1399px) { nav { max-width: 740px; } }
 	nav a { display: inline-flex; align-items: center; min-height: 48px; padding: 12px 14px; border-radius: 99px; background: var(--soft); font-size: 16px; font-weight: 650; line-height: 1.2; text-decoration: none; white-space: nowrap; }
 	nav a:hover { background: #e2daee; }
 	nav a[aria-current] { background: var(--ink); color: #fff; }
@@ -907,8 +910,8 @@
 		.ask h2 { font-size: 24px; }
 		/* Somebody who has been here before knows what this is, and the main button matters more. */
 		.home:has(> .ask) .line { display: none; }
-		nav { flex-wrap: nowrap; margin: 14px calc(var(--edge) * -1); padding: 6px var(--edge); overflow-x: auto; scrollbar-width: none; }
-		nav a { flex: none; padding: 12px 16px; }
+		nav { flex-wrap: nowrap; margin: 14px calc(var(--edge) * -1); padding: 6px var(--edge); overflow-x: auto; scrollbar-width: none; mask: linear-gradient(90deg, #000 calc(100% - 36px), #0000); }
+		nav a { flex: none; }
 		.blanks { grid-template-columns: 1fr; }
 		.blanks div { height: 350px; }
 		.map { height: calc(100svh - 68px); }

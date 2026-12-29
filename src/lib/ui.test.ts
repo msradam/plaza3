@@ -330,7 +330,7 @@ test('every drawing and symbol has its sheet of frames', () => {
 test('a kind we have no moods for says so, and somebody who wants a break is not sent to sing', () => {
 	const bar = { id: 'b1', name: 'A', kind: 'bar', at: [0, 0], hours: '24/7', has: ['karaoke'] } as unknown as Place, now = new Date('2027-01-11T20:00:00-05:00');
 	const want = { kinds: ['bar' as const], mood: 'cognitive_separation' as const, order: [] }, got = deal([bar], now, want)!;
-	assert.match(reason(got, { ...want, city: 'New York', has: new Set(['bar']) }), /We have no moods for bars, so we cannot say if it fits yours\.$/);
+	assert.match(reason(got, { ...want, city: 'New York', has: new Set(['bar']) }), /We have no mood for this one, so we cannot say if it fits yours\.$/);
 	assert.notEqual(got.name, 'thing-karaoke');
 	assert.equal(deal([bar], now, { kinds: ['bar'], random: () => 0 })!.name, 'thing-karaoke');
 });
