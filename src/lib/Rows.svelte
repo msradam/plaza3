@@ -15,8 +15,9 @@
 				<Art disc={r.paint} kind={r.kind} />
 				<span>
 					{#if r.lead}<span>{r.lead}</span>{/if}
-					<b>{r.title}{#if r.tries}<span class="sr">.</span>{/if}</b>
-					{#if r.tries}<span class="tries">{r.tries}</span>{/if}
+					<!-- What there is to try comes first, as it does on the card. -->
+					<b>{r.tries ?? r.title}</b>
+					{#if r.tries}<span class="where">{r.title}<span class="sr">.</span></span>{/if}
 					{#each r.more as line, i (i)}<span class="quiet">{line.replace(/(?<=\d) (?=[ap]m\b)|(?<=\b(?:Some|No|Wheelchair)) (?=wheelchair|access)|(?<=wheelchair) (?=access)/g, '\u00a0')}</span>{/each}
 				</span>
 			</a>
@@ -30,7 +31,7 @@
 	a:hover b { text-decoration: underline; text-underline-offset: 3px; }
 	a :global(svg) { width: 50px; height: 50px; }
 	span > span { display: block; }
-	b { display: block; font-size: 21px; font-weight: 750; line-height: 1.2; letter-spacing: -0.02em; }
-	.tries { font-weight: 600; text-wrap: pretty; }
+	b { display: block; font-size: 21px; font-weight: 750; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+	.where { margin-top: 4px; font-weight: 600; text-wrap: pretty; }
 	.quiet { color: var(--quiet); text-wrap: pretty; }
 </style>

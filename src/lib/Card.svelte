@@ -155,6 +155,8 @@
 	}
 	@media (max-width: 599px) {
 		.card { min-height: 100svh; margin: 0; padding: 16px 12px 12px; border-radius: 0; grid-template-rows: auto 1fr auto; }
+		/* "Try another place" stays on the screen under a long line. */
+		.say { grid-template-rows: auto auto auto minmax(110px, 1fr); }
 		.step { padding: 20px; }
 		h1 { font-size: clamp(38px, 12.4vw, 56px); }
 	}
