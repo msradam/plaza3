@@ -571,3 +571,42 @@ test('a shared link has a picture of its own, made only from our own words', asy
 	await page.goto('/');
 	await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /\/og\.png$/);
 });
+
+test('a place passed on by a quick tap is one press away', async ({ page }) => {
+	await open(page);
+	await wish(page, 'coffee in Harlem');
+	const name = page.locator('.step h2'), why = page.locator('.plan'), another = page.getByRole('button', { name: 'Try another place' });
+	const first = await name.innerText(), says = await why.innerText();
+	await expect(page.getByRole('button', { name: /^Back to/ })).toHaveCount(0);
+	await another.click();
+	await expect(name).not.toHaveText(first);
+	await look(page);
+	const second = await name.innerText();
+	await page.getByRole('button', { name: `Back to ${first}` }).click();
+	await expect(name).toHaveText(first);
+	await expect(why).toHaveText(says);
+	await expect(page.getByText('How this was picked')).toBeVisible();
+	await look(page);
+	await page.getByRole('button', { name: `Back to ${second}` }).click();
+	await expect(name).toHaveText(second);
+	// The front page is still one step away.
+	await page.getByRole('link', { name: 'Back', exact: true }).click();
+	await page.waitForURL((u) => u.search === '');
+});
+test('the box says back what it understood, and leads to another city', async ({ page }) => {
+	await open(page);
+	const box = page.getByLabel(BOX), says = page.locator('form.wish .called');
+	await box.fill('coffee in Harlem');
+	await expect(says).toHaveText('A cafe near Harlem');
+	await expect(page.locator('#starters')).toHaveCount(0);
+	await box.fill('tacos');
+	await expect(says).toHaveText('We have no restaurants.');
+	await expect(page.getByText('We could not tell the mood')).toHaveCount(0);
+	expect(await wish(page, 'tacos')).toMatch(/^We have no restaurants\. Here is an? /);
+	await page.goto('/');
+	await box.fill('a museum in Philadelphia');
+	await expect(says.getByRole('link', { name: 'Go to Philadelphia' })).toHaveAttribute('href', '/philly');
+	expect(await wish(page, 'a museum in Philadelphia')).toContain('This page is for New York.');
+	await page.getByRole('link', { name: 'Go to Philadelphia' }).click();
+	await expect(page).toHaveURL(/\/philly$/);
+});

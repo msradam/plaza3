@@ -27,6 +27,11 @@
 		town: string;
 		/** How it was picked, in counts, when it was dealt here. `guess` is true when a mood had a part. */
 		how?: { says: string; guess: boolean };
+		/** Another of our cities, when they named one. */
+		other?: { name: string; href: string };
+		/** The place dealt before this one, to go back to. */
+		prior?: string;
+		onprior: () => void;
 		planned: boolean;
 		/** The time they picked for it, and what to do when they pick one. */
 		on?: number;
@@ -46,7 +51,7 @@
 		onanother: () => void;
 		onshare: () => Promise<boolean>;
 	};
-	let { place, text, label, by, seed, tint, rolled, pocket, town, how, planned, on, onpick, got, kept, now, back, card, href, onback, onplan, onfinish, onanother, onshare }: Props = $props();
+	let { place, text, label, by, seed, tint, rolled, pocket, town, how, other, prior, onprior, planned, on, onpick, got, kept, now, back, card, href, onback, onplan, onfinish, onanother, onshare }: Props = $props();
 	const { paint, drawing } = $derived(look(place.kind, seed, tint));
 	const open = $derived(doors(place, now).open);
 	/** Where to look, when the sight close by is what this is about. */
@@ -65,7 +70,7 @@
 	<div class="say">
 		<div class="why">
 			{#if rolled && !pocket}{#key `${seed} ${place.id}`}<Die />{/key}{/if}
-			<p class="plan" id="why" dir="auto">{pocket ? `${got ? 'Got it. ' : ''}Your little plan` : label}</p>
+			<p class="plan" id="why" dir="auto">{pocket ? `${got ? 'Got it. ' : ''}Your little plan` : label}{#if other && !pocket}<a class="pill white other" data-sveltekit-reload href={other.href}>Go to {other.name}</a>{/if}</p>
 		</div>
 		<!-- What we could not find is said before the heading, which is where a screen reader starts. -->
 		<h1 tabindex="-1" data-focus dir="auto" aria-describedby="why" class={{ long: text.length > 70 }}>{text}</h1>
@@ -91,6 +96,7 @@
 				<a class="pill soft" href={directions(place)} target="_blank" rel="noopener">Get directions</a>
 				<button class="pill soft js" onclick={onanother}>Try another place</button>
 			</div>
+			{#if prior}<button class="link prior" onclick={onprior}>Back to {prior}</button>{/if}
 			<p class="easy">Nothing to prove. Looking around counts, too.</p>
 			{#if how}
 				<details>
@@ -129,6 +135,8 @@
 	.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 	.two .pill { padding: 12px; }
 	@media (scripting: none) { .two { grid-template-columns: 1fr; } }
+	.prior { margin-top: 6px; text-align: start; overflow-wrap: anywhere; }
+	.other { display: flex; width: fit-content; margin: 8px 0 6px; }
 	.told { margin-top: 10px; }
 	.easy { text-wrap: balance; margin-top: 16px; font-weight: 600; }
 	details { margin-top: 8px; }

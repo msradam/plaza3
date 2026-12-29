@@ -323,6 +323,15 @@ function read(text: string, areas: Area[], capital = new Set<string>()): Asked {
 	return found;
 }
 
+/** Kinds of place that people ask for and that are not on our map. "Near the park" and "after the movies" only say where or when. */
+const PASSING = '(?<!\\b(?:near|by|next to|close to|from|after|before|like|past|around|beside|outside|overlooking|across|of) (?:(?:an?|the|my|some) )?)\\b';
+const LACK = ([['restaurants', 'restaurants?|diners?|tacos?|pizza|ramen|sushi|burgers?'], ['movie theaters', 'movies?|cinemas?'], ['theaters', '(?<!movie )theat(?:er|re)s?'], ['parks', 'parks?(?! (?:bench|view))'], ['beaches', 'beach(?:es)?'], ['gyms', 'gyms?'], ['nightclubs', 'night ?clubs?'], ['bowling alleys', 'bowling']] as const).map(([name, words]) => [name, new RegExp(`${PASSING}(?:${words})\\b`)] as const);
+/** The kinds they asked for that we do not have at all, unless they also named one that we do. */
+export function lacks({ rest, kinds }: Asked): string {
+	const said = rest.map((r) => (r.no ? '|' : r.word)).join(' '), none = kinds.length ? [] : LACK.filter(([, words]) => words.test(said)).map(([name]) => name);
+	return none.length ? `We have no ${none.join(' or ')}.` : '';
+}
+
 /** What they asked that we have no way to look for, said plainly. */
 export function cannot(text: string): string {
 	const price = /\b(?:cheap(?:er|est|ish)?|inexpensive|affordable|budget|under \d+)\b|\$/i.test(text), time = /\b(?:tomorrow|next week|(?:this|the) weekend|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|open (?:late|until|till|til|past|at)|at \d+(?::\d\d)? ?(?:am|pm))\b/i.test(text);

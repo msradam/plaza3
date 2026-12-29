@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import raw from './words.json' with { type: 'json' };
-import { ask, meant, slip, unknown, cannot, elsewhere } from './ask.ts';
+import { ask, meant, slip, unknown, cannot, elsewhere, lacks } from './ask.ts';
 import { CITIES } from './city.ts';
 import type { Area } from './data.ts';
 import { CALM, settle, type Words } from './mood.ts';
-import { lean } from './read.ts';
+import { heard, lean, plainly } from './read.ts';
 
 const words = raw as unknown as Words;
 const areas = Object.fromEntries(CITIES.map((c) => [c.slug, JSON.parse(readFileSync(`static/places/${c.slug}.json`, 'utf8')).areas as Area[]]));
@@ -230,4 +230,22 @@ test('another of our cities is known by name, and this one and its streets are l
 	assert.deepEqual(['cafe in Philadelphia', 'museum in Boston', 'bookstore in chicago', 'a bar in LA', 'cafe near SF', 'a cafe in Cambridge'].map((t) => other(t)), ['philly', 'boston', 'chicago', 'la', 'sf', 'boston']);
 	for (const t of ['a cafe in New York', 'near Boston Road', 'Chicago pizza', 'a cafe']) assert.equal(other(t), undefined, t);
 	assert.equal(other('cafe in New York City', 'la'), 'nyc');
+});
+
+test('the two words the owner gave a meaning have it, and only when they are meant', () => {
+	for (const text of ['lonely', 'I feel lonely', 'lonely tonight', 'I’m so lonely']) assert.equal(mood(text), 'relationship_initiation', text);
+	for (const text of ['Somewhere quiet, but not lonely', 'not lonely', 'lovely']) assert.notEqual(mood(text), 'relationship_initiation', text);
+	for (const text of ['bored', 'I am bored', 'so bored tonight']) assert.ok(mood(text) === null && plainly(ask(text)), text);
+	assert.ok(!plainly(ask('asdfgh')));
+});
+test('a kind of place that we do not have is said plainly, and is not read as a mood', () => {
+	for (const [text, says] of [['park', 'parks'], ['tacos', 'restaurants'], ['a restaurant', 'restaurants'], ['movie theater', 'movie theaters'], ['go to the movies', 'movie theaters'], ['tacos in Harlem', 'restaurants'], ['a gym', 'gyms']]) {
+		assert.equal(lacks(ask(text, areas.nyc)), `We have no ${says}.`, text);
+		assert.equal(mood(text), null, text);
+	}
+	for (const text of ['a cafe near the park', 'near a park', 'after the movies', 'not a restaurant', 'no parks', 'pizza and beer', 'Park Slope', 'near Central Park', 'a park bench', 'quiet']) assert.equal(lacks(ask(text, [...areas.nyc, ...marks.nyc])), '', text);
+});
+test('what is not a mood is said back', () => {
+	for (const [text, says] of [['coffee in Harlem', 'A cafe near Harlem'], ['bookstore', 'A bookstore'], ['not a bar', 'Not a bar'], ['a museum in Brooklyn', 'A museum in Brooklyn'], ['somewhere near me', 'Somewhere near you'], ['a cafe with a fireplace', 'A cafe with a fireplace'], ['tacos in Harlem', 'Somewhere near Harlem'], ['I want to laugh', ''], ['', '']])
+		assert.equal(heard(ask(text, areas.nyc)), says, text);
 });

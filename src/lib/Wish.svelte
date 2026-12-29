@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ROOT } from './city.ts';
+	import { CITY, ROOT, rootOf, type City } from './city.ts';
 	import { onDestroy, onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { prefersReducedMotion } from 'svelte/motion';
@@ -34,6 +34,8 @@
 	let other = $state<Eight | null>(null);
 	/** The words that said nothing to us, once they stopped typing. */
 	let puzzled = $state('');
+	/** What else we took from the words, said back, and the city they named when it is another one of ours. */
+	let echo = $state.raw<{ says: string; city?: City } | null>(null);
 	let wait: ReturnType<typeof setTimeout> | undefined;
 	let pause: ReturnType<typeof setTimeout> | undefined;
 	/** True while the words are still being read, which takes a moment on a slow connection. */
@@ -70,7 +72,10 @@
 		onread(calm.mood ? now : null, calm.mood, !words || !reader);
 		clearTimeout(wait);
 		puzzled = '';
-		if (words && reader && asked.trim().length > 2 && !calm.mood && !reader.plainly(reader.ask(asked, areas))) wait = setTimeout(() => (puzzled = asked), 700);
+		const asks = reader?.ask(asked, areas), city = asks && reader!.elsewhere(asked, asks, CITY.slug), no = asks ? reader!.lacks(asks) : '';
+		const sorry = [no, asks && reader!.cannot(asked)].filter(Boolean).join(' '), heard = asks ? reader!.heard(asks) : '';
+		echo = { says: city ? `This page is for ${CITY.name}.` : sorry && heard ? `${sorry} ${heard}.` : sorry || heard, city };
+		if (words && reader && asked.trim().length > 2 && !calm.mood && !no && !reader.plainly(asks!)) wait = setTimeout(() => (puzzled = asked), 700);
 	}
 	/** On a small or zoomed screen the number can be below the edge. */
 	const help = () => heavy && form?.querySelector('.foot')?.scrollIntoView({ block: 'nearest' });
@@ -109,7 +114,7 @@
 	<div class="foot">
 		<div class="mood">
 			<p role="status" class={{ puzzled: !mood }}>{#if heavy}That sounds heavy. You can call or text 988 at any hour. It is free and private.{:else if text.trim() && mood}<span class="sr">Sounds like: </span>{MOMENTS[mood].wants}{:else if puzzled && puzzled === text && !called}We could not tell the mood, but we’ll find you somewhere.{/if}</p>
-			<div role="status">{#if called && !heavy}<p class="called">Do you mean <a href="{ROOT}?place={called.id}">{called.name}</a>?</p>{/if}</div>
+			<div role="status">{#if called && !heavy}<p class="called">Do you mean <a href="{ROOT}?place={called.id}">{called.name}</a>?</p>{:else if echo?.says && text.trim() && !heavy}<p class="called">{echo.says}{#if echo.city}{' '}<a data-sveltekit-reload href={rootOf(echo.city)}>Go to {echo.city.name}</a>{/if}</p>{/if}</div>
 			{#if !called && text.trim() && other && !heavy}<button type="button" class="link" onclick={() => swap(other!)}>or {MOMENTS[other].wants.toLowerCase()}?</button>{/if}
 		</div>
 		<div class="go">

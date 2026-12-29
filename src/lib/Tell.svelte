@@ -20,6 +20,8 @@
 		draft: Draft;
 		/** What these unfinished words were about, when the place has just changed. */
 		was?: string;
+		/** True when nobody has left a note in this city yet. */
+		none: boolean;
 		left: Mine | null;
 		kept: boolean;
 		now: Date;
@@ -27,7 +29,7 @@
 		onback: (e: MouseEvent) => void;
 		onleft: (story: Mine) => void;
 	};
-	let { first, areas, places, was, draft = $bindable(), left, kept, now, storyHref, onback, onleft }: Props = $props();
+	let { first, areas, places, was, draft = $bindable(), none, left, kept, now, storyHref, onback, onleft }: Props = $props();
 
 	const MIN = 15, MAX = 400, MAX_START = 140;
 	let tried = $state(false);
@@ -117,7 +119,7 @@
 		<div class="say">
 			<a class="pill white back" href={ROOT} onclick={onback}>Back</a>
 			<h1 id="tell-title" tabindex="-1" data-focus>Leave a note for the next person.</h1>
-			{#if first}<p class="theirs">After “{headline(first)}” <span>{places.get(first.place_id)?.name}</span></p>{/if}
+			{#if first}<p class="theirs">After “{headline(first)}” <span>{places.get(first.place_id)?.name}</span></p>{:else if none}<p class="theirs">Nobody has left one around {CITY.name} yet. Yours would be the first.</p>{/if}
 			{#if place && body}
 				<!-- The same words are in the box, so this picture of them is not read out twice. -->
 				<div class="preview" aria-hidden="true"><Cover {place} story={{ id: draft.sent?.id ?? '', body, quote, started: started || null }} /></div>
@@ -178,7 +180,7 @@
 	.tell { display: grid; grid-template-columns: 1.1fr 1fr; gap: 24px; margin: 18px var(--edge) 48px; padding: 24px; border-radius: 34px; background: var(--pink); }
 	.say { display: grid; grid-template-rows: auto auto auto minmax(250px, 1fr); justify-items: start; }
 	h1 { margin: 24px 4px 0; font-size: clamp(45px, 5vw, 72px); line-height: 0.95; letter-spacing: -0.04em; }
-	.theirs { margin: 16px 4px; font-size: 20px; font-weight: 650; overflow-wrap: anywhere; }
+	.theirs { text-wrap: balance; margin: 16px 4px; font-size: 20px; font-weight: 650; overflow-wrap: anywhere; }
 	.theirs span { display: block; font-weight: 450; }
 	.art, .preview { grid-row: 4; }
 	.art { width: 100%; min-height: 0; position: relative; }

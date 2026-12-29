@@ -12,7 +12,7 @@
 	import { holds } from '#lib/things.ts';
 	import { pickTry, trying } from '#lib/tries.ts';
 	import {
-		about, access, arrive, beginning, blank, deal, due, daily, few, followers, LEFT, headline, inside, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, miles, nearest, openFirst, pairs, planHref, titled, together,
+		about, access, arrive, beginning, blank, deal, due, daily, few, followers, LEFT, headline, inside, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, miles, nearest, ONE, openFirst, pairs, planHref, titled, together,
 		type Draft, type Mine, type Plan
 	} from '#lib/ui.ts';
 	import Art from '#lib/Art.svelte';
@@ -57,14 +57,17 @@
 	/** Places already dealt, so another try is another place. */
 	let dealt = $state.raw<string[]>([]), tried: string[] = [];
 	/** Why the last place was dealt, when what they asked for had a part in it. */
-	let because = $state.raw<{ place: string; says: string; paint?: string } | null>(null);
+	let because = $state.raw<{ place: string; says: string; paint?: string; other?: { name: string; href: string } } | null>(null);
 	/** How it was picked, in counts. */
 	let count = $state.raw<{ place: string; says: string; guess: boolean } | null>(null);
+	/** The last card dealt, and those they passed on, so that a quick tap loses nothing. */
+	type Past = { place: string; name: string; href: string; because: typeof because; count: typeof count };
+	let newest = $state.raw<Past | null>(null), passed = $state.raw<Past[]>([]);
 	// A phone may throw a tab away and load it again. What was asked for is still there then, in this tab only.
 	snapshot({
 		id: 'wish',
-		capture: () => ({ wish, typed, dealt, tried, because, count, close, chip }),
-		restore: (was) => { chip = was.chip; if (!wish && !dealt.length) ({ wish, typed, dealt, tried = [], because, count = null, close = false } = was); }
+		capture: () => ({ wish, typed, dealt, tried, because, count, close, chip, newest, passed }),
+		restore: (was) => { chip = was.chip; if (!wish && !dealt.length) ({ wish, typed, dealt, tried = [], because, count = null, close = false, newest = null, passed = [] } = was); }
 	});
 	/** True when nothing was left after what they said no to. */
 	let picky = $state(false);
@@ -192,6 +195,8 @@
 	let reader = $state.raw<Awaited<ReturnType<typeof loadReader>> | null>(null);
 	$effect(() => { if (wish.trim() && !reader) loadReader().then((r) => { reader = r; }, () => {}); });
 	const asks = $derived(reader ? reader.ask(wish, known) : NOTHING);
+	/** They said what kind of place or where, which the list of starters knows nothing of. */
+	const steered = $derived(!!reader?.heard(asks));
 	const called = $derived(wish.trim() ? titled(places.values(), wish) : undefined);
 	/** Places by how well they suit the mood. */
 	const order = $derived(want && moods ? suited([...places.keys()], want, moods) : undefined);
@@ -420,14 +425,15 @@
 			close = nearby;
 			const from = !near || away ? null : me, wants = { ...asks, mood, order, from, ...(close && from && { areas: [], borough: undefined }) };
 			const found = deal(places.values(), new Date(), { ...wants, not: dealt, tried });
-			const odd = reader?.cannot(wish);
+			const lack = reader?.lacks(asks), odd = [lack, reader?.cannot(wish)].filter(Boolean).join(' ');
 			const strange = reader?.unknown(wish, asks, CITY.name), other = reader?.elsewhere(wish, asks, CITY.slug), plain = !!reader?.plainly(asks);
 			const scope = asks.areas.length || asks.borough ? 'goes by the place you typed' : `is from ${!me ? `all of ${CITY.name}` : closer ? `anywhere in ${CITY.name}` : 'anywhere there'}`;
-			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this ${scope}.` : `We do not know where you are, so this ${scope}.`) : other ? `This page is for ${CITY.name}. Pick ${other.name} in the menu at the top.` : strange && !(close && from) ? `We do not know where “${strange}” is, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain && !odd ? 'We could not tell which mood that is, so here is somewhere open.' : from && rough ? ROUGH : '';
+			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this ${scope}.` : `We do not know where you are, so this ${scope}.`) : other ? `This page is for ${CITY.name}.` : strange && !(close && from) ? `We do not know where “${strange}” is, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain && !odd ? 'We could not tell which mood that is, so here is somewhere open.' : from && rough ? ROUGH : '';
 			const told = found && (await within(3000, telling));
 			if (mine !== turn || where() !== here) return;
-			const says = found ? [lost, odd, order?.length && !found.mood && !plain && !asks.refused.length && `Nothing new that we would guess for that mood is open long enough ${from ? 'near you' : 'right now'}.`, found.missing.length && isHoliday(new Date()) && 'It’s a holiday.', told?.reason(found, { ...wants, city: CITY.name, rough, has: new Set([...places.values()].map((p) => p.kind)) })].filter(Boolean).join(' ') : '';
-			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined } : null;
+			const why = found && told?.reason(found, { ...wants, city: CITY.name, rough, has: new Set([...places.values()].map((p) => p.kind)) });
+			const says = found ? [lost, odd, order?.length && !found.mood && !plain && !asks.refused.length && `Nothing new that we would guess for that mood is open long enough ${from ? 'near you' : 'right now'}.`, found.missing.length && isHoliday(new Date()) && 'It’s a holiday.', why || (lack && `Here is ${ONE[found.place.kind]}.`)].filter(Boolean).join(' ') : '';
+			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined, other: other && { name: other.name, href: rootOf(other) } } : null;
 			count = found && told && { place: found.place.id, says: told.how(found, CITY.name, wants), guess: found.mood };
 			// The word list may have come since, so only the first card says it did not.
 			if (typed.deaf) typed = { ...typed, deaf: false };
@@ -437,11 +443,24 @@
 			reply = null;
 			// A card they were sent stays one step back. One they were dealt here does not.
 			replacing = view === 'card' && dealt.includes(at.get('go') ?? '');
-			if (found) { dealt = [...dealt, found.place.id].slice(-40); tried = [...tried, found.name].slice(-40); }
-			await goto(found ? `${ROOT}?go=${found.place.id}&try=${found.name}` : `${ROOT}?go=none`, { replaceState: replacing });
+			if (found) {
+				if (newest) passed = [...passed, newest].filter((p) => p.place !== found.place.id).slice(-40);
+				newest = { place: found.place.id, name: found.place.name, href: `${ROOT}?go=${found.place.id}&try=${found.name}`, because, count };
+				dealt = [...dealt, found.place.id].slice(-40); tried = [...tried, found.name].slice(-40);
+			}
+			await goto(found ? newest!.href : `${ROOT}?go=none`, { replaceState: replacing });
 		} finally {
 			if (mine === turn) dealing = false;
 		}
+	}
+	/** Goes back to the card before this one. This one waits at the far end, so pressing on goes round them all. */
+	async function revisit() {
+		const to = passed.at(-1)!;
+		passed = [newest!, ...passed.slice(0, -1)];
+		newest = to;
+		({ because, count } = to);
+		replacing = true;
+		await goto(to.href, { replaceState: true });
 	}
 	/** Moves the map to a neighborhood, by its places when it has any. */
 	async function area([name, lng, lat]: Area) {
@@ -612,7 +631,7 @@
 			</section>
 		{/if}
 		{#if mood && order && !fits.length}<p class="quiet nothing">{asks.kinds.length && !asks.kinds.some((k) => ['cafe', 'book', 'library', 'game'].includes(k)) ? 'We have no moods for places like that. The button above still finds one.' : `Nothing we would guess for that is open now.${starters.length ? ' The button above looks further.' : ''}`}</p>{/if}
-		{#if !(mood && order) && starters.length}
+		{#if !(mood && order) && !steered && starters.length}
 			<section class="fits" aria-labelledby="starters">
 				<h2 id="starters">{started.open} around {CITY.name}</h2>
 				<p class="quiet">Each with a little thing to try. {started.check}</p>
@@ -736,7 +755,7 @@
 		</section>{/if}
 	{:else if view === 'tell' && (left || !lost)}
 		{#key `${first?.id} ${at.get('leave')}`}
-			<Tell {first} {areas} {places} was={was ? places.get(was)?.name : undefined} bind:draft {left} {kept} {now} storyHref={hrefOf} onback={back} {onleft} />
+			<Tell {first} {areas} {places} was={was ? places.get(was)?.name : undefined} bind:draft none={storiesDone && !faults.includes(NO_NOTES) && around.every((s) => s.example)} {left} {kept} {now} storyHref={hrefOf} onback={back} {onleft} />
 		{/key}
 	{:else if view === 'card' && place && card}
 		<!-- A translator puts its own words in place of ours, and those stay until the whole card is drawn again. -->
@@ -745,6 +764,7 @@
 				{place} text={card.text} label={!card.story && because?.place === place.id ? because.says : card.label} by={card.by} seed={card.story ?? card.id}
 				how={!card.story && count?.place === place.id ? count : undefined}
 				tint={!card.story && because?.place === place.id ? because.paint : undefined} rolled={!card.story} pocket={at.has('card') && (!looked || plans.some((p) => p.id === card.id))} {now} kept={planKept}
+				other={!card.story && because?.place === place.id ? because.other : undefined} prior={newest?.place === place.id ? passed.at(-1)?.name : undefined} onprior={revisit}
 				planned={plans.some((p) => p.id === card.id)} on={plans.find((p) => p.id === card.id)?.on} onpick={(on) => { const plan = plans.find((p) => p.id === card.id); if (plan) change(plan, { on }); }} got={plans.some((p) => p.id === card.id && +now - p.at < 5 * 60_000)} town={dealt.includes(place.id) ? '' : town()} back={card.story ? `${ROOT}?story=${card.story}` : ROOT} card={`${card.href}&card=1`} href={card.href}
 				onback={back} onplan={take} onfinish={() => finish(card.id)} onanother={() => surprise()} onshare={() => share(card.href, `${card.text} ${place.name}`, place)}
 			/>

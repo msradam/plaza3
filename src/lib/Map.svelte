@@ -183,15 +183,17 @@
 				m.touchZoomRotate.disableRotation();
 				m.getCanvas().setAttribute('aria-label', `Map of places in ${CITY.name}. Arrow keys move it, plus and minus zoom. Every place is also in the search box.`);
 				// A glowing dot is larger than the dots under it, so anywhere on it means that place.
-				const near = (p: { x: number; y: number }, r: number) => {
+				const under = (p: { x: number; y: number }, r: number) => {
 					const on = m.queryRenderedFeatures([p.x, p.y], { layers: ['lit'] });
 					return (on.length ? on : m.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: ['dots'] }))
 						.map((f) => {
 							const q = m.project((f.geometry as unknown as { coordinates: [number, number] }).coordinates);
-							return { is: f.properties, d: Math.hypot(q.x - p.x, q.y - p.y) };
+							return { is: f.properties, at: (f.geometry as unknown as { coordinates: [number, number] }).coordinates, d: Math.hypot(q.x - p.x, q.y - p.y) };
 						})
-						.sort((a, b) => a.d - b.d)[0]?.is;
+						.sort((a, b) => a.d - b.d);
 				};
+				/** A mouse shows the name of the dot it is on. A finger covers several, so among many it gets a closer look first. */
+				const mouse = matchMedia('(hover: hover)').matches;
 				// Two quick taps zoom in, so a place waits a moment to be sure it was only one.
 				let one: ReturnType<typeof setTimeout> | undefined;
 				const wait = () => { clearTimeout(one); one = undefined; };
@@ -200,11 +202,17 @@
 					if (one) return wait();
 					const thread = map && m.queryRenderedFeatures([[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]], { layers: ['threads'] })[0];
 					if (thread) { onpair?.(thread.properties.id); return; }
-					const hit = map && near(e.point, 22);
-					one = setTimeout(() => { one = undefined; if (hit && !gone) onpick?.(hit.id); }, 320);
+					const hits = map ? under(e.point, 22) : [], [hit] = hits, xs = hits.map((h) => h.at[0]), ys = hits.map((h) => h.at[1]);
+					const crowd = new Set(hits.map((h) => h.is.id)).size > 1 && m.getZoom() < 15.5 && !(mouse && hit.d <= 10);
+					one = setTimeout(() => {
+						one = undefined;
+						if (!hit || gone) return;
+						if (crowd) m.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: room(), maxZoom: 16, duration: 700 });
+						else onpick?.(hit.is.id);
+					}, 320);
 				});
-				m.on('mousemove', (e) => {
-					const hit = map && near(e.point, 10);
+				if (mouse) m.on('mousemove', (e) => {
+					const hit = map && under(e.point, 10)[0]?.is;
 					m.getCanvas().style.cursor = hit ? 'pointer' : '';
 					hovering = hit ? [hit.name, hit.status].filter(Boolean).join(', ') : '';
 				});
