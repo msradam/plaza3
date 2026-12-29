@@ -50,7 +50,7 @@ test('the sight joined to a place is one from our own files, close by, with a na
 			assert.ok(known.has(String(p.by)) && miles(p.at, [lng, lat]) <= 0.155 && name.length > 0 && name.length <= 28 && what !== 'viewpoint' && name !== p.name && p.kind !== 'chess', `${p.name}: ${p.by}`);
 			const line = trying('near-1', p)!;
 			assert.ok(line.includes(name) && line.length < 105 && [...line].every((c) => c in letters), line);
-			assert.match(way(p)!.says, /^“.+” is (?:right next door|about \d+ feet away)\.$/);
+			assert.match(way(p)!.says, /^(?:Right next door|About \d+ feet away)\.$/);
 		}
 	}
 });

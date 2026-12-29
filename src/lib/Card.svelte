@@ -74,7 +74,7 @@
 		</div>
 		<!-- What we could not find is said before the heading, which is where a screen reader starts. -->
 		<h1 tabindex="-1" data-focus dir="auto" aria-describedby="why" class={{ long: text.length > 70 }}>{text}</h1>
-		<div class="by"><p>{by}</p>{#if spot}<p class="spot">{spot.says} <a href={spot.href} target="_blank" rel="noopener">See where</a></p>{:else}{#await sight(place) then got}{#if got?.found}<got.Nearby {...got.found} />{/if}{:catch}<!-- Something nice to have. The rest does not wait for it. -->{/await}{/if}</div>
+		<div class="by">{#if pocket || !label.endsWith('plaza³')}<p>{by}</p>{/if}{#if spot}<p class="spot">{spot.says} <a href={spot.href} target="_blank" rel="noopener">See where</a></p>{:else}{#await sight(place) then got}{#if got?.found}<got.Nearby {...got.found} />{/if}{:catch}<!-- Something nice to have. The rest does not wait for it. -->{/await}{/if}</div>
 		<div class="art"><Art {drawing} /></div>
 	</div>
 	<div class="step">
@@ -119,7 +119,8 @@
 	h1 { margin: 8px 4px 0; font-size: clamp(44px, 5.4vw, 80px); line-height: 0.98; letter-spacing: -0.04em; text-wrap: balance; }
 	h1.long { font-size: clamp(32px, 3.6vw, 52px); line-height: 1.04; }
 	.by { margin: 14px 4px 0; font-weight: 600; }
-	.spot { margin-top: 10px; line-height: 1.35; overflow-wrap: anywhere; }
+	.by p + .spot { margin-top: 10px; }
+	.spot { line-height: 1.35; overflow-wrap: anywhere; }
 	.spot a { color: inherit; white-space: nowrap; }
 	.art { position: relative; }
 	.art :global(svg) { position: absolute; inset: 0; }

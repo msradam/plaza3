@@ -464,8 +464,9 @@ export function keepDraft(draft: Draft): void {
 /** Where the sight is that a suggestion is about. */
 export function way({ at, by }: Pick<Place, 'at' | 'by'>): { says: string; href: string } | null {
 	if (!by) return null;
-	const [, name, lng, lat] = by;
-	return { says: `“${name}” is ${feet(miles(at, [lng, lat]))}.`, href: seen(lng, lat) };
+	const [, , lng, lat] = by;
+	const far = feet(miles(at, [lng, lat]));
+	return { says: `${far[0].toUpperCase()}${far.slice(1)}.`, href: seen(lng, lat) };
 }
 /** "about 200 feet away". */
 export const feet = (far: number): string => { const n = Math.round((far * 5280) / 50) * 50; return n < 100 ? 'right next door' : `about ${n} feet away`; };

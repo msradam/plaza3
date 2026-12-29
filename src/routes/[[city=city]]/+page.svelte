@@ -161,7 +161,7 @@
 		if (view !== 'card' || !place) return null;
 		if (at.get('go')) {
 			const name = at.get('try') ?? '', text = trying(name, place);
-			return text ? { id: `${name}@${place.id}`, text, label: 'A little thing to try', by: 'A plaza³ suggestion', href: `${ROOT}?go=${place.id}&try=${name}`, story: undefined } : null;
+			return text ? { id: `${name}@${place.id}`, text, label: 'A little thing to try, from plaza³', by: 'A plaza³ suggestion', href: `${ROOT}?go=${place.id}&try=${name}`, story: undefined } : null;
 		}
 		if (!asked || 'waiting' in asked) return null;
 		return { id: asked.id, text: asked.started ?? headline(asked), label: 'What they did', by: asked.example ? 'Made-up example' : 'From a note left here', href: `${ROOT}?story=${asked.id}&do=1`, story: asked.id };
@@ -609,17 +609,15 @@
 		<div class="hero">
 			<div class="hello">
 				<h1 tabindex="-1" data-focus>A little thing to try. A real place to try it.</h1>
-				<p class="line">{KINDS} around {CITY.name}. No big plan required.</p>
+				<div class="line"><span>No big plan required. {KINDS} around{' '}</span><Cities inline /></div>
 			</div>
 			<Wish bind:text={wish} areas={known} {mood} {called} busy={dealing} onread={(want, mood, deaf) => (typed = { want, mood, deaf })} onsurprise={surprise} />
 			<div class="also">
-				<a class="pill soft" href="{ROOT}?view=map">Browse the map</a>
-				<Cities />
+				<a class="link" href="{ROOT}?view=near" data-sveltekit-reset onclick={locate}>Places near me</a>
 			</div>
 		</div>
 		<nav aria-label="Moods" data-sveltekit-reset="false">
 			<a href={ROOT} aria-current={mood ? undefined : 'true'} onclick={() => (wish = '')}>Anything</a>
-			<a href="{ROOT}?view=near" data-sveltekit-reset onclick={locate}>Places near me</a>
 			{#each MOMENT_KEYS as m (m)}<a href="{ROOT}?moment={m}" aria-current={moment === m && !wish.trim() ? 'true' : undefined} onclick={() => (wish = '')}>{MOMENTS[m].wants}</a>{/each}
 		</nav>
 		{#if mood && fits.length}
@@ -857,9 +855,9 @@
 	div.near { display: grid; gap: 16px; max-width: 620px; justify-items: start; }
 	div.near > :global(*) { width: 100%; }
 	div.near > .pill { width: fit-content; }
-	/* All ten fit in one row on a wide screen. Narrower, they are five and five, so none is left alone. */
+	/* All nine fit in one row on a wide screen. Narrower, they are five and four, so none is left alone. */
 	nav { display: flex; flex-wrap: wrap; gap: 8px 6px; margin: 26px 0 36px; }
-	@media (min-width: 900px) and (max-width: 1399px) { nav { max-width: 740px; } }
+	@media (min-width: 900px) and (max-width: 1249px) { nav { max-width: 640px; } }
 	nav a { display: inline-flex; align-items: center; min-height: 48px; padding: 12px 14px; border-radius: 99px; background: var(--soft); font-size: 16px; font-weight: 650; line-height: 1.2; text-decoration: none; white-space: nowrap; }
 	nav a:hover { background: #e2daee; }
 	nav a[aria-current] { background: var(--ink); color: #fff; }
@@ -908,8 +906,8 @@
 		.strings:not(:has(h2)) .link { font-size: 15px; }
 		.ask { padding: 20px; }
 		.ask h2 { font-size: 24px; }
-		/* Somebody who has been here before knows what this is, and the main button matters more. */
-		.home:has(> .ask) .line { display: none; }
+		/* Somebody who has been here before knows what this is, and the main button matters more. The city can still be changed. */
+		.home:has(> .ask) .line > span { display: none; }
 		nav { flex-wrap: nowrap; margin: 14px calc(var(--edge) * -1); padding: 6px var(--edge); overflow-x: auto; scrollbar-width: none; mask: linear-gradient(90deg, #000 calc(100% - 36px), #0000); }
 		nav a { flex: none; }
 		.blanks { grid-template-columns: 1fr; }

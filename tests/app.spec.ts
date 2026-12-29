@@ -31,7 +31,7 @@ test('the card says only what had a part in it', async ({ page }) => {
 	await open(page);
 	await page.locator('form.wish button.pill:not(.white)').click();
 	await page.waitForURL(/go=/);
-	await expect(page.locator('.plan')).toHaveText('A little thing to try');
+	await expect(page.locator('.plan')).toHaveText('A little thing to try, from plaza³');
 });
 test('a kind the city does not have is said before something else is given', async ({ page }) => {
 	await open(page, '/la');
