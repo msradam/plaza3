@@ -1,5 +1,6 @@
 import type { Area, Kind } from './data.ts';
 import { miles } from './ui.ts';
+import { CITIES, type City } from './city.ts';
 
 /** The words that ask for each thing in things.ts, already plain and in lower case. */
 const WISH: Record<string, RegExp> = {
@@ -32,6 +33,8 @@ const WISH: Record<string, RegExp> = {
 	glass: /\bstained glass\b/,
 	lamps: /\bchandeliers?\b/,
 	tin: /\btin ceilings?\b/,
+	comics: /\bcomics?(?: ?book)? ?(?:shops?|stores?)\b/,
+	brew: /\b(?:brewer(?:y|ies)|brew ?pubs?|taprooms?)\b/,
 	wifi: /\b(?:wi ?fi|internet|laptop)\b/,
 	chair: /\b(?:wheel ?chairs?|(?:step|barrier) ?free|accessible(?! by\b)|disabled|ramps?|rollators?|crutches|mobility scooters?|power ?chairs?|(?:use|uses|using|with|on|has|have) (?:an? |my |her |his |their )?(?:walker|cane|crutches)|(?:is|are|im|hes|shes|theyre) in a chair|strollers?|push ?chairs?|elevators?(?! music)|ground floor)\b/,
 	free: /(?<!\b(?:step|barrier) )\bfree (?:entry|entrance|admission|(?:art )?(?:museums?|galler(?:y|ies))|exhibits?|exhibitions?|art)\b|\b(?:museums?|galler(?:y|ies)) (?:thats? |that is |with )?free\b/
@@ -60,9 +63,9 @@ const ABOUT = /\b(?:no|not|without) (?:any |the )?(?:(?:coffee|tea|beer|wine|boo
 const KIND: Record<Exclude<Kind, 'chess'>, RegExp> = {
 	game: /\b(?:board ?games?|(?<!\bthe (?:big )?(?=game(?!s| (?:cafe|bar|shop|store|place|room|night))))(?<!\b(?:watch|watching|catch|see|seeing) (?:the |a |some )?(?:\w+ )?)(?<!\b(?:football|basketball|baseball|soccer|hockey|ball|softball|volleyball|tennis|rugby|cricket|knicks|nets|rangers|islanders|yankees|mets|giants|jets|lakers|clippers|dodgers|kings|rams|chargers|bulls|cubs|bears|sox|blackhawks|warriors|niners|seahawks|mariners|kraken|sounders|celtics|bruins|patriots|sixers|eagles|phillies|flyers) )(?<!\b(?:before|after|during) (?:the|my|our|his|her|their) (?:\w+ )?)games?(?! of pool)|gaming|chess|checkers|dice|puzzles?)\b/,
 	library: /\blibrar(?:y|ies)\b/,
-	book: /\b(?:books|book ?(?:shops?|stores?))\b/,
+	book: /\b(?:books|(?:book|comics?) ?(?:shops?|stores?))\b/,
 	cafe: /\b(?:coff?ee(?:shops?|houses?)?|cafes?|espresso|latte|cappuccino|tea)\b/,
-	bar: /\b(?:(?<!\b(?:sushi|salad|juice|snack|smoothie|coffee|espresso|tea|chocolate) )bars?(?! exam)|pubs?|taverns?|beers?|wine|cocktails?|alcohol|booze|drink(?:s|ing)?(?! (?:some |a |my )?(?:coffee|tea|water)))\b/,
+	bar: /\b(?:(?<!\b(?:sushi|salad|juice|snack|smoothie|coffee|espresso|tea|chocolate) )bars?(?! exam)|pubs?|brewer(?:y|ies)|brew ?pubs?|taprooms?|beer gardens?|taverns?|beers?|wine|cocktails?|alcohol|booze|drink(?:s|ing)?(?! (?:some |a |my )?(?:coffee|tea|water)))\b/,
 	museum: /\b(?:museums?|exhibits?|exhibitions?|art)\b/,
 	gallery: /\b(?:galler(?:y|ies)|art)\b/,
 	music: /\b(?:records|vinyls?|(?:record|music) ?(?:shops?|stores?))\b/
@@ -324,4 +327,12 @@ function read(text: string, areas: Area[], capital = new Set<string>()): Asked {
 export function cannot(text: string): string {
 	const price = /\b(?:cheap(?:er|est|ish)?|inexpensive|affordable|budget|under \d+)\b|\$/i.test(text), time = /\b(?:tomorrow|next week|(?:this|the) weekend|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|open (?:late|until|till|til|past|at)|at \d+(?::\d\d)? ?(?:am|pm))\b/i.test(text);
 	return [price && 'We do not know prices.', time && 'This goes by what is open now. Take one with you to pick a later time.'].filter(Boolean).join(' ');
+}
+
+/** Another of our cities, when they named one and no neighborhood here: "a cafe in Philadelphia", typed on the page for New York. */
+export function elsewhere(text: string, { areas, avoid, borough }: Asked, here: string): City | undefined {
+	if (areas.length || avoid.length || borough) return;
+	const name = /\b(?:in|near|around) (new york(?: city)?|nyc|los angeles|l\.?a\.?|chicago|san francisco|sf|seattle|boston|cambridge|philadelphia|philly)\b(?! (?:ave|avenue|st|street|blvd|boulevard|rd|road|dr|drive|parkway|pizza|style)\b)/i.exec(text)?.[1].toLowerCase().replaceAll('.', '');
+	const city = name && CITIES.find((c) => c.slug === name || c.name.toLowerCase().includes(name === 'sf' ? 'san francisco' : name.replace(' city', '')));
+	return city && city.slug !== here ? city : undefined;
 }

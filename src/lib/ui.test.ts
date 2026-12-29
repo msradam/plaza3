@@ -334,3 +334,14 @@ test('a kind we have no moods for says so, and somebody who wants a break is not
 	assert.notEqual(got.name, 'thing-karaoke');
 	assert.equal(deal([bar], now, { kinds: ['bar'], random: () => 0 })!.name, 'thing-karaoke');
 });
+
+test('a mood and a bar gives any bar, not the only one that has moods', () => {
+	const bar = (id: string, more = {}) => ({ id, name: `${id} Brewing`, kind: 'bar', at: [0, 0], hours: '24/7', ...more }) as unknown as Place, now = new Date('2027-01-11T20:00:00-05:00');
+	const some = ['a', 'b', 'c', 'd'].map((id) => bar(id)), want = { kinds: ['bar' as const], mood: 'playful_mood' as const, order: ['a'] };
+	const got = Array.from({ length: 60 }, () => deal(some, now, want)!);
+	assert.equal(new Set(got.map((g) => g.place.id)).size, 4);
+	assert.ok(got.every((g) => !g.mood));
+	const say = (want: Parameters<typeof deal>[2]) => reason(deal(some, now, want)!, { ...want, city: 'New York', has: new Set(['bar']) });
+	assert.equal(say({ ...want, things: ['brew'] }), 'A brewery.');
+	assert.equal(say({ ...want, things: ['pool'] }), 'We found no bars with a pool table open right now. A bar.');
+});

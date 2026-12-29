@@ -287,6 +287,8 @@ export type Want = Partial<Pick<Asked, 'kinds' | 'refused' | 'areas' | 'avoid' |
 	random?: () => number;
 };
 /** `as` is what a count depends on: a distance, a neighborhood, a kind or how many things. */
+/** Kinds where only a place or two has moods. Keeping to those would give everybody the same bar. */
+export const moodless = (k: Kind): boolean => ['bar', 'museum', 'gallery', 'music'].includes(k);
 export type Step = { what: 'all' | 'open' | 'shop' | 'no' | 'borough' | 'walk' | 'dry' | 'chair' | 'kind' | 'games' | 'things' | 'fresh' | 'again' | 'near' | 'long' | 'mood' | 'inside' | 'nearest' | 'best' | 'drawn' | 'branch'; n: number; as?: string | number };
 /** A dealt place, what to try there, and what had a part in choosing it. */
 export type Dealt = {
@@ -328,7 +330,7 @@ export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused =
 	type One = (typeof open)[number];
 	const fair = open.filter((x) => !(dry && x.place.kind === 'bar'));
 	// Only the better half for a mood can be said to suit it.
-	const good = new Set(order?.slice(0, Math.ceil(order.length / 2))), rank = new Map(order?.map((id, i) => [id, i]));
+	const good = new Set(kinds.length && kinds.every(moodless) ? [] : order?.slice(0, Math.ceil(order.length / 2))), rank = new Map(order?.map((id, i) => [id, i]));
 	const fresh = (x: One) => !not.includes(x.place.id), named = (x: One) => kinds.includes(x.place.kind), suits = (x: One) => good.has(x.place.id);
 	// Each step is as far as we look before going further. Inside a named neighborhood comes before next to it.
 	const inside = (x: One) => x.place.area === x.area && x.far <= 1, within = (n: number) => (x: One) => x.far <= n;

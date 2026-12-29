@@ -43,10 +43,10 @@ export const THINGS: Record<string, Thing> = {
 	tin: { says: 'a tin ceiling', try: 'Look up and find the pattern in the ceiling.', ask: 'look up' }
 };
 /** What the map itself lists, which is not the same as somebody having mentioned it. */
-const MAPPED = { out: { says: 'seats outside' }, wifi: { says: 'wifi' }, chair: { says: 'wheelchair access' }, free: { says: 'free entry' } } as const;
+const MAPPED = { out: { says: 'seats outside' }, wifi: { says: 'wifi' }, chair: { says: 'wheelchair access' }, free: { says: 'free entry' }, comics: { says: 'comics' }, brew: { says: 'their own beer' } } as const;
 
 /** Whether anybody, or the map, says that a place has it. Seats outside do for a patio. */
-export const holds = (p: Pick<Place, 'has' | 'out' | 'wifi' | 'chair' | 'fee'> & { kind?: Place['kind'] }, thing: string): boolean => (thing === 'chair' ? p.chair === 'yes' : thing === 'wifi' ? !!p.wifi : thing === 'free' ? p.fee === 'no' || (p.kind === 'library' && p.fee !== 'yes') : thing === 'games' && p.kind === 'game' ? true : !!p.has?.includes(thing) || (thing === 'yard' && (!!p.out || !!p.has?.includes('roof'))));
+export const holds = (p: Pick<Place, 'has' | 'out' | 'wifi' | 'chair' | 'fee' | 'sort'> & { kind?: Place['kind']; name?: string }, thing: string): boolean => (thing === 'comics' ? p.sort === 'Comic shop' : thing === 'brew' ? p.kind === 'bar' && /\b(?:brew(?:ing|ery|eries|pub)|taproom)\b/i.test(p.name ?? '') : thing === 'chair' ? p.chair === 'yes' : thing === 'wifi' ? !!p.wifi : thing === 'free' ? p.fee === 'no' || (p.kind === 'library' && p.fee !== 'yes') : thing === 'games' && p.kind === 'game' ? true : !!p.has?.includes(thing) || (thing === 'yard' && (!!p.out || !!p.has?.includes('roof'))));
 
 const list = (some: string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(some);
 export const called = (things: string[]): string => list(things.map((k) => (THINGS[k] ?? MAPPED[k as keyof typeof MAPPED]).says));

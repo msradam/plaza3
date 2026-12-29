@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import raw from './words.json' with { type: 'json' };
-import { ask, meant, slip, unknown, cannot } from './ask.ts';
+import { ask, meant, slip, unknown, cannot, elsewhere } from './ask.ts';
 import { CITIES } from './city.ts';
 import type { Area } from './data.ts';
 import { CALM, settle, type Words } from './mood.ts';
@@ -158,7 +158,7 @@ test('neighborhoods are read the way people name them, and what was refused stay
 		['I don’t need much I want a bar', 'bar|||||'],
 		['a Mission cafe', 'cafe||||Mission|', 'sf'], ['a Loop coffee shop', 'cafe||||The Loop|', 'chicago'],
 		// Words that only look like a kind or a thing.
-		['a bar to watch the game', 'bar|||||'], ['hot dog', '|||||'], ['sushi bar', '|||||'], ['a bar near the library', 'bar|||||'], ['lunch before the museum', '|||||'], ['cafe with board games', 'game,cafe||games|||'], ['board games and beer', 'game,bar||games|||'], ['a bar with music', 'bar||live|||'], ['a cafe, no coffee snobs', 'cafe|||||'], ['a museum, no modern art', 'museum|||||'], ['a bar, no beer snobs', 'bar|||||']
+		['a bar to watch the game', 'bar|||||'], ['hot dog', '|||||'], ['sushi bar', '|||||'], ['a bar near the library', 'bar|||||'], ['lunch before the museum', '|||||'], ['cafe with board games', 'game,cafe||games|||'], ['board games and beer', 'game,bar||games|||'], ['a bar with music', 'bar||live|||'], ['a cafe, no coffee snobs', 'cafe|||||'], ['a comic shop near me', 'book||comics|||'], ['a brewery', 'bar||brew|||'], ['a museum, no modern art', 'museum|||||'], ['a bar, no beer snobs', 'bar|||||']
 	]) assert.equal(all(text, city), want, text);
 	assert.ok(ask('not far from me').near);
 	const but = ask('a bar in williamsburg not brooklyn', areas.nyc);
@@ -224,4 +224,10 @@ test('what cannot be looked for is said, and nothing else is', () => {
 	for (const text of ['lunch under $10', 'a cheap bar', 'cheapest coffee']) assert.equal(cannot(text), 'We do not know prices.');
 	for (const text of ['cafe tomorrow morning', 'a bar open late', 'a cafe open until midnight', 'museum on Sunday', 'bookstore at 3pm']) assert.match(cannot(text), /^This goes by what is open now\./);
 	for (const text of ['somewhere quiet', 'a bar at the High Line', 'open to anything', 'a sunny cafe tonight', 'ice cream sundae']) assert.equal(cannot(text), '');
+});
+test('another of our cities is known by name, and this one and its streets are left alone', () => {
+	const other = (text: string, here = 'nyc') => elsewhere(text, ask(text), here)?.slug;
+	assert.deepEqual(['cafe in Philadelphia', 'museum in Boston', 'bookstore in chicago', 'a bar in LA', 'cafe near SF', 'a cafe in Cambridge'].map((t) => other(t)), ['philly', 'boston', 'chicago', 'la', 'sf', 'boston']);
+	for (const t of ['a cafe in New York', 'near Boston Road', 'Chicago pizza', 'a cafe']) assert.equal(other(t), undefined, t);
+	assert.equal(other('cafe in New York City', 'la'), 'nyc');
 });
