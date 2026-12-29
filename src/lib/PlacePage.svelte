@@ -45,7 +45,7 @@
 			{#if story && !mine}<button class="pill white js" onclick={async () => { const id = story.id; if (await onshare()) copied = id; }}>{copied === story.id ? 'Link copied' : 'Share'}</button>{/if}
 			<button class="pill white js" onclick={onsave}>{#key saved}<span>{saved ? 'Saved' : 'Save'}</span>{/key}</button>
 		</div>
-		<Cover {place} {story} back />
+		<Cover {place} {story} back>{#if !story}<a class="pill white first" href="{ROOT}?place={place.id}&leave=new">Leave the first note</a>{/if}</Cover>
 	</div>
 	<div class="about">
 		<h1 id="place-title" tabindex="-1" data-focus={story ? undefined : ''}>{place.name}</h1>
@@ -83,7 +83,7 @@
 			{:else}
 				{#if place.kind !== 'chess'}<button class="pill" onclick={ontry}>Find a little thing to try here</button>{/if}
 				<a class="pill soft" href={directions(place)} target="_blank" rel="noopener">Get directions</a>
-				<a class="pill soft" href="{ROOT}?place={place.id}&leave=new">{story ? 'Leave another note' : 'Leave the first note'}</a>
+				{#if story}<a class="pill soft" href="{ROOT}?place={place.id}&leave=new">Leave another note</a>{/if}
 			{/if}
 		</div>
 		<!-- Under the buttons, since it comes a moment later and must not move them. -->
@@ -91,14 +91,13 @@
 		<div class="map">
 			<MapView places={new Map([[place.id, place]])} stories={story ? [story] : []} focus={[place]} />
 		</div>
-
+	</div>
+	<div class="rule">
 		{#await import('./Ask.svelte') then { default: Ask }}
-			<div class="rule">
-				{#if story}{#key story.id}<Ask about="story" id={story.id} waiting={mine} summary="Ask us to remove this" />{/key}{/if}
-				<Ask about="place" id={place.id} summary="Not a place to stay?">
-					<p>A place earns its dot when anybody can walk in and stay a while, without booking or belonging. We work that out from OpenStreetMap, which has mistakes, so this one may have slipped through. Tell us and we will look.</p>
-				</Ask>
-			</div>
+			{#if story}{#key story.id}<Ask about="story" id={story.id} waiting={mine} summary="Ask us to remove this" />{/key}{/if}
+			<Ask about="place" id={place.id} summary="Something wrong with this place?">
+				<p>A place earns its dot when anybody can walk in and stay a while, without booking or belonging. We work that out from OpenStreetMap, which has mistakes, so this one may have slipped through. Tell us and we will look.</p>
+			</Ask>
 		{/await}
 	</div>
 
@@ -115,8 +114,10 @@
 </article>
 
 <style>
-	article { display: grid; grid-template: auto 1fr / 1.1fr 1fr; gap: 24px 40px; align-items: start; padding: 18px var(--edge) 48px; }
-	.top { position: relative; }
+	article { display: grid; grid-template-columns: 1.1fr 1fr; gap: 12px 40px; align-items: start; padding: 18px var(--edge) 48px; }
+	/* The cover is as tall as what is beside it. */
+	.top { position: relative; display: grid; align-self: stretch; }
+	.first { place-self: start; margin-left: 26px; }
 	.back, .keep { position: absolute; z-index: 1; top: 20px; }
 	.back { left: 22px; }
 	.keep { display: flex; gap: 8px; right: 22px; }
@@ -133,9 +134,9 @@
 	.row .pill { padding: 12px 8px; }
 	.by { margin: -4px 0 18px; }
 	.map { height: 220px; border-radius: var(--inner); overflow: hidden; }
-	.rule { margin-top: 12px; }
-	/* Beside the place on a wide screen, under the cover. After the place on a narrow one. */
-	.about { grid-row: 1 / span 2; grid-column: 2; }
+	.rule { grid-column: 2; }
+	/* Under the cover on a wide screen, and after everything about the place on a narrow one. */
+	.chain { grid-area: 2 / 1; margin-top: 16px; }
 	.chain h2 { margin-bottom: 8px; }
 	.chain p { padding: 8px 0; }
 	.chain p a { display: inline-block; padding: 10px 0; }
@@ -143,7 +144,7 @@
 	.more h2 { margin-bottom: 18px; }
 	/* A cover on its own stays the size of the others on the page. */
 	@media (min-width: 900px) { .more:has(:global(li:only-child)) { max-width: calc(52.4% - 10px); } }
-	@media (max-width: 899px) { article { grid-template: none / minmax(0, 1fr); } .about { grid-area: auto; } }
+	@media (max-width: 899px) { article { grid-template-columns: minmax(0, 1fr); } .rule, .chain { grid-area: auto; } }
 	@media (max-width: 599px) {
 		article { padding-top: 0; }
 		.top { margin: 0 calc(var(--edge) * -1); }
@@ -151,8 +152,9 @@
 		.back { left: 12px; }
 		.keep { right: 12px; }
 		.top :global(.cover p) { padding-inline: 16px; }
+		.first { margin-left: 16px; }
+		.row { grid-template-columns: 1fr; }
 		.top :global(.cover) { border-radius: 0 0 var(--box) var(--box); }
 		.map { height: 190px; }
-		.row:has(#opens-form) { grid-template-columns: 1fr; }
 	}
 </style>

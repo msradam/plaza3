@@ -611,3 +611,10 @@ test('the box says back what it understood, and leads to another city', async ({
 	await page.getByRole('link', { name: 'Go to Philadelphia' }).click();
 	await expect(page).toHaveURL(/\/philly$/);
 });
+test('a place with no notes asks for one beside the button that opens the form', async ({ page }) => {
+	await page.goto('/?place=n4762031974');
+	const cover = page.locator('article .cover');
+	await expect(cover).toContainText('What happened?');
+	await cover.getByRole('link', { name: 'Leave the first note' }).click();
+	await expect(page).toHaveURL(/place=n4762031974&leave=new/);
+});

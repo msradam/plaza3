@@ -1,10 +1,11 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { Place, Story } from './data.ts';
 	import { headline, look, type Mine } from './ui.ts';
 	import Art from './Art.svelte';
 
 	/** The words sit in one row and the drawing in the next, so they cannot meet however long the words are. */
-	let { place, story, back = false }: { place: Pick<Place, 'id' | 'kind' | 'name'>; story?: Pick<Story | Mine, 'id' | 'body' | 'quote' | 'started'>; back?: boolean } = $props();
+	let { place, story, back = false, children }: { place: Pick<Place, 'id' | 'kind' | 'name'>; story?: Pick<Story | Mine, 'id' | 'body' | 'quote' | 'started'>; back?: boolean; children?: Snippet } = $props();
 	const { paint, drawing } = $derived(look(place.kind, story?.id ?? place.id));
 	const words = $derived(story ? headline(story) : back ? 'Been here? What happened?' : place.name);
 	const size = $derived(words.length <= 75 ? 'short' : words.length <= 170 ? 'medium' : 'long');
@@ -15,6 +16,7 @@
 		<!-- On its own page a story starts here, so the words are heard before the place. -->
 		<p dir="auto" {...back && story ? { tabindex: -1, 'data-focus': '' } : {}}>{words}</p>
 		{#if !back && story?.started}<p class="slip" dir="auto"><span class="sr">How it started: </span><span class="paper">{story.started}</span></p>{/if}
+		{@render children?.()}
 		<div class="art"><Art {drawing} /></div>
 	</div>
 </div>
