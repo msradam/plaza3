@@ -392,6 +392,7 @@ test('somebody who writes that they want to die is given a number and not an err
 	await page.locator('#wish').fill('I want to kill myself');
 	await expect(page.getByRole('link', { name: 'Call 988' })).toHaveAttribute('href', 'tel:988');
 	await expect(page.locator('form.wish p[role=status]')).toContainText('You can call or text 988 at any hour.');
+	await expect(page.locator('form.wish .art')).toBeHidden();
 	await page.setViewportSize({ width: 640, height: 425 });
 	await page.locator('#wish').press('Enter');
 	await page.waitForTimeout(300);

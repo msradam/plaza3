@@ -97,7 +97,7 @@
 </script>
 
 <!-- Without scripts this asks the server to deal a place. The box has no name, so its words are never sent. -->
-<form class={['wish', { shown }]} action={ROOT} style:background={paint} onsubmit={submit} bind:this={form}>
+<form class={['wish', { shown, heavy }]} action={ROOT} style:background={paint} onsubmit={submit} bind:this={form}>
 	<input type="hidden" name="go" value="surprise" />
 	<label for="wish">What are you in the mood for?</label>
 	<textarea
@@ -132,6 +132,9 @@
 
 <style>
 	.wish { display: grid; grid-template-rows: auto auto minmax(150px, 1fr) auto; min-height: 480px; padding: 24px 24px 20px; border-radius: 34px; overflow: hidden; transition: background-color 220ms; }
+	/* No bright cover and no drawing beside the number. */
+	.heavy { background: var(--soft) !important; }
+	.heavy .art { visibility: hidden; }
 	label { font-weight: 700; }
 	textarea, .ghost { grid-area: 2 / 1; margin-top: 10px; font-size: clamp(32px, 3.3vw - 8px, 44px); font-weight: 750; line-height: 1.04; letter-spacing: -0.03em; }
 	/* Over the box and as if it were not there: it takes no room and no taps. */

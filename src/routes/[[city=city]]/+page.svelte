@@ -661,7 +661,7 @@
 	{#if trouble.length}
 		<div class="trouble" role="alert">
 			{#each trouble as t (t)}<p>{t === NO_NOTES && view === 'map' && areas.length ? `Places are available. ${t}` : t}</p>{/each}
-			<button class="pill soft" onclick={again}>Try again</button>
+			<button class={['pill', { soft: areas.length }]} onclick={again}>Try again</button>
 		</div>
 	{/if}
 	{#if loading}
@@ -678,7 +678,7 @@
 				<h2>{elsewhere.says}</h2>
 				<Feed items={elsewhere.items.slice(0, limit)} {now} href={hrefOf} />
 			{/if}
-		{:else}
+		{:else if areas.length}
 			<a class="pill" href="{ROOT}?view=map">See places on the map</a>
 		{/if}
 	{:else if view === 'saved'}
