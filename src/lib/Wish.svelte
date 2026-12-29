@@ -73,8 +73,7 @@
 		clearTimeout(wait);
 		puzzled = '';
 		const asks = reader?.ask(asked, areas), city = asks && reader!.elsewhere(asked, asks, CITY.slug), no = asks ? reader!.lacks(asks) : '';
-		const sorry = [no, asks && reader!.cannot(asked)].filter(Boolean).join(' '), heard = asks ? reader!.heard(asks) : '';
-		echo = { says: city ? `This page is for ${CITY.name}.` : sorry && heard ? `${sorry} ${heard}.` : sorry || heard, city };
+		echo = { says: city ? `This page is for ${CITY.name}.` : asks ? reader!.says(asked, asks, !!calm.mood) : '', city };
 		if (words && reader && asked.trim().length > 2 && !calm.mood && !no && !reader.plainly(asks!)) wait = setTimeout(() => (puzzled = asked), 700);
 	}
 	/** On a small or zoomed screen the number can be below the edge. */
@@ -113,8 +112,8 @@
 	</div>
 	<div class="foot">
 		<div class="mood">
-			<p role="status" class={{ puzzled: !mood }}>{#if heavy}That sounds heavy. You can call or text 988 at any hour. It is free and private.{:else if text.trim() && mood}Sounds like <b>{MOMENTS[mood].wants}</b>{:else if puzzled && puzzled === text && !called}We could not tell the mood, but we’ll find you somewhere.{/if}</p>
-			{#if !called && text.trim() && other && !heavy}<button type="button" class="link" onclick={() => swap(other!)}>or {MOMENTS[other].wants.toLowerCase()}?</button>{/if}
+			<p role="status" class={{ puzzled: !mood }}>{#if heavy}That sounds heavy. You can call or text 988 at any hour. It is free and private.{:else if text.trim() && mood}Sounds like <b>{MOMENTS[mood].wants}</b>{:else if mood && !text}You picked <b>{MOMENTS[mood].wants}</b>{:else if puzzled && puzzled === text && !called}We could not tell the mood, but we’ll find you somewhere.{/if}</p>
+			{#if !called && text.trim() && mood && other && !heavy}<button type="button" class="link" onclick={() => swap(other!)}>or {MOMENTS[other].wants.toLowerCase()}?</button>{/if}
 			<div class="echo" role="status">{#if called && !heavy}<p class="called">Do you mean <a href="{ROOT}?place={called.id}">{called.name}</a>?</p>{:else if echo?.says && text.trim() && !heavy}<p class="called">{echo.says}{#if echo.city}{' '}<a data-sveltekit-reload href={rootOf(echo.city)}>Go to {echo.city.name}</a>{/if}</p>{/if}</div>
 		</div>
 		<div class="go">
@@ -153,7 +152,7 @@
 	b { font-weight: 800; }
 	/* A line of its own, or it runs on from the mood. */
 	.echo:not(:empty) { flex-basis: 100%; }
-	.called { font-weight: 600; overflow-wrap: anywhere; }
+	.called { font-weight: 600; text-wrap: pretty; overflow-wrap: anywhere; }
 	.called a { display: inline-block; padding: 10px 0; }
 	.go { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 	.pill { min-height: 58px; font-size: 20px; }

@@ -6,7 +6,7 @@ import { ask, meant, slip, unknown, cannot, elsewhere, lacks } from './ask.ts';
 import { CITIES } from './city.ts';
 import type { Area } from './data.ts';
 import { CALM, settle, type Words } from './mood.ts';
-import { heard, lean, plainly } from './read.ts';
+import { heard, lean, plainly, says } from './read.ts';
 
 const words = raw as unknown as Words;
 const areas = Object.fromEntries(CITIES.map((c) => [c.slug, JSON.parse(readFileSync(`static/places/${c.slug}.json`, 'utf8')).areas as Area[]]));
@@ -248,4 +248,13 @@ test('a kind of place that we do not have is said plainly, and is not read as a 
 test('what is not a mood is said back', () => {
 	for (const [text, says] of [['coffee in Harlem', 'A cafe near Harlem'], ['bookstore', 'A bookstore'], ['not a bar', 'Not a bar'], ['a museum in Brooklyn', 'A museum in Brooklyn'], ['somewhere near me', 'Somewhere near you'], ['a cafe with a fireplace', 'A cafe with a fireplace'], ['tacos in Harlem', 'Somewhere near Harlem'], ['I want to laugh', ''], ['', '']])
 		assert.equal(heard(ask(text, areas.nyc)), says, text);
+});
+
+test('a mood with a kind that has none is said before the button is pressed', () => {
+	const said = (text: string, felt = true) => says(text, ask(text, areas.nyc), felt);
+	assert.equal(said('a quiet bar'), 'A bar. We have no moods for bars, so any open one may come up.');
+	assert.equal(said('a quiet bar in Harlem'), 'A bar near Harlem. We have no moods for bars, so any open one may come up.');
+	assert.equal(said('a bar', false), 'A bar');
+	assert.equal(said('a quiet cafe'), 'A cafe');
+	assert.equal(said('a quiet cafe or a bar'), 'A cafe or a bar');
 });

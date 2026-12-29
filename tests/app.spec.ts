@@ -350,7 +350,7 @@ test('what is said out loud about a finished plan stays long enough to hear', as
 	await open(page);
 	await wish(page, '');
 	await page.getByRole('link', { name: 'Take this with me' }).click();
-	await page.getByRole('button', { name: 'Finish with this plan' }).click();
+	await page.getByRole('button', { name: 'Remove this plan' }).click();
 	await expect(page.locator('form.wish')).toBeVisible();
 	await page.waitForTimeout(400);
 	await expect(page.locator('main > [role=status]')).toHaveText('That plan is gone');

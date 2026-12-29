@@ -1,11 +1,11 @@
-import { ask, meant, plainly as clear, type Asked } from './ask.ts';
+import { ask, cannot, lacks, meant, plainly as clear, unknown, type Asked } from './ask.ts';
 import type { Area } from './data.ts';
 import type { Lean, Words } from './mood.ts';
 import type { Eight } from './moments.ts';
 import { called } from './things.ts';
-import { either, inside, ONE, the } from './ui.ts';
+import { either, inside, MANY, moodless, ONE, the } from './ui.ts';
 
-export { ask, cannot, elsewhere, lacks, unknown } from './ask.ts';
+export { ask, elsewhere, lacks } from './ask.ts';
 
 /** What a word means that the reviews never taught the list. The owner of the site decided each one, and no model may. */
 const OWN: Record<string, Eight> = { lonely: 'relationship_initiation' };
@@ -20,6 +20,21 @@ export function heard({ kinds, refused, areas, avoid, borough, near, things, wit
 	const main = [has.length && `with ${say(has)}`, without.length && `without ${say(without)}`, where].filter(Boolean).join(' '), off = avoid.length && avoid.length < 3 ? `not in ${either(avoid.map(the))}` : '';
 	const says = [(kinds.length || main || off) && `${kinds.length ? either(kinds.map((k) => ONE[k])) : 'somewhere'} ${main}`.trim(), off, refused.length && `not ${either(refused.map((k) => ONE[k]))}`].filter(Boolean).join(', ');
 	return says && says[0].toUpperCase() + says.slice(1);
+}
+
+/** What they asked that we cannot look for. */
+export const sorry = (text: string, asks: Asked): string => [lacks(asks), cannot(text)].filter(Boolean).join(' ');
+/** Said on the card when they named somewhere we do not know. */
+export function astray(text: string, asks: Asked, city: string): string {
+	const name = unknown(text, asks, city);
+	return name ? `We do not know where “${name}” is, so this could be anywhere in ${city}.` : '';
+}
+
+/** All that is said back about a wish, apart from its mood. `felt` is true when it had one. */
+export function says(text: string, asks: Asked, felt: boolean): string {
+	const is = heard(asks), no = sorry(text, asks);
+	const dark = felt && asks.kinds.length && asks.kinds.every(moodless) ? `We have no moods for ${either(asks.kinds.map((k) => MANY[k]))}, so any open one may come up.` : '';
+	return no || dark ? [no, is && `${is}.`, dark].filter(Boolean).join(' ') : is;
 }
 
 /** Words that say nothing about a mood, however a sentence is put. */

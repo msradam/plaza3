@@ -12,7 +12,7 @@
 	import { holds } from '#lib/things.ts';
 	import { pickTry, trying } from '#lib/tries.ts';
 	import {
-		about, access, arrive, beginning, blank, deal, due, daily, few, followers, LEFT, headline, inside, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, miles, nearest, ONE, openFirst, pairs, planHref, titled, together,
+		about, access, arrive, beginning, blank, deal, due, daily, few, followers, LEFT, headline, inside, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, miles, moodless, nearest, ONE, openFirst, pairs, planHref, shuffled, titled, together,
 		type Draft, type Mine, type Plan
 	} from '#lib/ui.ts';
 	import Art from '#lib/Art.svelte';
@@ -187,7 +187,7 @@
 	/** The mood button that was pressed on the page a card was opened from. The address of a card does not say. */
 	let chip = $state<Eight | null>(null);
 	const pressed = $derived(moment ?? (view === 'card' ? chip : null));
-	const mood = $derived(wish.trim() ? typed.mood : pressed);
+	const felt = $derived(wish.trim() ? typed.mood : pressed);
 	const want = $derived(wish.trim() ? typed.want : pressed && only(pressed));
 	/** What did not load, as far as this screen has any use for it. */
 	const trouble = $derived(faults.filter((t) => t !== NO_MOODS || (want && (view === 'home' || view === 'map'))));
@@ -197,23 +197,25 @@
 	const asks = $derived(reader ? reader.ask(wish, known) : NOTHING);
 	/** They said what kind of place or where, which the list of starters knows nothing of. */
 	const steered = $derived(!!reader?.heard(asks));
+	/** The mood the page goes by. The kinds that came later have none, so it claims none for them. It still has a part in what there is to try. */
+	const mood = $derived(asks.kinds.length && asks.kinds.every(moodless) ? null : felt);
 	const called = $derived(wish.trim() ? titled(places.values(), wish) : undefined);
 	/** Places by how well they suit the mood. */
 	const order = $derived(want && moods ? suited([...places.keys()], want, moods) : undefined);
 	/** Open ones for the list and the map: the kinds they named first, and nothing they said no to. */
 	const fits = $derived.by(() => {
 		const { kinds, refused, areas: near, avoid, borough, things, without } = asks;
-		const some = (order ?? []).flatMap((id) => {
+		// Without a mood it is what they asked for, in another order each day.
+		const ids = mood ? (order ?? []) : steered && !asks.near ? shuffled([...places.values()], now).map((p) => p.id) : [];
+		const some = ids.flatMap((id) => {
 			const p = places.get(id);
-			return p && !refused.includes(p.kind) && things.every((k) => holds(p, k)) && !without.some((k) => holds(p, k)) && !(avoid.length && (!p.area || avoid.includes(p.area))) && (!borough || borough.areas.includes(p.area ?? '')) && (!near.length || near.some(([, lng, lat]) => miles([lng, lat], p.at) <= 1)) && (openLikely(p, now) ?? 0) >= LEFT ? [p] : [];
+			return p && (!kinds.length || kinds.includes(p.kind)) && !refused.includes(p.kind) && things.every((k) => holds(p, k)) && !without.some((k) => holds(p, k)) && !(avoid.length && (!p.area || avoid.includes(p.area))) && (!borough || borough.areas.includes(p.area ?? '')) && (!near.length || near.some(([, lng, lat]) => miles([lng, lat], p.at) <= 1)) && (openLikely(p, now) ?? 0) >= LEFT ? [p] : [];
 		});
-		const named = some.filter((p) => kinds.includes(p.kind));
-		// The kinds that came later have no moods yet. Cafes are no answer to somebody who asked for a bar.
 		// One branch of each chain, or three of the four rows can be the same cafe.
 		const names = new Set<string>(), once = (p: Place) => !names.has(p.name) && !!names.add(p.name);
 		// In the neighborhood they named before next to it.
 		const inside = (list: Place[]) => (near.length ? [...list.filter((p) => near.some((a) => a[0] === p.area)), ...list.filter((p) => !near.some((a) => a[0] === p.area))] : list);
-		return kinds.length && !named.length ? [] : [...inside(named), ...inside(some.filter((p) => !kinds.includes(p.kind)))].filter(once).slice(0, 24);
+		return inside(some).filter(once).slice(0, 24);
 	});
 
 	/** Where the map stands for a mood. The minute hand changes what is open, and must not move the map somebody has dragged. */
@@ -423,12 +425,12 @@
 			// Whoever has gone to another page meanwhile is left there.
 			if (mine !== turn || where() !== here || (view === 'home' && grave(wish))) return;
 			close = nearby;
-			const from = !near || away ? null : me, wants = { ...asks, mood, order, from, ...(close && from && { areas: [], borough: undefined }) };
+			const from = !near || away ? null : me, wants = { ...asks, mood: felt, order, from, ...(close && from && { areas: [], borough: undefined }) };
 			const found = deal(places.values(), new Date(), { ...wants, not: dealt, tried });
-			const lack = reader?.lacks(asks), odd = [lack, reader?.cannot(wish)].filter(Boolean).join(' ');
-			const strange = reader?.unknown(wish, asks, CITY.name), other = reader?.elsewhere(wish, asks, CITY.slug), plain = !!reader?.plainly(asks);
+			const lack = reader?.lacks(asks), odd = reader?.sorry(wish, asks);
+			const strange = reader?.astray(wish, asks, CITY.name), other = reader?.elsewhere(wish, asks, CITY.slug), plain = !!reader?.plainly(asks);
 			const scope = asks.areas.length || asks.borough ? 'goes by the place you typed' : `is from ${!me ? `all of ${CITY.name}` : closer ? `anywhere in ${CITY.name}` : 'anywhere there'}`;
-			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this ${scope}.` : `We do not know where you are, so this ${scope}.${asks.areas.length || asks.borough ? '' : ' You can name a neighborhood instead.'}`) : other ? `This page is for ${CITY.name}.` : strange && !(close && from) ? `We do not know where “${strange}” is, so this could be anywhere in ${CITY.name}.` : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !mood && !plain && !odd ? 'We could not tell which mood that is, so here is somewhere open.' : from && rough ? ROUGH : '';
+			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this ${scope}.` : `We do not know where you are, so this ${scope}.${asks.areas.length || asks.borough ? '' : ' You can name a neighborhood instead.'}`) : other ? `This page is for ${CITY.name}.` : strange && !(close && from) ? strange : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !felt && !plain && !odd ? 'We could not tell which mood that is, so here is somewhere open.' : from && rough ? ROUGH : '';
 			const told = found && (await within(3000, telling));
 			if (mine !== turn || where() !== here) return;
 			const why = found && told?.reason(found, { ...wants, city: CITY.name, rough, has: new Set([...places.values()].map((p) => p.kind)) });
@@ -616,19 +618,19 @@
 				<a class="link" href="{ROOT}?view=near" data-sveltekit-reset onclick={locate}>Places near me</a>
 			</div>
 		</div>
-		<nav aria-label="Moods" data-sveltekit-reset="false">
+		<nav aria-label="Moods" data-sveltekit-reset="false" {@attach (row) => { row.scrollLeft = (row.querySelector<HTMLElement>('[aria-current]')?.offsetLeft ?? 0) - 99; }}>
 			<a href={ROOT} aria-current={mood ? undefined : 'true'} onclick={() => (wish = '')}>Anything</a>
 			{#each MOMENT_KEYS as m (m)}<a href="{ROOT}?moment={m}" aria-current={moment === m && !wish.trim() ? 'true' : undefined} onclick={() => (wish = '')}>{MOMENTS[m].wants}</a>{/each}
 		</nav>
-		{#if mood && fits.length}
+		{#if fits.length}
 			<section class="fits" aria-labelledby="fits">
-				{#key mood}<h2 id="fits">{listed(fits, now).open}, {MOMENTS[mood].good}</h2>{/key}
-				<p class="quiet">{listed(fits.slice(0, 4), now).check} Our best guess. <a href="/about#guess">How we guess</a></p>
+				{#key mood}<h2 id="fits">{listed(fits, now).open}{mood ? `, ${MOMENTS[mood].good}` : ''}</h2>{/key}
+				<p class="quiet">{listed(fits.slice(0, 4), now).check}{#if mood} Our best guess. <a href="/about#guess">How we guess</a>{/if}</p>
 				<Rows rows={errands(fits.slice(0, 4), now, mood)} />
-				<a class="pill soft" href="{ROOT}?view=map{moment ? `&moment=${moment}` : ''}">See them on the map</a>
+				{#if mood}<a class="pill soft" href="{ROOT}?view=map{moment ? `&moment=${moment}` : ''}">See them on the map</a>{/if}
 			</section>
 		{/if}
-		{#if mood && order && !fits.length}<p class="quiet nothing">{asks.kinds.length && !asks.kinds.some((k) => ['cafe', 'book', 'library', 'game'].includes(k)) ? 'We have no moods for places like that. The button above still finds one.' : `Nothing we would guess for that is open now.${starters.length ? ' The button above looks further.' : ''}`}</p>{/if}
+		{#if mood && order && !fits.length}<p class="quiet nothing">Nothing we would guess for that is open now.{starters.length ? ' The button above looks further.' : ''}</p>{/if}
 		{#if !(mood && order) && !steered && starters.length}
 			<section class="fits" aria-labelledby="starters">
 				<h2 id="starters">{started.open} around {CITY.name}</h2>

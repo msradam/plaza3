@@ -88,8 +88,8 @@
 			{#if planned}{#await import('./When.svelte') then { default: When }}<When {place} text={seed.includes('@') ? text : 'Something from a note on plaza³'} seed={seed.split('@')[0]} link={new URL(href, location.href).href} {now} {on} {onpick} />{:catch}<!-- The plan is fine without a time. -->{/await}{/if}
 			<a class="pill soft" href={ROOT}>Back to plaza³</a>
 			<p class="easy">You can change your mind.</p>
-			<div role="status">{#if planned}<p class="quiet">{kept ? 'It is under Saved, on this device, until you finish with it.' : 'This browser cannot keep the plan after you leave.'}</p>{/if}</div>
-			{#if planned}<button class="link" onclick={onfinish}>Finish with this plan</button>{/if}
+			<div role="status">{#if planned}<p class="quiet">{kept ? 'It is under Saved, on this device, until you remove it.' : 'This browser cannot keep the plan after you leave.'}</p>{/if}</div>
+			{#if planned}<button class="link" onclick={onfinish}>Remove this plan</button>{/if}
 		{:else}
 			<a class="pill take" href={card} onclick={onplan}>Take this with me</a>
 			<p class="quiet under">Keeps it under Saved, on this device.</p>

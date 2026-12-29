@@ -427,6 +427,9 @@ export function unkind(now: Date): string[] {
 	return warmer(now) ? ['thing-fire'] : (minute >= 1020 || minute < 300) && (month > 9 || month < 3) ? ['thing-yard', 'thing-roof'] : [];
 }
 
+/** In an order of its own for each day, so that the same names are not always first. Corner shops stay out. */
+export const shuffled = (places: Place[], now: Date): Place[] => places.filter((p) => !shop(p)).map((p) => ({ p, r: today(now, Number(p.id.slice(1)) || 0) })).sort((a, b) => a.r - b.r).map((x) => x.p);
+
 /** June to September, when nobody wants to sit by a fire. */
 const warmer = (now: Date): boolean => { const month = new Date(cityTime(now).date).getUTCMonth(); return month > 4 && month < 9; };
 /** A number from 0 up to 1 that is the same for a whole day in this city and different on the next. */
@@ -439,10 +442,10 @@ export function daily(place: Place, now: Date, mood: Eight | null = null, told: 
 }
 /** A few places that are open for a while, one or two of each kind, from all over the city. The same ones all day for as long as they are open, and others tomorrow. */
 export function few(places: Iterable<Place>, now: Date): Place[] {
-	const open = [...places].filter((p) => !shop(p) && (openLikely(p, now) ?? 0) >= LEFT);
+	const open = [...places].filter((p) => (openLikely(p, now) ?? 0) >= LEFT);
 	const kinds = (['book', 'cafe', 'library', 'museum', 'music', 'bar'] as const).filter((k) => open.some((p) => p.kind === k) && !(k === 'bar' && early(now))), each = kinds.length > 3 ? 1 : 2;
 	return kinds.flatMap((kind) => {
-		return open.filter((p) => p.kind === kind).map((p) => ({ p, r: today(now, Number(p.id.slice(1)) || 0) })).sort((a, b) => a.r - b.r).slice(0, each).map((x) => x.p);
+		return shuffled(open.filter((p) => p.kind === kind), now).slice(0, each);
 	});
 }
 

@@ -45,7 +45,7 @@ test('picking a time makes a calendar file here, and sends nothing', async ({ pa
 	await when.getByRole('button', { name: 'Now' }).click();
 	await expect(when.getByRole('status')).toBeEmpty();
 	// Finishing says so where it can be seen, and then gets out of the way.
-	await page.getByRole('button', { name: 'Finish with this plan' }).click();
+	await page.getByRole('button', { name: 'Remove this plan' }).click();
 	await expect(page.locator('main > .gone')).toBeInViewport();
 	await expect(page.locator('main > .gone')).toHaveCount(0, { timeout: 7000 });
 });
