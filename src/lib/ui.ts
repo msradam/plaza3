@@ -443,7 +443,7 @@ export function daily(place: Place, now: Date, mood: Eight | null = null, told: 
 /** A few places that are open for a while, one or two of each kind, from all over the city. The same ones all day for as long as they are open, and others tomorrow. */
 export function few(places: Iterable<Place>, now: Date): Place[] {
 	const open = [...places].filter((p) => (openLikely(p, now) ?? 0) >= LEFT);
-	const kinds = (['book', 'cafe', 'library', 'museum', 'music', 'bar'] as const).filter((k) => open.some((p) => p.kind === k) && !(k === 'bar' && early(now))), each = kinds.length > 3 ? 1 : 2;
+	const kinds = (['book', 'cafe', 'library', 'museum', 'music', early(now) ? 'game' : 'bar'] as const).filter((k) => open.some((p) => p.kind === k)), each = kinds.length > 3 ? 1 : 2;
 	return kinds.flatMap((kind) => {
 		return shuffled(open.filter((p) => p.kind === kind), now).slice(0, each);
 	});

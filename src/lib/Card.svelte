@@ -159,7 +159,7 @@
 		/* "Try another place" stays on the screen under a long line. */
 		.say { grid-template-rows: auto auto auto minmax(110px, 1fr); }
 		.step { padding: 20px; }
-		h1 { font-size: clamp(38px, 12.4vw, 56px); }
+		h1 { margin-top: 14px; font-size: clamp(38px, 12.4vw, 56px); }
 	}
 	@media (prefers-reduced-motion: no-preference) {
 		.card { animation: up 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }

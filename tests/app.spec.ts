@@ -538,7 +538,7 @@ test('a holiday goes by the usual hours and says to check them', async ({ page }
 	await says('/sf?place=n366713190', 'Usually opens at 5 pm. It’s a holiday, so check before you go.');
 	await says('/sf?place=w225063373', 'Closed on holidays, as far as we know');
 	await says('/sf?view=map', 'Usually closed at this hour, or for the holiday');
-	await says('/sf', /Usually open now around San Francisco\s*Each with a little thing to try\.\s*It’s a holiday/);
+	await says('/sf', /Usually open now around San Francisco\s*It’s a holiday/);
 });
 
 test('a wish may name a landmark', async ({ page }) => {

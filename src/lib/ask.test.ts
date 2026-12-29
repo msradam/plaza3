@@ -252,8 +252,8 @@ test('what is not a mood is said back', () => {
 
 test('a mood with a kind that has none is said before the button is pressed', () => {
 	const said = (text: string, felt = true) => says(text, ask(text, areas.nyc), felt);
-	assert.equal(said('a quiet bar'), 'A bar. We have no moods for bars, so any open one may come up.');
-	assert.equal(said('a quiet bar in Harlem'), 'A bar near Harlem. We have no moods for bars, so any open one may come up.');
+	assert.equal(said('a quiet bar'), 'A bar. We cannot tell which bars suit a mood, so any open one may come up.');
+	assert.equal(said('a quiet bar in Harlem'), 'A bar near Harlem. We cannot tell which bars suit a mood, so any open one may come up.');
 	assert.equal(said('a bar', false), 'A bar');
 	assert.equal(said('a quiet cafe'), 'A cafe');
 	assert.equal(said('a quiet cafe or a bar'), 'A cafe or a bar');

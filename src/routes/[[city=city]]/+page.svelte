@@ -190,6 +190,7 @@
 	const felt = $derived(wish.trim() ? typed.mood : pressed);
 	const want = $derived(wish.trim() ? typed.want : pressed && only(pressed));
 	/** What did not load, as far as this screen has any use for it. */
+	const bare = $derived(placesDone && !areas.length);
 	const trouble = $derived(faults.filter((t) => t !== NO_MOODS || (want && (view === 'home' || view === 'map'))));
 	$effect(() => { if (want && !moods) needMoods(); });
 	let reader = $state.raw<Awaited<ReturnType<typeof loadReader>> | null>(null);
@@ -615,9 +616,11 @@
 			</div>
 			<Wish bind:text={wish} areas={known} {mood} {called} busy={dealing} onread={(want, mood, deaf) => (typed = { want, mood, deaf })} onsurprise={surprise} />
 			<div class="also">
-				<a class="link" href="{ROOT}?view=near" data-sveltekit-reset onclick={locate}>Places near me</a>
+				<a class="link" href="{ROOT}?view=near" data-sveltekit-reset onclick={locate}>List places near me</a>
 			</div>
 		</div>
+		<!-- Beside the button that needs them. -->
+		{#if bare}{@render failure()}{/if}
 		<nav aria-label="Moods" data-sveltekit-reset="false" {@attach (row) => { row.scrollLeft = (row.querySelector<HTMLElement>('[aria-current]')?.offsetLeft ?? 0) - 99; }}>
 			<a href={ROOT} aria-current={mood ? undefined : 'true'} onclick={() => (wish = '')}>Anything</a>
 			{#each MOMENT_KEYS as m (m)}<a href="{ROOT}?moment={m}" aria-current={moment === m && !wish.trim() ? 'true' : undefined} onclick={() => (wish = '')}>{MOMENTS[m].wants}</a>{/each}
@@ -634,7 +637,7 @@
 		{#if !(mood && order) && !steered && starters.length}
 			<section class="fits" aria-labelledby="starters">
 				<h2 id="starters">{started.open} around {CITY.name}</h2>
-				<p class="quiet">Each with a little thing to try. {started.check}</p>
+				<p class="quiet">{started.check}</p>
 				<Rows rows={errands(starters, madeAt)} />
 			</section>
 		{/if}
@@ -658,12 +661,7 @@
 	{/if}
 
 	<!-- Where the blanks were, so nothing above it moves. -->
-	{#if trouble.length}
-		<div class="trouble" role="alert">
-			{#each trouble as t (t)}<p>{t === NO_NOTES && view === 'map' && areas.length ? `Places are available. ${t}` : t}</p>{/each}
-			<button class={['pill', { soft: areas.length }]} onclick={again}>Try again</button>
-		</div>
-	{/if}
+	{#if !(view === 'home' && bare)}{@render failure()}{/if}
 	{#if loading}
 		<noscript><p class="bare">This part needs JavaScript. <a href={ROOT}>Surprise me</a> works without it.</p></noscript>
 		<div class="blanks" aria-hidden="true"><div></div><div></div><div></div></div>
@@ -797,6 +795,15 @@
 		{#if around.length}<li><i class="note"></i>{around.every((s) => s.example) ? 'Notes, all made-up examples' : around.some((s) => s.example) ? 'Notes, some made-up examples' : 'Notes'}</li>{/if}
 		{#if threads.length}<li><i class="thread"></i>Joins two real notes</li>{/if}
 	</ul>
+{/snippet}
+
+{#snippet failure()}
+	{#if trouble.length}
+		<div class="trouble" role="alert">
+			{#each trouble as t (t)}<p>{t === NO_NOTES && view === 'map' && areas.length ? `Places are available. ${t}` : t}</p>{/each}
+			<button class={['pill', { soft: areas.length }]} onclick={again}>Try again</button>
+		</div>
+	{/if}
 {/snippet}
 
 <style>

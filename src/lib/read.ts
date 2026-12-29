@@ -33,7 +33,7 @@ export function astray(text: string, asks: Asked, city: string): string {
 /** All that is said back about a wish, apart from its mood. `felt` is true when it had one. */
 export function says(text: string, asks: Asked, felt: boolean): string {
 	const is = heard(asks), no = sorry(text, asks);
-	const dark = felt && asks.kinds.length && asks.kinds.every(moodless) ? `We have no moods for ${either(asks.kinds.map((k) => MANY[k]))}, so any open one may come up.` : '';
+	const dark = felt && asks.kinds.length && asks.kinds.every(moodless) ? `We cannot tell which ${either(asks.kinds.map((k) => MANY[k]))} suit a mood, so any open one may come up.` : '';
 	return no || dark ? [no, is && `${is}.`, dark].filter(Boolean).join(' ') : is;
 }
 

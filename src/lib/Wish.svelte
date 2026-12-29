@@ -124,7 +124,7 @@
 				<button class="pill white" data-near aria-label="{press} nearby" aria-disabled={busy || reading} bind:this={nearby}>Nearby</button>
 			{/if}
 		</div>
-		<p id="wish-note">What you type and where you are stay on this device.</p>
+		<p id="wish-note">Your words and your location stay on this device.</p>
 		<noscript><p class="plain">Without JavaScript we cannot read it, so any place may come up.</p></noscript>
 	</div>
 </form>

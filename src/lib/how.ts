@@ -31,7 +31,7 @@ export function reason({ place, kind, mood, area, far, missing, spent, things, l
 	const sorry = [none.length && `We have no ${names(none)} in ${city}.`, shut.length && (spent ? `You have seen the ${names(shut)}${ramps} open ${by}.` : `We found no ${names(shut)}${bare ? ', or anywhere else, with wheelchair access' : ramps} open ${by}.`), lacking.length && !missing.length && short, bare && (spent || !shut.length) && `We found nowhere with wheelchair access open ${by}.`];
 	const what = kind ? (things.includes('comics') ? 'a comic shop' : things.includes('brew') ? 'a brewery' : ONE[place.kind]) : missing.length ? `Here is ${ONE[place.kind]}` : refused.length ? `Not ${either(refused.map((k) => ONE[k]))}` : where ? ONE[place.kind] : '';
 	// They named a kind and a mood, and we have no moods for the ones that are open.
-	const dark = !mood && felt && kind && moodless(place.kind) && !things.length && !lacking.length ? `We have no moods for ${MANY[place.kind]}.` : '';
+	const dark = !mood && felt && kind && moodless(place.kind) && !things.length && !lacking.length ? `We cannot tell which ${MANY[place.kind]} suit a mood.` : '';
 	const guess = mood && felt ? `${what ? 'Maybe good' : 'Something that may be good'} ${MOMENTS[felt].good}.` : '';
 	const main = [what, where].filter(Boolean).join(what.startsWith('Not') && where ? ', ' : ' ');
 	// A rooftop does for a patio, and it is people who mentioned it.

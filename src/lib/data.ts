@@ -22,7 +22,7 @@ type City = { areas: Area[]; marks: Area[]; places: Map<string, Place> };
 const coming: Record<string, Promise<City> | undefined> = {};
 /** Asked for again while it is still coming, the same download answers both. */
 export const loadPlaces = (city = CITY.slug): Promise<City> => (coming[city] ??= file<{ areas: Area[]; marks: Area[]; places: Place[] }>(`/places/${city}.json`)
-	.then(({ areas, marks, places }) => ({ areas, marks, places: new Map(places.map((p) => [p.id, p])) }), () => { throw new Error('The places did not load.'); })
+	.then(({ areas, marks, places }) => ({ areas, marks, places: new Map(places.map((p) => [p.id, p])) }), () => { throw new Error('The full list of places did not load.'); })
 	.finally(() => (coming[city] = undefined)));
 let moods: Promise<Moods | null> | undefined;
 /** Which moods each place suits. Without them every place still works, in no special order. */
