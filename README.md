@@ -2,7 +2,7 @@
 
 **plaza³ ("plaza cubed") picks a real place that is open right now in one of seven US cities, and gives you one small thing to try there.**
 
-- Live: *address to come*
+- Live: https://third-plaza.amplify.app
 - Video: *link to come*
 
 <img src="docs/card.png" alt="A plaza³ card on a phone, with one thing to try and the place to try it" width="300">
