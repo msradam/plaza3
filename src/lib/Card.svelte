@@ -146,7 +146,8 @@
 	.two .pill { padding: 12px; }
 	@media (scripting: none) { .two { grid-template-columns: 1fr; } }
 	.prior, .reach { margin-top: 6px; text-align: start; overflow-wrap: anywhere; }
-	.reach + .prior { margin-top: 0; }
+	/* Two links side by side read as one without room between them. */
+	.reach { margin-inline-end: 20px; }
 	.other { display: flex; width: fit-content; margin: 8px 0 6px; }
 	.told { margin-top: 10px; }
 	.easy { margin-top: 16px; font-weight: 600; }
