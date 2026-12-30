@@ -90,15 +90,15 @@ plaza³ is a playful friend at the next table. Somebody has a free hour, often a
 
 The moment to protect is the deal: the cube is thrown, one instruction arrives in very large type, and a drawing sits beside it. Anything that competes with it goes.
 
-**The Instruction First Rule.** What there is to try comes before the name of the place, on the card and in every list. Test: cover the names, and the page should still make somebody curious.
+The instruction comes first. What there is to try comes before the name of the place, on the card and in every list. To test this, cover the names: the page should still make somebody curious.
 
 ## Colors
 
 Ink is for words and for the one main action on a screen. Quiet is for facts such as the kind of place and its hours. Soft is for moods and second actions. White is the page and the facts panel.
 
-Coral, yellow, mint, sky, pink and lilac are cover paints. They fill a cover or the small round picture in a list. Pink also marks an error, an empty page and a question we ask. Text on every paint is ink.
+Coral, yellow, mint, sky, pink and lilac are cover paints. They fill a cover or the small round picture in a list. Pink is also for an error, an empty page and a question we ask. Text on every paint is ink.
 
-**The Paint Stays On Covers Rule.** No paint on buttons, links, headings or page backgrounds. The reply that gives the 988 number has no paint and no drawing.
+Paint stays on covers. There is no paint on buttons, links, headings or page backgrounds. The reply that gives the 988 number has no paint and no drawing.
 
 The paints are listed once, as `PAINT` in `src/lib/ui.ts`. The rest are properties at the top of `src/lib/app.css`.
 
@@ -120,18 +120,20 @@ The only shadow is under an open menu, which floats over the page. There are no 
 
 ## Shapes
 
-A box on the page has 34 px corners. A box inside it, or over the map, has 24. Fields have 16. Only something to press, or a short notice, is fully round.
+A box on the page has 34 px corners, a box inside it or over the map has 24, and fields have 16. Only something to press, or a short notice, is fully round.
 
-**The Pill Means Press Rule.** A round pill is a mood or an action. Going to another view, or changing the city, is an underlined link.
+A pill means press. A round pill is a mood or an action. Going to another view, or changing the city, is an underlined link.
 
 ## Components
 
-- **Pill.** Ink for the one main action, soft for the others, white on a cover. When a step fails, the way out is the ink one.
-- **Mood box** (`Wish.svelte`). The example inside it is at 72% opacity, also while it types itself. The line under the drawing says back what was heard, and what we cannot do, before the button is pressed.
-- **Card** (`Card.svelte`). One label above the headline says whose words it is. The facts sit in a white panel.
-- **Row** (`Rows.svelte`). A round picture, the thing to try, the place, then the facts.
-- **Drawings** (`Art.svelte`). Pixel models that turn slowly. They are never icons for buttons.
-- **Focus.** A 3 px ink ring, 3 px away.
+| Component | File | How it looks and behaves |
+| --- | --- | --- |
+| Pill | | Ink for the one main action, soft for the others, white on a cover. When a step fails, the way out is the ink one |
+| Mood box | `Wish.svelte` | The example inside it is at 72% opacity, also while it types itself. The line under the drawing says back what was heard, and what we cannot do, before the button is pressed |
+| Card | `Card.svelte` | One label above the headline says whose words it is. The facts sit in a white panel |
+| Row | `Rows.svelte` | A round picture, the thing to try, the place, then the facts |
+| Drawings | `Art.svelte` | Pixel models that turn slowly. They are never icons for buttons |
+| Focus | | A 3 px ink ring, 3 px away |
 
 Only the cube, the drawings and the opening of a card move. With reduced motion set, nothing does.
 
