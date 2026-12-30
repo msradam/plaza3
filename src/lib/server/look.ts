@@ -1,4 +1,6 @@
-import { BedrockRuntimeClient, ConverseCommand, type ConverseCommandOutput } from '@aws-sdk/client-bedrock-runtime';
+import { Sha256 } from '@aws-crypto/sha256-js';
+import { defaultProvider } from '@aws-sdk/credential-provider-node';
+import { SignatureV4 } from '@smithy/signature-v4';
 import { worrying } from '../hints.ts';
 import { HELD, person } from '../person.ts';
 
@@ -34,23 +36,28 @@ If in doubt between CLEAR and any other word, do not return CLEAR.
 
 Return exactly one word: CLEAR, PERSON, INSULT, CLAIM, SEXUAL, AD or UNSURE.`;
 
-/** The model's one word, or null when it said anything else. Its reasoning is not read. */
-export function read({ stopReason, output }: Pick<ConverseCommandOutput, 'stopReason' | 'output'>): Found | null {
-	if (stopReason !== 'end_turn') return null;
-	const word = (output?.message?.content ?? []).map((part) => part.text ?? '').join('').trim().toLowerCase();
+/** The model's one word, or null when it said anything else. Its reasoning comes in a field of its own and is not read. */
+export function read(answer: { choices?: { finish_reason?: string | null; message?: { content?: string | null } }[] } | null): Found | null {
+	const said = answer?.choices?.[0];
+	if (said?.finish_reason !== 'stop' || typeof said.message?.content !== 'string') return null;
+	const word = said.message.content.trim().toLowerCase();
 	return word === 'clear' || Object.hasOwn(HELD, word) ? (word as Found) : null;
 }
 
-let client: BedrockRuntimeClient | undefined;
-/** Asks once. A second try would outlast the visitor's patience, and a note that got no answer waits for a person. */
+const credentials = defaultProvider();
+/**
+ * Asks once. A second try would outlast the visitor's patience, and a note that got no answer waits for a person.
+ * Bedrock has two doors to this model. This is the one that speaks OpenAI's chat format, signed with the server's own role, so there is no key to keep.
+ */
 export async function look(words: string, { region, model, ms }: { region: string; model: string; ms: number }): Promise<Found | null> {
-	client ??= new BedrockRuntimeClient({ region, maxAttempts: 1 });
-	return read(await client.send(new ConverseCommand({
-		modelId: model,
-		system: [{ text: POLICY }],
-		messages: [{ role: 'user', content: [{ text: words }] }],
-		inferenceConfig: { maxTokens: 1000, temperature: 0 }
-	}), { abortSignal: AbortSignal.timeout(ms) }));
+	const at = new URL('/v1/chat/completions', process.env.AWS_ENDPOINT_URL_BEDROCK_MANTLE ?? `https://bedrock-mantle.${region}.api.aws`);
+	const body = JSON.stringify({ model, temperature: 0, max_tokens: 1000, messages: [{ role: 'system', content: POLICY }, { role: 'user', content: words }] });
+	const { headers } = await new SignatureV4({ service: 'bedrock-mantle', region, credentials, sha256: Sha256 })
+		.sign({ method: 'POST', protocol: at.protocol, hostname: at.hostname, port: Number(at.port) || undefined, path: at.pathname, headers: { host: at.host, 'content-type': 'application/json' }, body });
+	const answer = await fetch(at, { method: 'POST', headers, body, signal: AbortSignal.timeout(ms) });
+	// The status only. A refusal's words could carry the note.
+	if (!answer.ok) throw Object.assign(new Error(), { name: `Bedrock${answer.status}` });
+	return read(await answer.json());
 }
 
 /**

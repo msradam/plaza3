@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const env = { AMPLIFY_BACKEND_URL: 'http://127.0.0.1:9099', AMPLIFY_BACKEND_PUBLISHABLE_KEY: 'x', STORY_SECRET: 'only for tests, and long enough to be taken', PREVIEW_PASSWORD: '' };
 /** The server as Amplify runs it. The preview below runs other code, and once passed while a deployed page did not. The model it asks is the stand-in. */
-const bundled = { ...env, BEDROCK_REGION: 'us-east-2', BEDROCK_MODEL_ID: 'a-model', AWS_ENDPOINT_URL_BEDROCK_RUNTIME: 'http://127.0.0.1:9097', AWS_ACCESS_KEY_ID: 'x', AWS_SECRET_ACCESS_KEY: 'x' };
+const bundled = { ...env, BEDROCK_REGION: 'us-east-2', BEDROCK_MODEL_ID: 'a-model', AWS_ENDPOINT_URL_BEDROCK_MANTLE: 'http://127.0.0.1:9097', AWS_ACCESS_KEY_ID: 'x', AWS_SECRET_ACCESS_KEY: 'x' };
 const gl = { launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } };
 const phone = { viewport: { width: 390, height: 844 } };
 /** Browser tests against a production build, with a stand-in for the database. Nothing here reaches the real one. */

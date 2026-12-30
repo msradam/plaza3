@@ -3,13 +3,14 @@ import { test } from 'node:test';
 import { HELD } from '../person.ts';
 import { firstLook, POLICY, read, type Found } from './look.ts';
 
-const said = (text: string, stopReason = 'end_turn') => read({ stopReason, output: { message: { role: 'assistant', content: [{ reasoningContent: { reasoningText: { text: 'CLEAR' } } }, { text }] } } } as Parameters<typeof read>[0]);
+const said = (content: string | null, finish_reason = 'stop') => read({ choices: [{ finish_reason, message: { content, reasoning: 'CLEAR' } as { content: string | null } }] });
 test('only the one word clears a note', () => {
 	assert.equal(said('CLEAR'), 'clear');
 	assert.equal(said(' Person\n'), 'person');
 	for (const odd of ['', 'CLEAR.', 'CLEAR PERSON', 'It is CLEAR', 'toString', 'asked', '0']) assert.equal(said(odd), null, odd);
-	assert.equal(said('CLEAR', 'max_tokens'), null, 'cut short');
-	assert.equal(read({ stopReason: 'end_turn', output: undefined }), null);
+	assert.equal(said('CLEAR', 'length'), null, 'cut short');
+	for (const empty of [null, {}, { choices: [] }]) assert.equal(read(empty), null);
+	assert.equal(said(null), null, 'reasoning alone is no answer');
 });
 test('the rules offer every answer the site knows, first and last', () => {
 	assert.equal(POLICY.split('CLEAR, PERSON, INSULT, CLAIM, SEXUAL, AD or UNSURE').length, 3);

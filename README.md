@@ -75,7 +75,7 @@ SvelteKit on AWS Amplify Gen 3, with its hosting, server rendering, managed Post
 | Secrets | The key that lets a note in never reaches a browser | `src/env.ts`, `src/routes/leave/+server.ts` |
 | Two environments | A preview behind a password with its own database, where every migration runs first, then production | `src/hooks.server.ts` |
 | Managed firewall | On by default. When it stops a note, the form says so in plain words | `REFUSED` in `src/lib/data.ts` |
-| Integration with Amazon Bedrock | The server may call one model, with no key in the code | `src/lib/server/look.ts`, `scripts/score-look.ts` |
+| Integration with Amazon Bedrock, and a role of the environment's own | The integration names the one model. The role lets the server call that model, write its logs and reach its backend, and nothing else. There is no key in the code | `src/lib/server/look.ts`, `scripts/score-look.ts` |
 | Metrics in CloudWatch | One command says whether the backend is awake and how much of the free plan is used | `node scripts/usage.ts` |
 | Rollback | A bad deploy is undone without a rebuild | [`docs/judging-weeks.md`](docs/judging-weeks.md) |
 
