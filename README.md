@@ -39,18 +39,44 @@ The commands need Node 24 and `pnpm install` first.
 
 ```mermaid
 flowchart LR
-  OSM[OpenStreetMap] -->|scripts/places.py| Files[Static place list]
-  Reviews[Public reviews, up to 2021] -->|0.8B model, once, offline| Moods[Static mood averages]
+  subgraph Amplify[AWS Amplify Gen 3]
+    Files[Place lists, static files on the CDN]
+    Moods[Mood averages, static files on the CDN]
+    Server[SvelteKit server: pages and the note route]
+    DB[(Postgres with row level security)]
+    Auth[Sign-in, with sign-up off]
+  end
+  OSM[OpenStreetMap] -->|scripts/places.py| Files
+  Reviews[Public reviews, up to 2021] -->|0.8B model, once, offline| Moods
+  Words[List of 3,000 words and pairs] -->|reads what you type, in the page| Browser
   Files --> Browser
   Moods --> Browser
-  Words[List of 3,000 words and pairs] -->|reads what you type, in the page| Browser
-  Browser -->|new note| Route[SvelteKit route on Amplify]
-  Route -->|one function| DB[(Amplify Postgres)]
-  DB -->|approved notes only| Browser
-  Person[A person] -->|signs in, approves or declines| DB
+  Server -->|finished pages| Browser
+  Browser -->|new note| Server
+  Server -->|one function, opened by a secret| DB
+  DB -->|approved notes only, through the Data API| Browser
+  Person[A person] --> Auth
+  Auth -->|approves or declines| DB
 ```
 
 SvelteKit on AWS Amplify Gen 3, with its hosting, server rendering, managed Postgres and sign-in. The map is MapLibre with OpenFreeMap tiles. Pages arrive as finished HTML, so links preview properly and "Surprise me" works without JavaScript.
+
+### What Amplify does here
+
+| Piece of Amplify | Its job in plaza³ | Where to look |
+| --- | --- | --- |
+| Hosting, server rendering and the CDN | One SvelteKit server makes every page, and the CDN serves the place lists straight from files | `amplify.jsonc`, the adapter in `vite.config.ts` |
+| Managed Postgres | Notes, requests to remove one, and reports about a place | `migrations/` |
+| Data API with the publishable key | Pages read approved notes straight from the database, with no route of ours in between | `notes()` in `src/lib/data.ts` |
+| Row level security | The database decides who reads what, so the key that every browser gets shows approved notes and nothing more | `tests/policies.test.ts` |
+| Sign-in, with sign-up turned off | One reviewer, whose account is made by hand | `backend.auth` in `amplify.jsonc`, `src/routes/review` |
+| Secrets | The key that lets a note in never reaches a browser | `src/env.ts`, `src/routes/leave/+server.ts` |
+| Two environments | A preview behind a password with its own database, where every migration runs first, then production | `src/hooks.server.ts` |
+| Managed firewall | On by default. When it stops a note, the form says so in plain words | `REFUSED` in `src/lib/data.ts` |
+| Metrics in CloudWatch | One command says whether the backend is awake and how much of the free plan is used | `node scripts/usage.ts` |
+| Rollback | A bad deploy is undone without a rebuild | [`docs/judging-weeks.md`](docs/judging-weeks.md) |
+
+Left out on purpose: Git deploys, because every build spends the same small allowance as the server, and edge caching of pages, because a note that was taken down has to be gone the next time anybody looks.
 
 Places, moods and what is close by are static files, one of each for every city, and a page loads only its own. If the database is asleep or paused, Surprise me, mood matching, search and the map still work, and the site says that notes are unavailable.
 
@@ -169,7 +195,9 @@ The same script keeps what a place is when the map is more exact ("Tiki bar", "C
 
 ## Costs
 
-Training was a one-time cost of about $7.60 in rented GPU time: $5.18 for the final run and $2.42 for earlier tests. No model runs on the site, so there is nothing to pay each time somebody uses it. The app is built to fit Amplify's free Basic plan.
+Training was a one-time cost of about $7.60 in rented GPU time: $5.18 for the final run and $2.42 for earlier tests. No model runs on the site, so there is nothing to pay each time somebody uses it. The app is built to fit Amplify's free Basic plan, which allows 5 vCPU-hours and 100 BCU-hours (database time) a month.
+
+From December 26 to 29, 2026, while it was built and tested, Amplify's own metrics counted 799 pages made by the server in 0.025 vCPU-hours, and the database used 4.6 BCU-hours. Builds share the CPU allowance and are not in that count. `node scripts/usage.ts` prints the same numbers for the current month.
 
 <!-- Add the AWS running cost here once it is confirmed on the bill. -->
 

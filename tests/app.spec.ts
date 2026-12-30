@@ -278,6 +278,18 @@ test('a note that was taken down is gone', async ({ page }) => {
 	await page.goto('/?story=00000000-0000-4000-8000-000000000099');
 	await expect(page.getByRole('heading', { name: 'That note is not here' })).toBeVisible();
 });
+test('pages let in no script from elsewhere, and the reviewer\'s page sits in no frame', async ({ request }) => {
+	const home = (await request.get('/')).headers()['content-security-policy'], review = (await request.get('/review')).headers()['content-security-policy'];
+	expect(home).toMatch(/script-src 'self' 'nonce-[^']+'(;|$)/);
+	expect(home).not.toContain('frame-ancestors');
+	expect(review).toMatch(/script-src 'self' 'nonce-[^']+'.*; frame-ancestors 'none'$/);
+});
+
+test('the address that takes notes leads a visitor to the form', async ({ page }) => {
+	await page.goto('/leave');
+	await expect(page).toHaveURL(/leave=new/);
+});
+
 test('a city without notes has no empty place for them, and still a way to leave one', async ({ page }) => {
 	await open(page, '/la');
 	await expect(page.locator('.blanks')).toHaveCount(0);
