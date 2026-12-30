@@ -5,7 +5,7 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="theme-color" content="#ffffff" />
 		%sveltekit.head%
-		<script>
+		<script nonce="%sveltekit.nonce%">
 			// A plan kept on this device is only known here, so its room is held before the first drawing and nothing jumps.
 			try { if (JSON.parse(localStorage.getItem('third-plaza:plans') ?? '[]').some((p) => !p.went)) document.documentElement.dataset.plan = ''; } catch { /* No storage, no plan. */ }
 			// Pressed before the page can read what was typed, or ask where they are: that button waits for the page, and after 15 seconds goes on without the words.
