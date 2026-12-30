@@ -7,7 +7,7 @@ export const variables = defineEnvVars({
 		schema: (value) => (value && value.length >= 32 ? value : '')
 	},
 	BEDROCK_REGION: {
-		description: 'Comes from the Bedrock integration. Without it no model is asked, and every note waits for a person.',
+		description: 'Comes from the Bedrock integration. Without it no model is asked, and no new note is made public.',
 		schema: (value) => value ?? ''
 	},
 	BEDROCK_MODEL_ID: {

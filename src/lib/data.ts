@@ -46,12 +46,30 @@ export type Ask = { id: string; reason: string; note: string | null } & ({ story
 export const UNSURE = 'We could not confirm that was sent. Please press again. It will not be saved twice.';
 /** Said when the words themselves were stopped on the way, so pressing again cannot help. */
 export const REFUSED = 'That was not sent. Something in it looks like computer code. Please leave out signs like <, = and ../ and try again.';
-/** Sends a story, or a request about one. The same id can be sent again and is saved once. True when it is a story that is public already. */
+/** Why a note was not put up, in words for the person who wrote it. The last one is for a note that nobody could look at. */
+export const NOT_UP: Record<string, string> = {
+	person: 'Your note was not put up. It seems to be about a particular person. Leave out names and anything a stranger could know them by, and send it again.',
+	insult: 'Your note was not put up. It reads as an insult. Say it another way and send it again.',
+	claim: 'Your note was not put up. It seems to accuse a person or a business of something. Leave that out and send it again.',
+	sexual: 'Your note was not put up. It reads as sexual. Leave that out and send it again.',
+	ad: 'Your note was not put up. It reads as an ad. Tell what happened to you there and send it again.',
+	unsure: 'Your note was not put up. We could not tell that it is fine to publish. Say it another way and send it again.',
+	unchecked: 'Your note could not be checked just now, so it is not up. Please send it again in a little while.'
+};
+/** A note that was kept and not made public. `why` is one of the keys above. */
+export class Held extends Error {
+	why: string;
+	constructor(why: string) { super(NOT_UP[why] ?? NOT_UP.unsure); this.why = why; }
+}
+/** Sends a story, or a request about one. The same id can be sent again and is saved once. True when it is a story that is public now. A story that is not throws `Held`. */
 export async function leave(kind: 'story' | 'request', entry: Omit<Story, 'example' | 'created_at'> | Ask): Promise<boolean> {
 	const r = await fetch('/leave', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, ...entry }), signal: soon() }).catch(() => null);
 	const said = await r?.json().catch(() => null);
 	// A page from somebody else's network can answer 200 too.
-	if (r?.ok && said?.saved) return said.open === true;
+	if (r?.ok && said?.saved) {
+		if (typeof said.held === 'string') throw new Held(said.held);
+		return said.open === true;
+	}
 	// The firewall in front of the site answers with a page of its own, and would do so again.
 	if (r?.status === 403 && !said) throw new Error(REFUSED);
 	throw new Error(said?.error ?? UNSURE);

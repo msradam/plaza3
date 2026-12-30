@@ -14,20 +14,27 @@ http.createServer(async (q, r) => {
 	if (to) { mode = to; r.writeHead(200, free).end('{}'); return; }
 	if (mode === 'hang') return;
 	if (mode === 'refuse') { r.writeHead(503, free).end('{"message":"paused"}'); return; }
-	// Notes are refused, except the one from bundle.spec.ts: it is kept, and so is an answer about it.
+	// Notes are refused, except the three from bundle.spec.ts: one the model clears, one it stops, and one sent again after it was stopped.
 	const rpc = /\/rpc\/(\w+)$/.exec(url)?.[1];
 	if (rpc) {
 		let sent = '';
 		for await (const part of q) sent += part;
-		const kept: Record<string, unknown> = { leave_entry: 'saved', ask_about: 'We sat a while and it rained.', answer_about: true };
-		r.writeHead(200, free).end(JSON.stringify(sent.includes('11111111-1111-4111-8111-111111111111') ? kept[rpc] : {}));
+		const kept: Record<string, Record<string, unknown>> = {
+			'11111111-1111-4111-8111-111111111111': { leave_entry: 'saved', ask_about: 'We sat a while and it rained.', answer_about: true },
+			'22222222-2222-4222-8222-222222222222': { leave_entry: 'saved', ask_about: 'Two for one at my shop all week.', answer_about: false },
+			'33333333-3333-4333-8333-333333333333': { leave_entry: 'saved', ask_about: null, look_of: 'insult' }
+		};
+		const note = Object.keys(kept).find((k) => sent.includes(k));
+		r.writeHead(200, free).end(JSON.stringify(note ? (kept[note][rpc] ?? null) : {}));
 		return;
 	}
 	const id = /[?&]id=eq\.([^&]+)/.exec(url)?.[1];
 	r.writeHead(200, free).end(url.includes('/stories') ? JSON.stringify(id ? NOTES.filter((n) => n.id === id) : NOTES) : '{}');
 }).listen(9099, '127.0.0.1');
-// Stands in for the model, which clears everything that comes signed to the right address.
-http.createServer((q, r) => {
+// Stands in for the model. It clears everything that comes signed to the right address, except talk of a shop.
+http.createServer(async (q, r) => {
+	let sent = '';
+	for await (const part of q) sent += part;
 	const ok = q.method === 'POST' && q.url === '/v1/chat/completions' && /^AWS4-HMAC-SHA256 .*\/us-east-2\/bedrock-mantle\/aws4_request/.test(q.headers.authorization ?? '');
-	r.writeHead(ok ? 200 : 403, { 'content-type': 'application/json' }).end(JSON.stringify(ok ? { choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: 'CLEAR', reasoning: 'Nothing here.' } }] } : {}));
+	r.writeHead(ok ? 200 : 403, { 'content-type': 'application/json' }).end(JSON.stringify(ok ? { choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: sent.includes('my shop') ? 'AD' : 'CLEAR', reasoning: 'Nothing here.' } }] } : {}));
 }).listen(9097, '127.0.0.1');

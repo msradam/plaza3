@@ -303,6 +303,8 @@
 		to(link ?? document.querySelector<HTMLElement>('main [data-focus]'));
 	});
 
+	/** A note that was not put up. The form says so itself, unless they have left it or are writing another one, and then it is said here. */
+	function onheld(body: string, why: string) { if (view !== 'tell' || draft.body.trim() !== body) said = why; }
 	async function onleft(s: Mine, open: boolean) {
 		if (open) { const { waiting: _, ...note } = s; approved = [note, ...approved]; }
 		mine = [s, ...mine.filter((m) => m.id !== s.id)];
@@ -756,7 +758,7 @@
 		</section>{/if}
 	{:else if view === 'tell' && (left || !lost)}
 		{#key `${first?.id} ${at.get('leave')}`}
-			<Tell {first} {areas} {places} was={was ? places.get(was)?.name : undefined} bind:draft none={storiesDone && !faults.includes(NO_NOTES) && around.every((s) => s.example)} {left} {kept} {now} storyHref={hrefOf} onback={back} {onleft} out={approved.some((s) => s.id === left?.id)} />
+			<Tell {first} {areas} {places} was={was ? places.get(was)?.name : undefined} bind:draft none={storiesDone && !faults.includes(NO_NOTES) && around.every((s) => s.example)} {left} {kept} {now} storyHref={hrefOf} onback={back} {onleft} {onheld} out={approved.some((s) => s.id === left?.id)} />
 		{/key}
 	{:else if view === 'card' && place && card}
 		<!-- A translator puts its own words in place of ours, and those stay until the whole card is drawn again. -->

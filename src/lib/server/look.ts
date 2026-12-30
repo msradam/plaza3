@@ -36,17 +36,19 @@ If in doubt between CLEAR and any other word, do not return CLEAR.
 
 Return exactly one word: CLEAR, PERSON, INSULT, CLAIM, SEXUAL, AD or UNSURE.`;
 
+/** One of the answers the site knows, or null. */
+const found = (word: unknown): Found | null => (typeof word === 'string' && (word === 'clear' || Object.hasOwn(HELD, word)) ? (word as Found) : null);
+
 /** The model's one word, or null when it said anything else. Its reasoning comes in a field of its own and is not read. */
 export function read(answer: { choices?: { finish_reason?: string | null; message?: { content?: string | null } }[] } | null): Found | null {
 	const said = answer?.choices?.[0];
 	if (said?.finish_reason !== 'stop' || typeof said.message?.content !== 'string') return null;
-	const word = said.message.content.trim().toLowerCase();
-	return word === 'clear' || Object.hasOwn(HELD, word) ? (word as Found) : null;
+	return found(said.message.content.trim().toLowerCase());
 }
 
 const credentials = defaultProvider();
 /**
- * Asks once. A second try would outlast the visitor's patience, and a note that got no answer waits for a person.
+ * Asks once. A second try would outlast the visitor's patience, and a note that got no answer is not made public.
  * Bedrock has two doors to this model. This is the one that speaks OpenAI's chat format, signed with the server's own role, so there is no key to keep.
  */
 export async function look(words: string, { region, model, ms }: { region: string; model: string; ms: number }): Promise<Found | null> {
@@ -61,21 +63,26 @@ export async function look(words: string, { region, model, ms }: { region: strin
 }
 
 /**
- * Reads a waiting note and publishes it on a clear pass. True when it is public. Whatever goes wrong here, the note is safe and waits for a person.
+ * Reads a note that was just kept, and has it made public or declined there and then. Nothing waits for a person.
+ * Gives 'clear' when the note is public now, the rule that stopped it, or null when nobody could look, which leaves the note where no visitor sees it.
  * `known` is the place's own name, whose capitals are no private person's. `until` is when the visitor's page gives up.
  */
-export async function firstLook(note: string, known: string, until: number, rpc: (name: 'ask_about' | 'answer_about', args: object, ms: number) => Promise<unknown>, ask: (words: string, ms: number) => Promise<Found | null>): Promise<boolean> {
+export async function firstLook(note: string, known: string, until: number, rpc: (name: 'ask_about' | 'answer_about' | 'look_of', args: object, ms: number) => Promise<unknown>, ask: (words: string, ms: number) => Promise<Found | null>): Promise<Found | null> {
 	const left = () => until - Date.now();
-	if (left() < 2500) return false;
+	if (left() < 2500) return null;
 	try {
 		const words = await rpc('ask_about', { note }, left() - 1500);
-		if (typeof words !== 'string' || !words) return false;
+		// Asked about before: the same note sent again gets the answer that was kept, not a second look.
+		if (typeof words !== 'string' || !words) return found(await rpc('look_of', { note }, Math.max(left() - 500, 500)));
 		// Our own word lists come first. The model cannot overrule them, so it is not asked.
 		const verdict = worrying(words) ? 'unsure' : person(words, known) ? 'person' : left() > 2000 ? await ask(words, left() - 1000) : null;
-		return !!verdict && (await rpc('answer_about', { note, verdict }, Math.max(left(), 500))) === true;
+		if (!verdict) return null;
+		const open = (await rpc('answer_about', { note, verdict }, Math.max(left(), 500))) === true;
+		// Clear, and still not public: somebody asked us to remove it in the meantime.
+		return verdict === 'clear' && !open ? 'unsure' : verdict;
 	} catch (e) {
 		// The name only. A message could carry the note.
-		console.error('The first look failed, so the note waits.', e instanceof Error ? e.name : '');
-		return false;
+		console.error('The first look failed, so the note is not public.', e instanceof Error ? e.name : '');
+		return null;
 	}
 }

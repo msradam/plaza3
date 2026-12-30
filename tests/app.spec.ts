@@ -148,6 +148,18 @@ test('a note the first look cleared is public at once', async ({ page }) => {
 	await page.locator('form button.pill', { hasText: 'Leave a note' }).click();
 	await expect(page.getByText('Your note is public now.')).toBeVisible();
 });
+test('a note that is not put up says why, and keeps the words to change', async ({ page }) => {
+	await page.addInitScript(() => { const was = window.fetch; window.fetch = (at, how) => (how?.method === 'POST' && String(at) === '/leave' ? Promise.resolve(Response.json({ saved: true, open: false, held: 'insult' })) : was(at, how)); });
+	await page.goto('/?leave=new&place=n1853451181');
+	await expect(page.getByLabel(/Where around/)).toHaveValue(/^Think Coffee/);
+	const box = page.getByLabel('What happened?', { exact: false });
+	await box.fill('Two people taught me a card game.');
+	await page.locator('form button.pill', { hasText: 'Leave a note' }).click();
+	await expect(page.getByText('Your note was not put up. It reads as an insult.', { exact: false })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Thank you' })).toHaveCount(0);
+	await expect(box).toHaveValue('Two people taught me a card game.');
+	await expect(box).toBeEditable();
+});
 test('a mood chosen while Nearby waits does not cancel it, and another page is free at once', async ({ page }) => {
 	await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (yes) => { (window as unknown as { answer: () => void }).answer = () => yes({ coords: { latitude: 40.72917, longitude: -73.98713 } } as GeolocationPosition); }; });
 	await open(page);

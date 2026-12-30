@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { CITY, ROOT } from './city.ts';
 	import { tick, untrack } from 'svelte';
-	import { leave, within, type Area, type Part, type Place, type Story } from './data.ts';
+	import { Held, leave, within, type Area, type Part, type Place, type Story } from './data.ts';
 	import { worrying } from './hints.ts';
 	import { CALM, listen, loadReader, loadWords, settle } from './mood.ts';
 	import type { Moment } from './moments.ts';
@@ -28,10 +28,12 @@
 		storyHref: (item: Item) => string;
 		onback: (e: MouseEvent) => void;
 		onleft: (story: Mine, open: boolean) => void;
+		/** A note that was not put up, and why, in words for its writer. */
+		onheld: (body: string, why: string) => void;
 		/** Whether that note is public already. */
 		out: boolean;
 	};
-	let { first, areas, places, was, draft = $bindable(), none, left, kept, now, storyHref, onback, onleft, out }: Props = $props();
+	let { first, areas, places, was, draft = $bindable(), none, left, kept, now, storyHref, onback, onleft, onheld, out }: Props = $props();
 
 	const MIN = 15, MAX = 400, MAX_START = 140;
 	let tried = $state(false);
@@ -98,7 +100,14 @@
 			const { moment: _, ...said } = story, of = JSON.stringify(said);
 			draft.sent = { id: draft.sent && (draft.sent.of ?? of) === of ? draft.sent.id : crypto.randomUUID(), of };
 			const id = draft.sent.id;
-			const open = await leave('story', { ...story, id });
+			const open = await leave('story', { ...story, id }).catch((err) => {
+				if (err instanceof Held) {
+					// Nobody looked at that one, so the same words go again as a new note. A note that was refused keeps its id, and its answer.
+					if (err.why === 'unchecked' && draft.sent?.id === id) draft.sent = { id: crypto.randomUUID(), of: null };
+					onheld(story.body, err.message);
+				}
+				throw err;
+			});
 			onleft({ ...story, id, example: false, waiting: true, created_at: new Date().toISOString() }, open);
 		} catch (err) {
 			failed = err instanceof Error ? err.message : 'Your note was not saved. Please try again.';

@@ -48,7 +48,7 @@
 	<summary>{summary}</summary>
 	{@render children?.()}
 	{#if done}
-		<p tabindex="-1" bind:this={thanks}>Thank you. A person will read this. {about === 'story' ? (waiting ? 'Your note is not public yet. This device keeps your own copy.' : 'The note stays up until they do.') : ''}</p>
+		<p tabindex="-1" bind:this={thanks}>{about === 'story' ? (waiting ? 'Thank you. Your note will not be made public.' : 'Thank you. The note is hidden now, and gone from this page the next time it loads.') : 'Thank you. That is noted.'}</p>
 	{:else}
 		<form bind:this={form} onsubmit={submit} novalidate>
 			<fieldset>

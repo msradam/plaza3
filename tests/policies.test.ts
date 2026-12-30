@@ -83,7 +83,7 @@ async function leaks(db: PGlite): Promise<string[]> {
 		})) if ((await as(db, who, sub, sql)).changed) leak(what);
 		const call = await as(db, who, sub, 'select public.leave_entry($1, $2, $3, $4) as said', ['a guess', V, 'story', JSON.stringify(entry(51))]);
 		if (call.code !== '42501') leak('leaves a note without the gate key');
-		for (const sql of [`select public.ask_about('a guess', '${WAITING}')`, `select public.answer_about('a guess', '${WAITING}', 'clear')`])
+		for (const sql of [`select public.ask_about('a guess', '${WAITING}')`, `select public.answer_about('a guess', '${WAITING}', 'clear')`, `select public.look_of('a guess', '${APPROVED}')`])
 			if ((await as(db, who, sub, sql)).code !== '42501') leak('answers for the model without the gate key');
 	}
 	return found;
@@ -137,33 +137,45 @@ test('a note comes in only through the gate, waits, and is counted', async () =>
 	assert.equal(await said(db, KEY, entry(24), 'story', ['d'.repeat(64), V[0]]), 'slow', 'midnight does not hand out five more');
 	assert.equal(await said(db, KEY, entry(24), 'story', ['d'.repeat(64), 'e'.repeat(64)]), 'saved', 'somebody else is not held up');
 	assert.equal(await said(db, KEY, { id: id(30), story_id: APPROVED, reason: 'about_me' }, 'request'), 'saved');
+	assert.deepEqual((await as(db, 'anon', null, 'select id from public.stories')).rows, [], 'asking to remove a note hides it at once');
+	assert.equal(await said(db, KEY, { id: id(31), story_id: APPROVED, reason: 'other' }, 'request'), 'gone');
+	assert.equal(await said(db, KEY, { id: id(32), place_id: 'n1', reason: 'closed' }, 'request'), 'saved', 'a report about a place hides nothing');
+	assert.deepEqual((await db.query(`select status from public.stories where id in ('${WAITING}', '${id(10)}')`)).rows, [{ status: 'pending' }, { status: 'pending' }]);
 });
 
-test('the first look can clear a waiting note once, and nothing else', async () => {
+test('the first look makes a waiting note public or declines it, once, and nothing else', async () => {
 	const db = await fresh();
 	const said = async (sql: string, ...args: unknown[]) => { const r = await as(db, 'anon', null, `select public.${sql} as said`, args, true); return r.code ?? r.rows[0].said; };
 	const ask = (n: string) => said('ask_about($1, $2)', KEY, n), answer = (n: string, v: string | null) => said('answer_about($1, $2, $3)', KEY, n, v);
 	const now = async (n: string) => (await db.query(`select status, checked from public.stories where id = '${n}'`)).rows[0];
+	const kept = (n: string) => said('look_of($1, $2)', KEY, n);
 	assert.equal(await answer(WAITING, 'clear'), false, 'not before it was asked about');
+	assert.equal(await kept(WAITING), null, 'no answer yet');
 	assert.equal(await ask(WAITING), 'Nobody has read this one yet, so it waits.');
 	assert.equal(await ask(WAITING), null, 'a second look is not for sale');
 	for (const odd of [null, 'asked']) assert.equal(await answer(WAITING, odd), '22023');
 	assert.equal(await answer(WAITING, 'fine'), '23514');
 	assert.equal(await answer(WAITING, 'clear'), true);
 	assert.deepEqual(await now(WAITING), { status: 'approved', checked: 'clear' });
+	assert.equal(await kept(WAITING), 'clear');
 	for (const n of [APPROVED, DECLINED]) { assert.equal(await ask(n), null); await answer(n, 'clear'); }
 	assert.deepEqual(await now(DECLINED), { status: 'declined', checked: null });
-	// Held by a rule, asked about by somebody, or a made-up example: each goes on waiting.
+	assert.equal(await kept(DECLINED), 'unsure', 'a person took it down, so no rule is named');
+	// Stopped by a rule: declined there and then. Asked about by its writer: gone before any look. A made-up example: never looked at.
 	for (const n of [60, 61, 62]) assert.equal((await leave(db, KEY, entry(n, { started: 'I asked to sit.' }))).rows[0].said, 'saved');
 	assert.equal(await ask(id(60)), 'I tried it, and it was about snails.\nI asked to sit.');
+	assert.equal(await kept(id(60)), null, 'asked, and not answered yet');
 	assert.equal(await answer(id(60), 'person'), false);
-	assert.deepEqual(await now(id(60)), { status: 'pending', checked: 'person' });
+	assert.deepEqual(await now(id(60)), { status: 'declined', checked: 'person' });
 	assert.equal(await answer(id(60), 'clear'), false, 'an answer is not changed');
-	await leave(db, KEY, { id: id(63), story_id: id(61), reason: 'about_me' }, 'request');
-	await ask(id(61));
+	assert.equal(await kept(id(60)), 'person');
+	await leave(db, KEY, { id: id(63), story_id: id(61), reason: 'wrote' }, 'request');
+	assert.deepEqual(await now(id(61)), { status: 'declined', checked: null });
+	assert.equal(await ask(id(61)), null);
 	assert.equal(await answer(id(61), 'clear'), false);
-	assert.deepEqual(await now(id(61)), { status: 'pending', checked: 'clear' });
+	assert.equal(await kept(id(61)), 'unsure');
 	await db.exec(`update public.stories set example = true where id = '${id(62)}'`);
 	assert.equal(await ask(id(62)), null);
+	assert.equal(await kept(id(62)), null);
 	assert.equal((await as(db, 'anon', null, 'select checked from public.stories')).code, '42501', 'a visitor does not see what the model said');
 });

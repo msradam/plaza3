@@ -4,7 +4,7 @@ import { dev } from '$app/env';
 import { BEDROCK_MODEL_ID, BEDROCK_REGION, STORY_SECRET } from '$app/env/private';
 import { NO_NOTES, UNSURE } from '#lib/data.ts';
 import { check } from '#lib/server/check.ts';
-import { firstLook, look } from '#lib/server/look.ts';
+import { firstLook, look, type Found } from '#lib/server/look.ts';
 import { cityOf, placesOf } from '#lib/server/places.ts';
 import { addressOf, gate, visitors } from '#lib/server/visitor.ts';
 import type { RequestHandler } from './$types';
@@ -55,9 +55,9 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress }) =
 		// A refusal means nothing was kept. Silence, or a proxy that gave up waiting, can hide a note that was.
 		return status >= 400 && ![408, 502, 504].includes(status) ? no(503, unsent) : no(502, UNSURE);
 	}
-	/** Lets the model read a note that was just kept. True when it is public now. */
-	async function opened({ id, place_id }: { id: string; place_id: string }): Promise<boolean> {
-		if (!BEDROCK_MODEL_ID || !BEDROCK_REGION) return false;
+	/** Lets the model read a note that was just kept. 'clear' when it is public now, else what stopped it, or null when nobody could look. */
+	async function looked({ id, place_id }: { id: string; place_id: string }): Promise<Found | null> {
+		if (!BEDROCK_MODEL_ID || !BEDROCK_REGION) return null;
 		const city = cityOf(place_id), at = city && placesOf(city).get(place_id);
 		return firstLook(id, at ? `${at.name} ${at.area ?? ''} ${at.street ?? ''}` : '', until,
 			async (name, args, ms) => {
@@ -68,8 +68,11 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress }) =
 			(words, ms) => look(words, { region: BEDROCK_REGION, model: BEDROCK_MODEL_ID, ms }));
 	}
 	switch (data) {
-		case 'saved':
-			return json({ saved: true, open: checked.kind === 'story' && (await opened(checked.entry as { id: string; place_id: string })) }, { headers: { 'cache-control': 'no-store' } });
+		case 'saved': {
+			// A note is public or it is not, and its writer hears which at once. `held` says why not: a rule, or 'unchecked' when nobody could look.
+			const found = checked.kind === 'story' ? await looked(checked.entry as { id: string; place_id: string }) : undefined;
+			return json({ saved: true, open: found === 'clear', ...(found !== undefined && found !== 'clear' && { held: found ?? 'unchecked' }) }, { headers: { 'cache-control': 'no-store' } });
+		}
 		case 'slow': return no(429, 'That is a lot from one connection. Please try again in a couple of hours, or tomorrow.');
 		case 'full': return no(503, 'We have more to read than we can manage. Please try again in an hour.');
 		case 'gone': return no(409, 'That note is no longer here.');
