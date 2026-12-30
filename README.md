@@ -101,7 +101,7 @@ pnpm test                      # logic, database rules, and a simulated week
 pnpm test:browser              # a production build in Chromium, WebKit and Firefox
 ```
 
-None of these needs an AWS account. The database tests run every migration in a Postgres inside the test, then try to read and write as a visitor, as somebody signed in and as a reviewer. They also loosen the rules nine ways and check that each one is noticed. The simulated week deals about 38,000 places in the seven cities and fails if one is refused, farther than it had to be, about to close while another stays open, or given a reason that is not true. The browser tests use a stand-in for the database, which they also make refuse and hang, and run axe on 14 pages at two sizes.
+None of these needs an AWS account. The database tests run every migration in a Postgres inside the test, then try to read and write as a visitor, as somebody signed in and as a reviewer. They also loosen the rules ten ways and check that each one is noticed. The simulated week deals about 38,000 places in the seven cities and fails if one is refused, farther than it had to be, about to close while another stays open, or given a reason that is not true. The browser tests use a stand-in for the database, which they also make refuse and hang, and run axe on 14 pages at two sizes.
 
 Real phones and screen readers have not been tested yet, and WebKit is close to Safari but is not Safari.
 

@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const env = { AMPLIFY_BACKEND_URL: 'http://127.0.0.1:9099', AMPLIFY_BACKEND_PUBLISHABLE_KEY: 'x', STORY_SECRET: 'only for tests, and long enough to be taken', PREVIEW_PASSWORD: '' };
+/** The server as Amplify runs it. The preview below runs other code, and once passed while a deployed page did not. The model it asks is the stand-in. */
+const bundled = { ...env, BEDROCK_REGION: 'us-east-2', BEDROCK_MODEL_ID: 'a-model', AWS_ENDPOINT_URL_BEDROCK_RUNTIME: 'http://127.0.0.1:9097', AWS_ACCESS_KEY_ID: 'x', AWS_SECRET_ACCESS_KEY: 'x' };
 const gl = { launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } };
 const phone = { viewport: { width: 390, height: 844 } };
 /** Browser tests against a production build, with a stand-in for the database. Nothing here reaches the real one. */
@@ -17,12 +19,15 @@ export default defineConfig({
 		{ name: 'chromium', testMatch: ['app.spec.ts', 'axe.spec.ts', 'offline.spec.ts', 'same.spec.ts', 'show.spec.ts', 'when.spec.ts'], use: { ...devices['Desktop Chrome'], ...gl } },
 		{ name: 'chromium phone', testMatch: ['app.spec.ts', 'axe.spec.ts', 'show.spec.ts', 'when.spec.ts'], use: { ...devices['Desktop Chrome'], ...gl, ...phone } },
 		{ name: 'webkit phone', testMatch: ['app.spec.ts', 'offline.spec.ts', 'show.spec.ts', 'when.spec.ts'], use: { ...devices['Desktop Safari'], ...phone } },
+		{ name: 'bundle', testMatch: 'bundle.spec.ts' },
 		{ name: 'firefox', testMatch: 'app.spec.ts', use: devices['Desktop Firefox'] },
 		// These change how the stand-in behaves for everybody, so they wait until nobody else is using it.
-		{ name: 'outage', testMatch: 'outage.spec.ts', dependencies: ['chromium', 'chromium phone', 'webkit phone', 'firefox'], use: { ...devices['Desktop Chrome'], ...gl, ...phone } }
+		{ name: 'outage', testMatch: 'outage.spec.ts', dependencies: ['chromium', 'chromium phone', 'webkit phone', 'firefox', 'bundle'], use: { ...devices['Desktop Chrome'], ...gl, ...phone } }
 	],
 	webServer: [
 		{ command: 'node tests/backend.ts', url: 'http://127.0.0.1:9099/mode/up' },
-		{ command: 'pnpm build && pnpm preview --port 4317 --strictPort', url: 'http://localhost:4317/robots.txt', timeout: 120_000, env }
+		{ command: 'pnpm build && pnpm preview --port 4317 --strictPort', url: 'http://localhost:4317/robots.txt', timeout: 120_000, env },
+		// It waits for the build above, and Amplify's adapter always takes port 3000.
+		{ command: 'until curl -sf http://localhost:4317/robots.txt > /dev/null; do sleep 1; done; node .amplify/compute/default/index.js', url: 'http://localhost:3000/about', timeout: 150_000, env: bundled }
 	]
 });

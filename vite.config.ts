@@ -10,6 +10,8 @@ export default defineConfig({
 			process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? ''
 		)
 	},
+	// Amplify's adapter cannot load Node's own modules from the older format these packages ship first, so Vite takes the newer one.
+	ssr: { noExternal: [/^@aws-sdk\//, /^@smithy\//, /^@aws-crypto\//] },
 	plugins: [
 		sveltekit({
 			compilerOptions: {
