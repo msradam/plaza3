@@ -205,7 +205,7 @@ Training was a one-time cost of about $7.60 in rented GPU time: $5.18 for the fi
 
  The app is built to fit Amplify's free Basic plan, which allows 5 vCPU-hours and 100 BCU-hours (database time) a month.
 
-From December 26 to 29, 2026, while it was built and tested, Amplify's own metrics counted 799 pages made by the server in 0.025 vCPU-hours, and the database used 4.6 BCU-hours. Builds share the CPU allowance and are not in that count. `node scripts/usage.ts` prints the same numbers for the current month.
+In its first four days, December 26 to 29, 2026, while it was built and tested, Amplify's own metrics counted about 800 pages made by the server in 0.025 vCPU-hours, and the database used 4.6 BCU-hours. Builds share the CPU allowance and are not in that count. `node scripts/usage.ts` prints the same numbers for the current month.
 
 <!-- Add the AWS running cost here once it is confirmed on the bill. -->
 
