@@ -303,7 +303,8 @@
 		to(link ?? document.querySelector<HTMLElement>('main [data-focus]'));
 	});
 
-	async function onleft(s: Mine) {
+	async function onleft(s: Mine, open: boolean) {
+		if (open) { const { waiting: _, ...note } = s; approved = [note, ...approved]; }
 		mine = [s, ...mine.filter((m) => m.id !== s.id)];
 		kept = keepMine(mine);
 		plans = plans.map((p) => (p.place === s.place_id ? { ...p, went: true, told: true } : p));
@@ -311,7 +312,7 @@
 		// A slow answer can find them on another page, or writing the next one.
 		const same = draft.body.trim() === s.body;
 		if (same) draft = { ...blank(), sent: { id: crypto.randomUUID(), of: null } };
-		if (view !== 'tell' || !same) { said = 'Your note was sent. It appears after a quick check.'; return; }
+		if (view !== 'tell' || !same) { said = open ? 'Your note is public now.' : 'Your note was sent. It appears after a quick check.'; return; }
 		left = s;
 		await tick();
 		scrollTo(0, 0);
@@ -755,7 +756,7 @@
 		</section>{/if}
 	{:else if view === 'tell' && (left || !lost)}
 		{#key `${first?.id} ${at.get('leave')}`}
-			<Tell {first} {areas} {places} was={was ? places.get(was)?.name : undefined} bind:draft none={storiesDone && !faults.includes(NO_NOTES) && around.every((s) => s.example)} {left} {kept} {now} storyHref={hrefOf} onback={back} {onleft} />
+			<Tell {first} {areas} {places} was={was ? places.get(was)?.name : undefined} bind:draft none={storiesDone && !faults.includes(NO_NOTES) && around.every((s) => s.example)} {left} {kept} {now} storyHref={hrefOf} onback={back} {onleft} out={approved.some((s) => s.id === left?.id)} />
 		{/key}
 	{:else if view === 'card' && place && card}
 		<!-- A translator puts its own words in place of ours, and those stay until the whole card is drawn again. -->

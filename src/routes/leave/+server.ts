@@ -1,9 +1,11 @@
 import { PostgrestClient } from '@aws-amplifygen3/postgrest-js';
 import { json } from '@sveltejs/kit';
 import { dev } from '$app/env';
-import { STORY_SECRET } from '$app/env/private';
+import { BEDROCK_MODEL_ID, BEDROCK_REGION, STORY_SECRET } from '$app/env/private';
 import { NO_NOTES, UNSURE } from '#lib/data.ts';
 import { check } from '#lib/server/check.ts';
+import { firstLook, look } from '#lib/server/look.ts';
+import { cityOf, placesOf } from '#lib/server/places.ts';
 import { addressOf, gate, visitors } from '#lib/server/visitor.ts';
 import type { RequestHandler } from './$types';
 
@@ -21,6 +23,8 @@ function fromHere(request: Request, url: URL): boolean {
 
 /** The only way in for a story, a request to remove one, or a report about a place. */
 export const POST: RequestHandler = async ({ request, url, getClientAddress }) => {
+	// The page waits eight seconds. This leaves one for the way back.
+	const until = Date.now() + 7000;
 	if (!fromHere(request, url)) return no(403, 'This can only be sent from the site itself.');
 	if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') return no(415, 'That was not sent the right way.');
 	if (Number(request.headers.get('content-length')) > MOST) return no(413, 'That is too long.');
@@ -38,9 +42,9 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress }) =
 	}
 	// The address is hashed here and goes no further. Never log it. On a developer's machine no proxy writes the header, so it is not read.
 	const address = addressOf(dev ? null : request.headers.get('cloudfront-viewer-address'), getClientAddress());
-	// The publishable key can do nothing here by itself. The gate key lets it call this one function.
-	const { data, error, status } = await new PostgrestClient(new URL('rest', import.meta.env.AMPLIFY_BACKEND_URL).href, { headers: { apikey: import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY } })
-		.rpc('leave_entry', { gate: gate(STORY_SECRET), visitors: visitors(STORY_SECRET, address, new Date()), ...checked })
+	// The publishable key can do nothing here by itself. The gate key lets it call this function and the two that opened uses.
+	const db = new PostgrestClient(new URL('rest', import.meta.env.AMPLIFY_BACKEND_URL).href, { headers: { apikey: import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY } });
+	const { data, error, status } = await db.rpc('leave_entry', { gate: gate(STORY_SECRET), visitors: visitors(STORY_SECRET, address, new Date()), ...checked })
 		.abortSignal(AbortSignal.timeout(6000));
 	if (error) {
 		console.error('leave_entry failed', error.code);
@@ -48,8 +52,21 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress }) =
 		// A refusal means nothing was kept. Silence, or a proxy that gave up waiting, can hide a note that was.
 		return status >= 400 && ![408, 502, 504].includes(status) ? no(503, unsent) : no(502, UNSURE);
 	}
+	/** Lets the model read a note that was just kept. True when it is public now. */
+	async function opened({ id, place_id }: { id: string; place_id: string }): Promise<boolean> {
+		if (!BEDROCK_MODEL_ID || !BEDROCK_REGION) return false;
+		const city = cityOf(place_id), at = city && placesOf(city).get(place_id);
+		return firstLook(id, at ? `${at.name} ${at.area ?? ''} ${at.street ?? ''}` : '', until,
+			async (name, args, ms) => {
+				const r = await db.rpc(name, { gate: gate(STORY_SECRET), ...args }).abortSignal(AbortSignal.timeout(ms));
+				if (r.error) throw new Error(r.error.code);
+				return r.data;
+			},
+			(words, ms) => look(words, { region: BEDROCK_REGION, model: BEDROCK_MODEL_ID, ms }));
+	}
 	switch (data) {
-		case 'saved': return json({ saved: true }, { headers: { 'cache-control': 'no-store' } });
+		case 'saved':
+			return json({ saved: true, open: checked.kind === 'story' && (await opened(checked.entry as { id: string; place_id: string })) }, { headers: { 'cache-control': 'no-store' } });
 		case 'slow': return no(429, 'That is a lot from one connection. Please try again in a couple of hours, or tomorrow.');
 		case 'full': return no(503, 'We have more to read than we can manage. Please try again in an hour.');
 		case 'gone': return no(409, 'That note is no longer here.');

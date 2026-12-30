@@ -4,13 +4,13 @@
 	import { CITIES } from '#lib/city.ts';
 	import { loadPlaces, STORY, within, type Place, type Story } from '#lib/data.ts';
 	import { worrying } from '#lib/hints.ts';
-	import { person } from '#lib/person.ts';
+	import { HELD, person } from '#lib/person.ts';
 	import { says } from '#lib/moments.ts';
 	import { about, around, headline, when } from '#lib/ui.ts';
 	import { REASONS } from '#lib/reasons.ts';
 
 	type Status = 'pending' | 'approved' | 'declined';
-	type Seen = Story & { status: Status };
+	type Seen = Story & { status: Status; checked: 'asked' | 'clear' | keyof typeof HELD | null };
 	type Asked = { id: string; story_id: string | null; place_id: string | null; reason: string; note: string | null; created_at: string; story: Seen | null };
 	/** The last thing done here, and how to take it back. */
 	type Did = { says: string; undo?: () => Promise<Went> };
@@ -22,7 +22,7 @@
 		asked: 'Nothing changed. Somebody has just asked us to remove this note. Read that first.'
 	};
 
-	const SEEN = `${STORY},status`;
+	const SEEN = `${STORY},status,checked`;
 	const PAGE = 100;
 	/** How long to wait for an answer, and how long the buttons rest after the list has moved, so that a second press cannot land on the next note. */
 	const WAIT = 8000, REST = 1000;
@@ -208,6 +208,7 @@
 		{#if s.started}<dt>How it started</dt><dd dir="auto">{s.started}</dd>{/if}
 		{#if when(s)}<dt>When</dt><dd>{when(s)}</dd>{/if}
 		{#if s.joins}<dt>It followed</dt><dd>{parent ? `“${headline(parent)}”` : 'A note that is not on this page'}</dd>{/if}
+		{#if s.checked}<dt>First look</dt><dd>{s.checked === 'clear' ? 'The model found nothing.' : s.checked === 'asked' ? 'The model did not answer.' : HELD[s.checked]}</dd>{/if}
 		<dt>Sent</dt><dd>{sent(s.created_at)}{s.example ? '. Made-up example' : ''}</dd>
 	</dl>
 	{#if worrying(`${s.body}\n${s.started ?? ''}`)}<p class="note">The writer may be in danger or thinking about hurting themselves. We cannot write back. Think about whether being public could put them at risk.</p>{/if}

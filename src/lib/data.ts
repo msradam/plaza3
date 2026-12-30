@@ -46,12 +46,12 @@ export type Ask = { id: string; reason: string; note: string | null } & ({ story
 export const UNSURE = 'We could not confirm that was sent. Please press again. It will not be saved twice.';
 /** Said when the words themselves were stopped on the way, so pressing again cannot help. */
 export const REFUSED = 'That was not sent. Something in it looks like computer code. Please leave out signs like <, = and ../ and try again.';
-/** Sends a story, or a request about one, to be read by a person. The same id can be sent again and is saved once. */
-export async function leave(kind: 'story' | 'request', entry: Omit<Story, 'example' | 'created_at'> | Ask): Promise<void> {
+/** Sends a story, or a request about one. The same id can be sent again and is saved once. True when it is a story that is public already. */
+export async function leave(kind: 'story' | 'request', entry: Omit<Story, 'example' | 'created_at'> | Ask): Promise<boolean> {
 	const r = await fetch('/leave', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, ...entry }), signal: soon() }).catch(() => null);
 	const said = await r?.json().catch(() => null);
 	// A page from somebody else's network can answer 200 too.
-	if (r?.ok && said?.saved) return;
+	if (r?.ok && said?.saved) return said.open === true;
 	// The firewall in front of the site answers with a page of its own, and would do so again.
 	if (r?.status === 403 && !said) throw new Error(REFUSED);
 	throw new Error(said?.error ?? UNSURE);

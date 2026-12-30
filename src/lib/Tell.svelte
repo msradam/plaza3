@@ -27,9 +27,11 @@
 		now: Date;
 		storyHref: (item: Item) => string;
 		onback: (e: MouseEvent) => void;
-		onleft: (story: Mine) => void;
+		onleft: (story: Mine, open: boolean) => void;
+		/** Whether that note is public already. */
+		out: boolean;
 	};
-	let { first, areas, places, was, draft = $bindable(), none, left, kept, now, storyHref, onback, onleft }: Props = $props();
+	let { first, areas, places, was, draft = $bindable(), none, left, kept, now, storyHref, onback, onleft, out }: Props = $props();
 
 	const MIN = 15, MAX = 400, MAX_START = 140;
 	let tried = $state(false);
@@ -96,8 +98,8 @@
 			const { moment: _, ...said } = story, of = JSON.stringify(said);
 			draft.sent = { id: draft.sent && (draft.sent.of ?? of) === of ? draft.sent.id : crypto.randomUUID(), of };
 			const id = draft.sent.id;
-			await leave('story', { ...story, id });
-			onleft({ ...story, id, example: false, waiting: true, created_at: new Date().toISOString() });
+			const open = await leave('story', { ...story, id });
+			onleft({ ...story, id, example: false, waiting: true, created_at: new Date().toISOString() }, open);
 		} catch (err) {
 			failed = err instanceof Error ? err.message : 'Your note was not saved. Please try again.';
 		} finally {
@@ -110,7 +112,7 @@
 	<div class="done">
 		<a class="pill white back" href={ROOT} onclick={onback}>Back</a>
 		<h1 id="tell-title" tabindex="-1" data-focus>Thank you</h1>
-		<p>Your note appears after a quick check. {kept ? 'Until then, only this browser shows it.' : 'This browser could not keep a copy for you.'}{joined ? ' Then a string joins the two on the map.' : ''}</p>
+		<p>{#if out}Your note is public now.{joined ? ' A string joins the two on the map.' : ''}{:else}Your note appears after a quick check. {kept ? 'Until then, only this browser shows it.' : 'This browser could not keep a copy for you.'}{joined ? ' Then a string joins the two on the map.' : ''}{/if}</p>
 		<Feed items={covers} {now} href={storyHref} />
 		<div class="map"><MapView {places} {areas} stories={covers.map((c) => c.story!)} focus={covers.map((c) => c.place)} /></div>
 	</div>
@@ -171,7 +173,7 @@
 			</div>
 			<p class="wrong" role="alert" hidden={!failed}>{failed}</p>
 			<button class="pill" aria-disabled={saving}>{saving ? 'Saving' : 'Leave a note'}</button>
-			<p class="quiet">A person checks each note before it is public. No name, no account.</p>
+			<p class="quiet">Each note is checked before it is public. No name, no account.</p>
 		</form>
 	</div>
 {/if}
