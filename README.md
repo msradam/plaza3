@@ -19,7 +19,7 @@ The commands need Node 24 and `pnpm install` first.
 | More than half of first cards have a line about something at that very place, or a named mural or statue close by. The rest have one for that kind of place, and none has a line that fits anywhere | [`src/lib/tries.ts`](src/lib/tries.ts) | `CITY=seattle node --test tests/week.test.ts` deals a week of first cards and prints the shares for one city in about half a minute. Without `CITY` it does all seven, in about three |
 | What you type and where you are never leave the page | [`src/lib/ask.ts`](src/lib/ask.ts) | Type a wish with the browser's network panel open. The first test in `tests/app.spec.ts` watches for it |
 | Visitors can read approved notes and nothing else | [`migrations/20261226013000_stories.sql`](migrations/20261226013000_stories.sql) | `node --test tests/policies.test.ts` loosens the rules nine ways and fails if one goes unnoticed |
-| The moods are guesses by a small open model that we trained and ran once, offline | [`classifier/train.py`](classifier/train.py) | The page loads `static/places/nyc-moods.json`, which holds only averages. No model runs on the site |
+| The moods are guesses by a small open model that we trained and ran once, offline | [`classifier/train.py`](classifier/train.py) | The page loads `static/places/nyc-moods.json`, which holds only averages. That model does not run on the site |
 
 ## What it does
 
@@ -32,7 +32,7 @@ The commands need Node 24 and `pnpm install` first.
 - **How this was picked** is under every card dealt to you: how many places there were, how many were left after each thing that had a part, and that one was drawn. The counts come from the dealer itself (`deal()` in `src/lib/ui.ts`), and `tests/week.test.ts` counts them again on its own.
 - **Little plans** stay on your device until you finish with them. Pick a later time and the browser makes a calendar file with a reminder half an hour before. Times are only offered when we can read the hours and the place stays open for at least 45 minutes more. Nothing is sent anywhere.
 - **Shared links** have a picture with the suggestion and the place in it. The server draws it with `src/lib/server/picture.ts`, from the same models and letters, and only from words that are already in this repository.
-- **Notes** are one or two sentences. A person checks each one before it is public.
+- **Notes** are one or two sentences. An open safety model, gpt-oss-safeguard on Amazon Bedrock, reads each new one once. A clear pass makes it public. Anything it doubts, and anything slow or broken, waits for a person. A person can take down any note.
 - **Strings** on the map join two real notes when one followed the other to the same kind of moment in a second place. Made-up examples say so and never get a string.
 
 ## How it is built
@@ -55,6 +55,8 @@ flowchart LR
   Browser -->|new note| Server
   Server -->|one function, opened by a secret| DB
   DB -->|approved notes only, through the Data API| Browser
+  Server -->|a new note's words, once| Model[gpt-oss-safeguard on Amazon Bedrock]
+  Model -->|one word| Server
   Person[A person] --> Auth
   Auth -->|approves or declines| DB
 ```
@@ -73,6 +75,7 @@ SvelteKit on AWS Amplify Gen 3, with its hosting, server rendering, managed Post
 | Secrets | The key that lets a note in never reaches a browser | `src/env.ts`, `src/routes/leave/+server.ts` |
 | Two environments | A preview behind a password with its own database, where every migration runs first, then production | `src/hooks.server.ts` |
 | Managed firewall | On by default. When it stops a note, the form says so in plain words | `REFUSED` in `src/lib/data.ts` |
+| Integration with Amazon Bedrock | The server may call one model, with no key in the code | `src/lib/server/look.ts`, `scripts/score-look.ts` |
 | Metrics in CloudWatch | One command says whether the backend is awake and how much of the free plan is used | `node scripts/usage.ts` |
 | Rollback | A bad deploy is undone without a rebuild | [`docs/judging-weeks.md`](docs/judging-weeks.md) |
 
@@ -137,6 +140,7 @@ Real phones and screen readers have not been tested yet, and WebKit is close to 
 - Plans, saved places and unfinished notes are kept in your browser only.
 - Visitors can read approved notes and nothing else. Row level security enforces that in the database.
 - A note comes in through one server route. It refuses links, emails and phone numbers, and limits how much one connection can send, using a code that changes daily in place of the internet address.
+- A new note's words go to Amazon Bedrock once, with nothing else: no address, no place, no time. The model's rules are in `POLICY` in `src/lib/server/look.ts`, and our own word lists are asked first.
 - Every note has "Ask us to remove this" under it. A person reads each request.
 - The person who checks notes signs in at `/review`. Nobody can sign up; that account is made by hand.
 
@@ -195,7 +199,11 @@ The same script keeps what a place is when the map is more exact ("Tiki bar", "C
 
 ## Costs
 
-Training was a one-time cost of about $7.60 in rented GPU time: $5.18 for the final run and $2.42 for earlier tests. No model runs on the site, so there is nothing to pay each time somebody uses it. The app is built to fit Amplify's free Basic plan, which allows 5 vCPU-hours and 100 BCU-hours (database time) a month.
+Training was a one-time cost of about $7.60 in rented GPU time: $5.18 for the final run and $2.42 for earlier tests. The mood model does not run on the site, so there is nothing to pay each time somebody asks for a place. Reading a new note on Amazon Bedrock is paid for by use, outside Amplify's plan.
+
+<!-- Add what one note costs, from the first real calls. The model had not answered once when this was written, so nothing here is measured. -->
+
+ The app is built to fit Amplify's free Basic plan, which allows 5 vCPU-hours and 100 BCU-hours (database time) a month.
 
 From December 26 to 29, 2026, while it was built and tested, Amplify's own metrics counted 799 pages made by the server in 0.025 vCPU-hours, and the database used 4.6 BCU-hours. Builds share the CPU allowance and are not in that count. `node scripts/usage.ts` prints the same numbers for the current month.
 
