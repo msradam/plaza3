@@ -244,6 +244,8 @@
 	}));
 	const first = $derived((at.get('leave') === 'joined' || at.get('leave') === 'same') && asked && !('waiting' in asked) ? asked : null);
 	const lost = $derived((at.get('leave') === 'joined' || at.get('leave') === 'same') && !first);
+	/** What a card says of the way there. A phone that keeps its place vague gets a round number. */
+	const howFar = (far: number) => (rough ? (far < 2 ? 'Near you' : `About ${Math.round(far)} miles from you`) : far < 0.1 ? 'Right by you' : `${far.toFixed(1)} miles from you`);
 	const AWAY = 25;
 	const away = $derived(!!near?.found.length && near.found[0].far > AWAY);
 	const closer = $derived(away && me ? cityAt(me) : undefined);
@@ -396,7 +398,10 @@
 		last = { t: e.timeStamp, x: e.clientX, y: e.clientY, on: first ?? on };
 	}
 	/** True after "Nearby", so "Try another place" stays near them too. */
-	let close = false, turn = 0, pending = '', since = 0;
+	let close = $state(false);
+	/** When the device last said where they are. A distance from where they were a while ago would not be true. */
+	let since = $state(0);
+	let turn = 0, pending = '';
 	/** Deals a place that is surely open, and something small to try there. Nothing about it is sent anywhere. */
 	async function surprise(choice?: boolean) {
 		// A mood chosen while they wait changes the address, and they are still on the same page.
@@ -767,7 +772,10 @@
 				{place} text={card.text} label={!card.story && because?.place === place.id ? because.says : card.label} by={card.by} seed={card.story ?? card.id}
 				how={!card.story && count?.place === place.id ? count : undefined}
 				tint={!card.story && because?.place === place.id ? because.paint : undefined} rolled={!card.story} pocket={at.has('card') && (!looked || plans.some((p) => p.id === card.id))} {now} kept={planKept}
-				other={!card.story && because?.place === place.id ? because.other : undefined} prior={newest?.place === place.id ? passed.at(-1)?.name : undefined} onprior={revisit}
+				other={!card.story && because?.place === place.id ? because.other : undefined}
+				far={me && !away && +now - since < 5 * 60_000 && !(because?.place === place.id && /(?:by|from|near) you\b/.test(because.says)) ? howFar(miles(me, place.at)) : undefined}
+				reach={card.story || at.has('card') ? undefined : close && me && !away ? { says: `Anywhere in ${CITY.name}`, go: () => surprise(false) } : { says: 'Somewhere closer to me', go: () => surprise(true) }}
+				prior={newest?.place === place.id ? passed.at(-1)?.name : undefined} onprior={revisit}
 				planned={plans.some((p) => p.id === card.id)} on={plans.find((p) => p.id === card.id)?.on} onpick={(on) => { const plan = plans.find((p) => p.id === card.id); if (plan) change(plan, { on }); }} got={plans.some((p) => p.id === card.id && +now - p.at < 5 * 60_000)} town={dealt.includes(place.id) ? '' : town()} back={card.story ? `${ROOT}?story=${card.story}` : ROOT} card={`${card.href}&card=1`} href={card.href}
 				onback={back} onplan={take} onfinish={() => finish(card.id)} onanother={() => surprise()} onshare={() => share(card.href, `${card.text} ${place.name}`, place)}
 			/>

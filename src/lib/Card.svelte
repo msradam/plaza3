@@ -29,6 +29,10 @@
 		how?: { says: string; guess: boolean };
 		/** Another of our cities, when they named one. */
 		other?: { name: string; href: string };
+		/** How far it is from them, once the device has said where they are. */
+		far?: string;
+		/** Deals again from nearer by, or from the whole city again. */
+		reach?: { says: string; go: () => void };
 		/** The place dealt before this one, to go back to. */
 		prior?: string;
 		onprior: () => void;
@@ -51,7 +55,7 @@
 		onanother: () => void;
 		onshare: () => Promise<boolean>;
 	};
-	let { place, text, label, by, seed, tint, rolled, pocket, town, how, other, prior, onprior, planned, on, onpick, got, kept, now, back, card, href, onback, onplan, onfinish, onanother, onshare }: Props = $props();
+	let { place, text, label, by, seed, tint, rolled, pocket, town, how, other, far, reach, prior, onprior, planned, on, onpick, got, kept, now, back, card, href, onback, onplan, onfinish, onanother, onshare }: Props = $props();
 	const { paint, drawing } = $derived(look(place.kind, seed, tint));
 	const open = $derived(doors(place, now).open);
 	/** Where to look, when the sight close by is what this is about. */
@@ -81,6 +85,7 @@
 		<h2><a href="{ROOT}?place={place.id}">{place.name}</a></h2>
 		<p>{[pocket ? address || about(place) : about(place), town].filter(Boolean).join(', ')}</p>
 		<p>{hoursOf(place, now)}</p>
+		{#if far}<p>{far}</p>{/if}
 		{#if heads(place)}<p>{heads(place).replace(/\.$/, '')}</p>{/if}
 		{#if place.has}<p class="told">{mentioned(place, place.has.filter((k) => THINGS[k]?.try === text))}</p>{/if}
 		{#if pocket}
@@ -97,6 +102,7 @@
 				<a class="pill soft" href={directions(place)} target="_blank" rel="noopener">Get directions</a>
 				<button class="pill soft js" onclick={onanother}>Try another place</button>
 			</div>
+			{#if reach}<button class="link reach js" onclick={reach.go}>{reach.says}</button>{/if}
 			{#if prior}<button class="link prior" onclick={onprior}>Back to {prior}</button>{/if}
 			<p class="easy">Nothing to prove. Looking around counts, too.</p>
 			{#if how}
@@ -139,7 +145,8 @@
 	.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 	.two .pill { padding: 12px; }
 	@media (scripting: none) { .two { grid-template-columns: 1fr; } }
-	.prior { margin-top: 6px; text-align: start; overflow-wrap: anywhere; }
+	.prior, .reach { margin-top: 6px; text-align: start; overflow-wrap: anywhere; }
+	.reach + .prior { margin-top: 0; }
 	.other { display: flex; width: fit-content; margin: 8px 0 6px; }
 	.told { margin-top: 10px; }
 	.easy { margin-top: 16px; font-weight: 600; }

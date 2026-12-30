@@ -46,6 +46,8 @@
 	let map = $state.raw<MapLibre>();
 	let failed = $state(false), coming = $state(false);
 	let hovering = $state('');
+	/** Tilted, with the buildings standing. */
+	let deep = $state(false);
 	let fresh = true;
 	/** Wider than it is tall. Turning a tablet moves the ends of an open string off the screen, so they are framed again. */
 	let wide = $state(false), was = false;
@@ -129,6 +131,7 @@
 				street(['tertiary', 'secondary'], 11, 0.5, 20),
 				street(['primary', 'trunk'], 9.5, 0.6, 24),
 				street(['motorway'], 8, 0.8, 24),
+				{ id: 'tall', type: 'fill-extrusion', source: 'city', 'source-layer': 'building', minzoom: 13, layout: { visibility: 'none' }, paint: { 'fill-extrusion-color': '#dcd4ec', 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': 0.9 } },
 				{ id: 'dots', type: 'circle', source: 'places', layout: { visibility: focus ? 'none' : 'visible' }, paint: { 'circle-color': ['case', ['get', 'closed'], '#c3bad6', '#6a5b8f'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 1.2, 13, 3, 16, 6], 'circle-stroke-color': '#fff', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 11, 0, 14, 1.2] } },
 				{ id: 'lit', type: 'circle', source: 'lit', paint: { 'circle-color': glow, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 5, 13, 9, 16, 13], 'circle-stroke-color': '#1c1430', 'circle-stroke-width': 2.5 } },
 				{ id: 'area', type: 'symbol', source: 'labels', minzoom: 9, layout: { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 13, 'text-max-width': 7, 'text-padding': 26, 'symbol-sort-key': ['get', 'last'] }, paint: name },
@@ -143,13 +146,30 @@
 	const top = () => (panel?.querySelector('h2') && innerHeight < 800 ? 48 : 205);
 	/** Leaves the search box and the panel at the bottom clear of anything that matters. On a short, wide window both stand beside it. */
 	const room = () => (focus ? 50 : box.clientWidth < 700 && (box.clientWidth < 560 || box.clientHeight > 500) ? { top: top(), bottom: Math.min(panel ? box.getBoundingClientRect().bottom - panel.getBoundingClientRect().top + 34 : 150, box.clientHeight - top() - 75), left: 36, right: 36 } : { top: 60, bottom: 60, left: 370, right: 60 });
-	/** The part of the city the cups are in, or all of it before there are a few. */
+	/** How far east or north a place has to be to have that part of all the places west or south of it. */
+	const cut = (i: 0 | 1, part: number) => [...places.values()].map((p) => p.at[i]).sort((a, b) => a - b)[Math.floor((places.size - 1) * part)];
+	/** The part of the city the cups are in. Before there are a few it is where most of the places are, since the whole city is mostly water and highway with the places too small to see. */
 	function bounds(): typeof CITY.frame {
 		const at = (focus ?? cups.map((c) => c.place)).map((p) => p.at);
-		if (!focus && at.length < 3) return CITY.frame;
+		if (!focus && at.length < 3) {
+			return places.size ? [[cut(0, 0.15), cut(1, 0.15)], [cut(0, 0.85), cut(1, 0.85)]] : CITY.frame;
+		}
 		const xs = at.map((p) => p[0]), ys = at.map((p) => p[1]);
 		return [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]];
 	}
+
+	/** Tilts the city and stands its buildings up, or lays it flat again. Buildings are only drawn close in, so from far out it goes to the middle of the places, and not to whatever water is in the middle of the screen. */
+	function stand() {
+		const m = map!;
+		deep = !deep;
+		m.setLayoutProperty('tall', 'visibility', deep ? 'visible' : 'none');
+		m.dragRotate[deep ? 'enable' : 'disable']();
+		m.touchZoomRotate[deep ? 'enableRotation' : 'disableRotation']();
+		const far = deep && m.getZoom() < 13 && places.size > 0;
+		m.easeTo({ pitch: deep ? 58 : 0, bearing: deep ? -24 : 0, ...(far && { zoom: 14.4, center: [cut(0, 0.5), cut(1, 0.5)] }), duration: still() ? 0 : far ? 1400 : 900 });
+	}
+	/** A mouse has no plain way to turn a map, so a button does it an eighth at a time. */
+	const turn = () => map!.easeTo({ bearing: map!.getBearing() + 45, duration: still() ? 0 : 600 });
 
 	onMount(() => {
 		let gone = false;
@@ -293,6 +313,7 @@
 		{/each}
 	{/if}
 	{#if map && spot}{#key spot}<div class="spot" {@attach flagged(spot.at)}>{spot.name}</div>{/key}{/if}
+	{#if map && !focus}<div class="views">{#if deep}<button class="pill white" onclick={turn}>Turn</button>{/if}<button class="pill white" onclick={stand}>{deep ? 'Flat map' : '3D map'}</button></div>{/if}
 	{#if hovering}<p class="name" aria-hidden="true">{hovering}</p>{/if}
 	{#if coming}<p class="failed coming">Loading the map</p>{/if}
 	{#if failed}<div class="failed" role="alert"><p>The map did not load.</p><button class="pill" onclick={() => start()}>Try again</button></div>{/if}
@@ -306,6 +327,9 @@
 	.name { position: absolute; bottom: 36px; left: 50%; translate: -50%; padding: 6px 14px; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 600; pointer-events: none; }
 	.spot { padding: 5px 12px; border-radius: 99px; background: #fff; border: 2.5px solid var(--ink); font-size: 15px; font-weight: 700; pointer-events: none; }
 	.spot::after { content: ''; position: absolute; top: 100%; left: 50%; translate: -50% 0; border: 8px solid transparent; border-top-color: var(--ink); border-bottom: 0; }
+	.views { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; }
+	/* On a phone the search box lies across the top. */
+	@media (max-width: 699px) { .views { top: 213px; } }
 	.failed { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; }
 	/* Most of the time the map is here before anybody would read this. */
 	.coming { font-weight: 600; animation: show 0s 2s both; }

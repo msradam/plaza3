@@ -63,6 +63,22 @@ test('Nearby starts from where they are, whatever neighborhood is typed, and sta
 	await expect(page).not.toHaveURL(was);
 	await expect(page.locator('.plan')).toHaveText(/ (right by you|from you)\./);
 });
+test('a card from the whole city can be dealt again from nearer, and then says how far', async ({ page, context }) => {
+	await context.grantPermissions(['geolocation']);
+	await context.setGeolocation({ latitude: 40.72917, longitude: -73.98713 });
+	await open(page);
+	await page.getByRole('button', { name: 'Surprise me', exact: true }).click();
+	await expect(page.locator('.plan')).not.toHaveText(/ you\b/);
+	await expect(page.locator('.step')).not.toHaveText(/(by|from|Near) you/);
+	await look(page);
+	await page.getByRole('button', { name: 'Somewhere closer to me' }).click();
+	await expect(page.locator('.plan')).toHaveText(/ (right by you|from you)\./);
+	await look(page);
+	await page.getByRole('button', { name: /^Anywhere in / }).click();
+	await expect(page.locator('.plan')).not.toHaveText(/ you\b/);
+	await expect(page.locator('.step')).toHaveText(/Right by you|miles from you/);
+	await expect(page.getByRole('button', { name: 'Somewhere closer to me' })).toBeVisible();
+});
 test('Nearby asks again each time, and Surprise me is about the whole city', async ({ page, context }) => {
 	await context.grantPermissions(['geolocation']);
 	await context.setGeolocation({ latitude: 40.72917, longitude: -73.98713 });
