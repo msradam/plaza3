@@ -1,5 +1,5 @@
 import { PostgrestClient } from '@aws-amplifygen3/postgrest-js';
-import { json } from '@sveltejs/kit';
+import { json, redirect } from '@sveltejs/kit';
 import { dev } from '$app/env';
 import { STORY_SECRET } from '$app/env/private';
 import { NO_NOTES, UNSURE } from '#lib/data.ts';
@@ -18,6 +18,9 @@ function fromHere(request: Request, url: URL): boolean {
 	const origin = request.headers.get('origin');
 	return !!origin && URL.canParse(origin) && new URL(origin).host === url.host;
 }
+
+/** Somebody who opens this address in a browser is looking for the form. */
+export const GET: RequestHandler = () => redirect(303, '/?leave=new');
 
 /** The only way in for a story, a request to remove one, or a report about a place. */
 export const POST: RequestHandler = async ({ request, url, getClientAddress }) => {
