@@ -614,7 +614,7 @@
 		{/if}
 		<div class="hero">
 			<div class="hello">
-				<h1 tabindex="-1" data-focus>A little thing to try. A real place to try it.</h1>
+				<h1 tabindex="-1" data-focus><span>A little thing</span> <span>to try.</span> <span>A real place</span> <span>to try it.</span></h1>
 				<div class="line"><span>No big plan required. {KINDS} around{' '}</span><Cities inline /></div>
 			</div>
 			<Wish bind:text={wish} areas={known} {mood} {called} busy={dealing} onread={(want, mood, deaf) => (typed = { want, mood, deaf })} onsurprise={surprise} />
@@ -703,7 +703,7 @@
 		{:else if going.length}
 			<p class="quiet">Places you save will be here too, on this device only.</p>
 		{:else}
-			<div class="empty"><p>Places you save will be here, on this device only.</p><div class="art"><Art drawing="two seats" /></div><a class="pill" href={ROOT}>Find a place</a></div>
+			<div class="empty"><p>Places you save will be here, on this device only.</p><div class="art"><Art drawing="two seats" /></div><a class="pill" href="{ROOT}?go=surprise" onclick={(e) => { e.preventDefault(); surprise(); }}>Surprise me</a></div>
 		{/if}
 		{#if places.size > 200 && [...saved, ...plans.map((p) => p.place)].some((id) => !places.has(id))}
 			<div class="also other"><p>Missing something? It may be in another city, or gone from our map.</p><Cities view="saved" /></div>
@@ -815,8 +815,10 @@
 	.hero > :global(.wish) { grid-area: 1 / 2 / 3; }
 	.hero > .also { align-self: start; padding-bottom: 40px; }
 	.hello { display: grid; align-content: end; justify-items: start; gap: 22px; }
-	.hello h1 { max-width: 8.2em; font-size: clamp(52px, 6.4vw, 104px); line-height: 0.94; letter-spacing: -0.045em; text-wrap: balance; }
-	.saved > h1, .near > h1 { font-size: clamp(49px, 5.6vw, 78px); line-height: 0.95; letter-spacing: -0.045em; margin-bottom: 30px; }
+	/* Each sentence breaks at the same place, so the second reads as an answer to the first. */
+	.hello h1 { font-size: clamp(52px, 6.4vw, 104px); line-height: 0.98; letter-spacing: -0.04em; }
+	.hello h1 span { display: block; }
+	.saved > h1, .near > h1 { font-size: clamp(49px, 5.6vw, 78px); line-height: 0.95; letter-spacing: -0.04em; margin-bottom: 30px; }
 	.line, .quiet { text-wrap: pretty; }
 	.line { max-width: 25em; font-size: 21px; line-height: 1.3; }
 	.also { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
@@ -870,7 +872,7 @@
 	nav { display: flex; flex-wrap: wrap; gap: 8px 6px; margin: 26px 0 36px; }
 	@media (min-width: 900px) and (max-width: 1249px) { nav { max-width: 640px; } }
 	nav a { display: inline-flex; align-items: center; min-height: 48px; padding: 12px 13px; border-radius: 99px; background: var(--soft); font-weight: 650; line-height: 1.2; text-decoration: none; white-space: nowrap; }
-	nav a:hover { background: #e2daee; }
+	nav a:is(:hover, :active) { background: var(--soft-hover); }
 	nav a[aria-current] { background: var(--ink); color: #fff; }
 	.bare { padding: 18px var(--edge); font-weight: 600; }
 	.bare a { display: inline-block; padding: 10px 0; }
@@ -887,6 +889,7 @@
 	.lost h1 + p { margin-top: 12px; }
 	.lost p { font-size: 21px; font-weight: 600; letter-spacing: 0; }
 	.lost :global(.cities summary) { background: #fff; }
+	.lost :global(.cities summary:hover) { background: var(--soft); }
 	.home > h2 { margin: 36px 0 8px; }
 	.home > h2 + :global(ul), .home > .empty { margin-top: 18px; }
 	.trouble { display: grid; justify-items: start; gap: 12px; margin: 0 0 24px; font-weight: 600; }
@@ -900,6 +903,8 @@
 	@media (max-height: 479px) { .strings:not(:has(h2)) { bottom: 30px; max-height: calc(100% - 222px); padding: 10px 16px 4px; } .strings:not(:has(h2)) .key { gap: 3px; } .strings:not(:has(h2)) .key + .link { margin-top: 0; } }
 	footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; padding: 0 var(--edge) 28px; color: var(--quiet); }
 	footer .link { color: var(--ink); }
+	/* Tall enough for a finger, without moving the line. */
+	footer p a { display: inline-block; padding: 10px 0; margin: -10px 0; }
 	@media (max-width: 899px) { .hero { grid-template: none / minmax(0, 1fr); gap: 24px; } .hero > :global(.wish) { grid-area: auto; } .hero > .also { padding-bottom: 0; } }
 	/* Too narrow for the words, the button and the drawing side by side. */
 	@media (max-width: 799px) {
@@ -919,7 +924,7 @@
 		.ask h2 { font-size: 24px; }
 		/* Somebody who has been here before knows what this is, and the main button matters more. The city can still be changed. */
 		.home:has(> .ask) .line > span { display: none; }
-		nav { flex-wrap: nowrap; margin: 14px calc(var(--edge) * -1); padding: 6px var(--edge); overflow-x: auto; scrollbar-width: none; mask: linear-gradient(90deg, #000 calc(100% - 36px), #0000); }
+		nav { flex-wrap: nowrap; margin: 14px calc(var(--edge) * -1); padding: 6px 36px 6px var(--edge); overflow-x: auto; scrollbar-width: none; mask: linear-gradient(90deg, #000 calc(100% - 36px), #0000); }
 		/* Wide enough that one is cut off at the edge, which says that there are more. */
 		nav a { flex: none; padding-inline: min(5.2vw, 22px); }
 		.blanks { grid-template-columns: 1fr; }

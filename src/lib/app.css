@@ -2,6 +2,8 @@
 
 :root {
 	--ink: #1c1430;
+	--ink-hover: #3a2c5c;
+	--soft-hover: #e2daee;
 	--quiet: #5d5672;
 	--soft: #f0ecf6;
 	--pink: #ffb8d2;
@@ -22,6 +24,16 @@ a { color: inherit; }
 button, input, select, textarea { font: inherit; color: inherit; }
 mark { color: inherit; border-radius: 4px; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+/* A press on a phone is answered by the control's own color, and selected words by ink. */
+html { -webkit-tap-highlight-color: transparent; }
+::selection { background: var(--ink); color: #fff; }
+.pill:not(.soft, .white)::selection { background: #fff; color: var(--ink); }
+a:hover, button.link:hover, summary:hover { text-decoration-thickness: 2.5px; }
+/* Every line that opens says so with the same mark as the city menu. */
+summary { list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ''; flex: none; width: 9px; height: 9px; margin: -5px 0 0 10px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; rotate: 45deg; }
+[open] > summary::after { margin-top: 5px; rotate: 225deg; }
 [tabindex='-1']:focus { outline: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -42,18 +54,20 @@ mark { color: inherit; border-radius: 4px; }
 	text-decoration: none;
 	cursor: pointer;
 }
-.pill:hover { background: #3a2c5c; }
+.pill:is(:hover, :active) { background: var(--ink-hover); }
 .pill:is(:disabled, [aria-disabled='true']) { opacity: 0.7; cursor: progress; }
 .pill.soft { background: var(--soft); color: var(--ink); }
-.pill.soft:hover { background: #e2daee; }
+.pill.soft:is(:hover, :active) { background: var(--soft-hover); }
 .pill.white { background: #fff; color: var(--ink); min-height: 44px; padding: 10px 18px; }
 .pill.white:hover { background: var(--soft); }
+.pill.white:active { background: var(--soft-hover); }
 .link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: 0; border: 0; background: none; font-weight: 600; text-underline-offset: 3px; cursor: pointer; }
 button.link { text-decoration: underline; }
 .label { display: block; margin-bottom: 6px; font-weight: 700; text-wrap: balance; }
 .field { display: block; width: 100%; min-height: 50px; padding: 12px 14px; border: 1.5px solid #857b9c; border-radius: 16px; background: #f7f5fa; }
 .field::placeholder { color: var(--quiet); opacity: 1; }
-.field[aria-invalid='true'] { border: 3px solid var(--ink); }
+/* The thicker edge takes its room from the padding, so the words stay where they were. */
+.field[aria-invalid='true'] { border: 3px solid var(--ink); padding: 10.5px 12.5px; }
 .wrong { margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: var(--pink); font-weight: 700; }
 
 /* When the device picks the colors, edges and its own highlight say what is a button and what is chosen. */

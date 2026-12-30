@@ -313,7 +313,7 @@
 
 <style>
 	main { max-width: 760px; padding: 18px var(--edge) 64px; }
-	h1 { font-size: clamp(49px, 5.6vw, 78px); line-height: 0.95; letter-spacing: -0.045em; margin-bottom: 16px; }
+	h1 { font-size: clamp(49px, 5.6vw, 78px); line-height: 0.95; letter-spacing: -0.04em; margin-bottom: 16px; }
 	section { margin-top: 36px; }
 	h2 { margin-bottom: 14px; }
 	form { display: grid; gap: 16px; justify-items: start; max-width: 380px; margin-top: 16px; }

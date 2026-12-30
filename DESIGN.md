@@ -19,8 +19,8 @@ typography:
     fontFamily: "Gabarito Variable, Arial, system-ui, sans-serif"
     fontSize: "clamp(52px, 6.4vw, 104px)"
     fontWeight: 800
-    lineHeight: 0.94
-    letterSpacing: "-0.045em"
+    lineHeight: 0.98
+    letterSpacing: "-0.04em"
   heading:
     fontFamily: "Gabarito Variable, Arial, system-ui, sans-serif"
     fontSize: "30px"
@@ -146,4 +146,4 @@ Only the cube, the drawings and the opening of a card move. With reduced motion 
 - Don't add a badge, an icon tile, an uppercase label or a second typeface.
 - Don't show an invented note, visit, number or quote.
 - Don't add a dark theme. The covers are light, and they are the identity.
-- The large headline on a wide screen is on purpose. The box beside it sets the height, and both buttons are above the fold.
+- The large headline on a wide screen is on purpose. It runs over four lines, each sentence on two, and both buttons are above the fold.

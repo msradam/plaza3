@@ -223,6 +223,10 @@
 	.quiet { color: var(--quiet); font-size: 15px; }
 	.done { padding: 18px var(--edge) 48px; }
 	.done .back { background: var(--soft); }
+	.done .back:is(:hover, :active) { background: var(--soft-hover); }
+	/* The note they left is set down on the table, once. */
+	@media (prefers-reduced-motion: no-preference) { .done :global(.cover) { animation: set-down 420ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; } }
+	@keyframes set-down { from { opacity: 0; translate: 0 -18px; } }
 	.done h1 { margin-inline: 0; }
 	.done > p { margin: 12px 0 24px; }
 	.done .map { height: 340px; margin-top: 12px; border-radius: var(--inner); overflow: hidden; }

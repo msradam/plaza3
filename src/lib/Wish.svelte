@@ -135,11 +135,12 @@
 	.heavy { background: var(--soft) !important; }
 	.heavy .art { visibility: hidden; }
 	label { font-weight: 700; }
-	textarea, .ghost { grid-area: 2 / 1; margin-top: 10px; font-size: clamp(32px, 3.3vw - 8px, 44px); font-weight: 750; line-height: 1.04; letter-spacing: -0.03em; }
+	textarea, .ghost { grid-area: 2 / 1; font-size: clamp(32px, 3.3vw - 8px, 44px); font-weight: 750; line-height: 1.04; letter-spacing: -0.03em; }
 	/* Over the box and as if it were not there: it takes no room and no taps. */
-	.ghost { height: 0; pointer-events: none; opacity: 0.72; }
-	textarea { width: 100%; padding: 0; border: 0; border-radius: 10px; background: none; resize: none; field-sizing: content; min-height: 2.2em; max-height: 4.2em; caret-color: var(--ink); }
-	textarea:focus-visible { outline-offset: 5px; }
+	.ghost { height: 0; margin-top: 20px; pointer-events: none; opacity: 0.72; }
+	/* The words keep the label's left edge, and the ring has room around them. The box is as tall as what is in it. */
+	textarea { width: calc(100% + 28px); margin: 10px -14px 0; padding: 10px 14px; border: 0; border-radius: 16px; background: none; resize: none; field-sizing: content; max-height: calc(4.2em + 20px); caret-color: var(--ink); }
+	textarea:focus-visible { outline-offset: 0; }
 	textarea::placeholder { color: var(--ink); opacity: 0.72; }
 	.shown textarea::placeholder { opacity: 0; }
 	.art { position: relative; min-height: 0; }
@@ -165,7 +166,8 @@
 	@media (scripting: none) { .go { grid-template-columns: 1fr; } [data-near] { display: none; } }
 	#wish-note, .plain { text-wrap: balance; font-size: 15px; font-weight: 550; text-align: center; }
 	@media (max-width: 599px) {
-		.wish { min-height: 420px; padding: 18px 18px 14px; }
+		.wish { min-height: 372px; padding: 18px 18px 14px; }
+		textarea { width: calc(100% + 20px); margin-inline: -10px; padding-inline: 10px; }
 	}
 	@media (max-width: 374px) { .go .pill { padding-inline: 14px; } }
 	@media (prefers-reduced-motion: reduce) { .wish { transition: none; } }

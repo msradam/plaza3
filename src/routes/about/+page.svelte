@@ -71,7 +71,7 @@
 
 <style>
 	main { max-width: calc(68ch + 2 * var(--edge)); padding: 18px var(--edge) 64px; }
-	h1 { font-size: clamp(49px, 5.6vw, 78px); line-height: 0.95; letter-spacing: -0.045em; margin-bottom: 24px; }
+	h1 { font-size: clamp(49px, 5.6vw, 78px); line-height: 0.95; letter-spacing: -0.04em; margin-bottom: 24px; }
 	.big { font-size: 24px; font-weight: 650; line-height: 1.25; }
 	h2 { margin-top: 36px; font-size: 26px; }
 	p, li { margin-top: 10px; text-wrap: pretty; }
