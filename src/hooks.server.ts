@@ -8,6 +8,9 @@ const digest = (s: string) => createHash('sha256').update(s).digest();
 function safe(response: Response): Response {
 	for (const [name, value] of [['x-content-type-options', 'nosniff'], ['referrer-policy', 'strict-origin'], ['x-frame-options', 'SAMEORIGIN']])
 		if (!response.headers.has(name)) response.headers.set(name, value);
+	// The reviewer's page may sit in no frame at all. This goes on the end of the site's policy, since a second policy from the page would replace it.
+	const policy = response.headers.get('content-security-policy');
+	if (policy && response.headers.get('x-frame-options') === 'DENY') response.headers.set('content-security-policy', `${policy}; frame-ancestors 'none'`);
 	return response;
 }
 

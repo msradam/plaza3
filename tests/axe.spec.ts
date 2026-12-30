@@ -4,6 +4,8 @@ import type axe from 'axe-core';
 import { expect, look, open, test } from './page.ts';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+// The site lets no script in from outside, and axe is one. Only this file is let past, and the other files run with the rule on.
+test.use({ bypassCSP: true });
 const PLACE = 'n3233791134', NOTE = '00000000-0000-4000-8000-000000000000';
 /** Fails when axe finds something wrong with what is on the screen now. */
 async function clean(page: Page) {

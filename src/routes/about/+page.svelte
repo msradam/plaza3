@@ -58,6 +58,9 @@
 	</table>
 	<p>They come from a study by <a href="https://doi.org/10.4018/ijthi.293201">Langlais and Vaux (2022)</a>, CC BY. The study found nine traits of a third place and tested them on four social networks: Facebook, Snapchat, Instagram and Twitter. It did not test cafes. We borrowed eight of the nine and wrote our own questions for cafes and shops. Nobody has tested those on places, so take them as a playful way to choose.</p>
 
+	<h2 id="built">How it is built</h2>
+	<p>plaza³ runs on AWS Amplify. Amplify serves the pages, keeps the notes in its Postgres database, and signs in the person who checks them. The database itself decides who may read what, and visitors get approved notes and nothing else. The places and their moods are plain files, so Surprise me and the map still work when the database is asleep. How to run it yourself is <a href="https://github.com/msradam/plaza3#run-it">with the code</a>.</p>
+
 	<h2>Sources</h2>
 	<ul>
 		<li>Places and map: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL, with tiles from <a href="https://openfreemap.org">OpenFreeMap</a>. The positions of landmarks come from Wikipedia.</li>
