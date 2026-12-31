@@ -190,6 +190,8 @@
 	$effect(() => { if (ask && view === 'home' && !reply && seen && Math.abs(asOf.getTime() - (ask.plan.shown ?? 0)) >= 3_600_000) change(ask.plan, { shown: asOf.getTime() }); });
 	const noteHref = (p: Plan) => (all.some((s) => s.id === p.story) ? `${ROOT}?story=${p.story}&place=${p.place}&leave=same` : `${ROOT}?place=${p.place}&leave=new`);
 	const going = $derived(plans.filter((p) => places.has(p.place)).sort((a, b) => b.at - a.at));
+	/** Whether a hop that was taken whole is among them, which Saved shows as one group. */
+	const hopped = $derived(going.some((p) => p.hop));
 
 	/** The newest plan still to do. */
 	const soon = (p: Plan) => !!p.on && !p.went && p.on > +now - 3 * 3_600_000;
@@ -804,7 +806,7 @@
 		{#if going.length}
 			<h2 class="first">Your little plans</h2>
 			<ul class="plans">
-				{#each going as p (p.id)}
+				{#snippet row(p: Plan)}
 					<li>
 						<a href={planHref(p)}><b dir="auto">{p.text}</b> {places.get(p.place)?.name}{#if soon(p)}<br />{@render time(p)}{/if}</a>
 						<span>
@@ -812,7 +814,9 @@
 							<button class="link" onclick={() => finish(p.id)}>Remove<span class="sr"> the plan “{p.text}”</span></button>
 						</span>
 					</li>
-				{/each}
+				{/snippet}
+				<!-- What draws a hop as one group comes only when there is one. Without it each stop is a plan like any other. -->
+				{#await hopped && import('#lib/Kept.svelte').catch(() => null) then m}{#if m}<m.default plans={going} {row} />{:else}{#each going as p (p.id)}{@render row(p)}{/each}{/if}{/await}
 			</ul>
 		{/if}
 		{#if keeping.length}

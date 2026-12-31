@@ -2,7 +2,7 @@
 import { CITY } from './city.ts';
 import type { Place } from './data.ts';
 import { hood, how, proof, writeRoll, type Draw } from './how.ts';
-import { deal, miles, seeded, type Dealt, type Want } from './ui.ts';
+import { deal, miles, seeded, type Dealt, type Plan, type Want } from './ui.ts';
 
 /** The farthest the next stop may be from the last, in miles in a straight line. At the pace the cards use, that is about ten minutes on foot. */
 export const REACH = 0.5;
@@ -65,3 +65,9 @@ export function also(places: Iterable<Place>, stops: Stop[], draw: Draw, { from,
 export function again(places: Iterable<Place>, stops: Stop[], draw: Draw, own: Own = {}, by = also(places, stops, draw, own)): string {
 	return by.length ? `Nobody else can run this hop again. It also went by ${by.join(', ').replace(/, ([^,]*)$/, ' and $1')}. We leave that out of any code, so this hop has none.` : `Anybody can run this hop again and get the same places and the same counts.\n${proof([...places], draw)}`;
 }
+
+/** Plans as Saved lists them, with the stops of a hop that was taken together as one group where its first one stood, in the order of the hop. A hop with one stop left is a plan like any other. */
+export const hops = (plans: Plan[]): (Plan | Plan[])[] => plans.flatMap<Plan | Plan[]>((p) => {
+	const all = p.hop ? plans.filter((q) => q.hop === p.hop) : [];
+	return all.length < 2 ? [p] : all[0] === p ? [all.sort((a, b) => (a.minute ?? 0) - (b.minute ?? 0))] : [];
+});

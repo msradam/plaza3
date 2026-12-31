@@ -12,7 +12,7 @@
 	import { FRESH, hood, onFoot, over, readRoll } from './how.ts';
 	import { check, cityTime, clock, doors } from './opening.ts';
 	import { trying } from './tries.ts';
-	import { about, feet, keepDealt, keepPlans, loadDealt, loadPlans, look, the, type Pair } from './ui.ts';
+	import { about, feet, keepDealt, keepPlans, loadDealt, loadPlans, look, route, the, type Pair } from './ui.ts';
 	import Art from './Art.svelte';
 	import Die from './Die.svelte';
 
@@ -75,9 +75,9 @@
 		addEventListener('hashchange', go, { once: true });
 		return () => removeEventListener('hashchange', go);
 	});
-	/** Each stop becomes a plan of its own, in the order of the hop, where the plans of single cards are kept. */
+	/** Each stop becomes a plan, where the plans of single cards are kept. Each has the code of the hop and the minute of its stop, so that Saved shows them as one hop, in its order. */
 	function take() {
-		const at = Date.now(), mine = stops!.map(({ found: { place, name } }) => ({ id: `${name}@${place.id}`, place: place.id, text: trying(name, place)!, at, where: { name: place.name, street: place.street, area: place.area, hours: place.hours, at: place.at } }));
+		const at = Date.now(), mine = stops!.map(({ found: { place, name }, minute }) => ({ id: `${name}@${place.id}`, place: place.id, text: trying(name, place)!, at, hop: code, minute, where: { name: place.name, street: place.street, area: place.area, hours: place.hours, at: place.at } }));
 		took = { code, kept: keepPlans([...loadPlans().filter((p) => !mine.some((m) => m.id === p.id)), ...mine]) };
 		onkept();
 	}
@@ -118,11 +118,11 @@
 			{/each}
 		</ol>
 		<div class="row">
-			{#if stops.length > 1}<button class="pill" onclick={take}>Take this hop with me</button>{:else}<a class="pill" href="{ROOT}?go={spots[0].id}&try={stops[0].found.name}">Open this card</a>{/if}
+			{#if stops.length > 1}<button class="pill" onclick={take}>Take this hop with me</button><a class="pill soft" href={route(spots.map((p) => p.at))} target="_blank" rel="noopener">Walk it</a>{:else}<a class="pill" href="{ROOT}?go={spots[0].id}&try={stops[0].found.name}">Open this card</a>{/if}
 			<button class="pill soft" onclick={() => roll(own ? 'me' : draw.start, own?.from)}>Roll again</button>
 			{#if !by.length}<button class="pill soft" onclick={async () => { const it = code; copied = (await share(`${ROOT}#hop=${it}`, `A hop of ${stops.length === 1 ? 'one place' : `${stops.length} places`}. Open it and you get the same.`, 'plaza³')) ? it : ''; }}>{copied === code ? 'Link copied' : 'Share'}</button>{/if}
 		</div>
-		<div role="status">{#if took?.code === code}<p>{took.kept ? `Got it. Your ${stops.length} little plans are under Saved, on this device.` : 'This browser cannot keep plans after you leave.'} <a href="{ROOT}?view=saved">See them</a></p>{/if}</div>
+		<div role="status">{#if took?.code === code}<p>{took.kept ? `Got it. Your hop of ${stops.length} is under Saved, on this device.` : 'This browser cannot keep plans after you leave.'} <a href="{ROOT}?view=saved">See {took.kept ? 'it' : 'them'}</a></p>{/if}</div>
 		{#if stops.length > 1}
 			<p class="quiet">Times are a guess: {STAY} minutes at each stop and about {BETWEEN} to get to the next. Each walk is half a mile or less in a straight line, not a route.{stops.some((s) => doors(s.found.place, new Date(s.minute * 60_000)).guess) ? ` ${check(new Date(draw.minute * 60_000))}` : ''}</p>
 			<!-- The map is asked for by name, as the page's own map is, so the first page carries nothing more for it. -->

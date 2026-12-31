@@ -4,12 +4,12 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { visit } from './city.ts';
 import type { Place } from './data.ts';
-import { again, BETWEEN, fresh, hop, REACH, STAY, type Stop } from './hop.ts';
+import { again, BETWEEN, fresh, hop, hops, REACH, STAY, type Stop } from './hop.ts';
 import { again as card, readRoll, redeal, upTo } from './how.ts';
 import { only, suited, type Moods } from './mood.ts';
 import { cityTime, openFor, openLikely } from './opening.ts';
 import { trying } from './tries.ts';
-import { deal, LEFT, miles, seeded } from './ui.ts';
+import { deal, LEFT, miles, route, seeded, type Plan } from './ui.ts';
 
 visit('nyc');
 const places = (JSON.parse(readFileSync(new URL('../../static/places/nyc.json', import.meta.url), 'utf8')) as { places: Place[] }).places;
@@ -182,4 +182,25 @@ test('a hop by a mood has no code, and says so in the words a card uses', () => 
 		assert.equal(told(stops), told(hop(places, { ...readRoll(code)!, start: 'from' in own ? '' : 'NoHo' }, { ...own, ...LAUGH, seen: [] })));
 		assert.ok(stops.some((s) => s.found.mood));
 	}
+});
+
+test('the walking link goes through every stop in order, on foot', () => {
+	const at = hop(places, { seed: 123456789, minute: MINUTE, start: 'NoHo' }).map((s) => s.found.place.at), [a, b, c] = at.map(([lng, lat]) => `${lat},${lng}`);
+	assert.equal(at.length, 3);
+	assert.equal(route(at), `https://www.google.com/maps/dir/?api=1&origin=${a}&destination=${c}&waypoints=${b}&travelmode=walking`);
+	assert.equal(route(at.slice(0, 2)), `https://www.google.com/maps/dir/?api=1&origin=${a}&destination=${b}&travelmode=walking`);
+	// Longer than a hop gets, the stops between are still all there, in their order.
+	assert.equal(new URL(route([...at, at[0]])).searchParams.get('waypoints'), `${b}|${c}`);
+});
+
+test('plans taken as a hop are one group in the order of the hop, until one stop is left', () => {
+	const plan = (id: string, more: Partial<Plan> = {}): Plan => ({ id, place: id, text: id, at: 1, ...more });
+	const old = plan('old'), [a, b, c] = [5, 60, 115].map((minute) => plan(`stop at ${minute}`, { hop: 'x.y.0.', minute, at: 2 })), other = [7, 65].map((minute) => plan(`other at ${minute}`, { hop: 'z.y.0.', minute, at: 3 }));
+	// Plans from before there were hops are as they were.
+	assert.deepEqual(hops([old, plan('older')]), [old, plan('older')]);
+	assert.deepEqual(hops([c, a, old, b]), [[a, b, c], old]);
+	assert.deepEqual(hops([...other, old, a, b, c]), [other, old, [a, b, c]]);
+	assert.deepEqual(hops([a, old, c]), [[a, c], old]);
+	assert.deepEqual(hops([old, c]), [old, c]);
+	assert.deepEqual(hops([]), []);
 });
