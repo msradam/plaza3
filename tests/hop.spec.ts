@@ -84,7 +84,7 @@ test('a hop from the front page is rolled once, and two devices with its link se
 	await theirs.context().close();
 });
 
-test('taking a hop keeps three plans on this device, by keyboard, and a stop opens its own card', async ({ page }) => {
+test('taking a hop keeps it on this device, by keyboard, its walk opens in a maps app, and a stop opens its own card', async ({ page }) => {
 	const posted: string[] = [];
 	page.on('request', (r) => { if (r.method() !== 'GET') posted.push(r.url()); });
 	await open(page);
@@ -92,7 +92,13 @@ test('taking a hop keeps three plans on this device, by keyboard, and a stop ope
 	await expect(page.getByRole('heading', { name: 'Three places in a row.' })).toBeFocused();
 	await expect(stops(page)).toHaveCount(3);
 	const names = (await page.locator('div.hop .where').allInnerTexts()).map((n) => n.replace(/[\s.]+$/, '')), tries = await page.locator('div.hop li b').allInnerTexts();
-	// The stops are the first things Tab reaches, in their order, and then the three ways on.
+	// One link walks the whole hop: from the first stop to the last by way of the middle one, on foot. It opens as the directions of a card do.
+	const ids = await stops(page).getByRole('link').evaluateAll((all) => all.map((a) => new URL((a as HTMLAnchorElement).href).searchParams.get('go'))), walk = page.locator('div.hop .row').getByRole('link', { name: 'Walk it' });
+	const { places } = await (await page.request.get('/places/nyc.json')).json() as { places: { id: string; at: [number, number] }[] }, [a, b, c] = ids.map((id) => places.find((p) => p.id === id)!.at).map(([lng, lat]) => `${lat},${lng}`);
+	await expect(walk).toHaveAttribute('href', `https://www.google.com/maps/dir/?api=1&origin=${a}&destination=${c}&waypoints=${b}&travelmode=walking`);
+	await expect(walk).toHaveAttribute('target', '_blank');
+	await expect(walk).toHaveAttribute('rel', 'noopener');
+	// The stops are the first things Tab reaches, in their order, and then the ways on.
 	for (const name of names) {
 		await page.keyboard.press('Tab');
 		await expect(page.locator('div.hop li a:focus')).toContainText(name);
@@ -101,18 +107,23 @@ test('taking a hop keeps three plans on this device, by keyboard, and a stop ope
 	await expect(page.getByRole('button', { name: 'Take this hop with me' })).toBeFocused();
 	await expect(page.locator('div.hop .row').getByRole('button')).toHaveText(['Take this hop with me', 'Roll again', 'Share']);
 	await page.keyboard.press('Enter');
-	await expect(page.getByRole('status').filter({ hasText: 'Got it' })).toHaveText('Got it. Your 3 little plans are under Saved, on this device. See them');
-	const plans = await page.evaluate(() => JSON.parse(localStorage.getItem('third-plaza:plans') ?? '[]') as { place: string; text: string; where: { name: string } }[]);
+	await expect(page.getByRole('status').filter({ hasText: 'Got it' })).toHaveText('Got it. Your hop of 3 is under Saved, on this device. See it');
+	const plans = await page.evaluate(() => JSON.parse(localStorage.getItem('third-plaza:plans') ?? '[]') as { place: string; text: string; hop: string; minute: number; where: { name: string } }[]);
 	expect(plans.map((p) => p.where.name)).toEqual(names);
 	expect(plans.map((p) => p.text)).toEqual(tries);
+	// Each is kept as a stop of this hop, with the minute of its turn.
+	expect(plans.map((p) => p.hop)).toEqual(Array(3).fill(THREE.slice(6)));
+	expect(plans.map((p) => p.minute - plans[0].minute)).toEqual([0, 55, 110]);
 	// Taken twice, it is still three.
 	await page.keyboard.press('Enter');
 	expect(await page.evaluate(() => JSON.parse(localStorage.getItem('third-plaza:plans') ?? '[]').length)).toBe(3);
 	// Keeping them sent nothing to any server.
 	expect(posted).toEqual([]);
 	expect(await fits(page)).toBe(true);
+	await page.keyboard.press('Tab');
+	await expect(walk).toBeFocused();
 	// They are under Saved, in the order of the hop.
-	await page.getByRole('status').getByRole('link', { name: 'See them' }).click();
+	await page.getByRole('status').getByRole('link', { name: 'See it' }).click();
 	await expect(page.getByRole('heading', { name: 'Your little plans' })).toBeVisible();
 	for (const text of tries) await expect(page.getByRole('main')).toContainText(text);
 	// A stop is a link to the card of that place with that thing to try, and Back returns to the same hop.
@@ -124,6 +135,79 @@ test('taking a hop keeps three plans on this device, by keyboard, and a stop ope
 	await expect(page.locator('main h1')).toHaveText(tries[1]);
 	await page.goBack();
 	await expect(page.locator('div.hop .where')).toContainText(names);
+});
+
+test('a hop that was taken is one group under Saved, with one walk through it, until one stop is left', async ({ page }) => {
+	await open(page);
+	// A plan from before hops were kept whole.
+	await page.evaluate(() => localStorage.setItem('third-plaza:plans', JSON.stringify([{ id: 'cafe-1@n4762031974', place: 'n4762031974', text: 'An older plan', at: Date.now() - 9e7 }])));
+	await page.goto(THREE);
+	await expect(stops(page)).toHaveCount(3);
+	const tries = await page.locator('div.hop li b').allInnerTexts(), href = await page.locator('div.hop').getByRole('link', { name: 'Walk it' }).getAttribute('href');
+	await page.getByRole('button', { name: 'Take this hop with me' }).click();
+	await page.getByRole('status').getByRole('link', { name: 'See it' }).click();
+	await expect(page.getByRole('heading', { name: 'Your little plans' })).toBeVisible();
+	// The hop is one thing in the list, under a heading of its own, and the older plan is as it was.
+	const rows = page.locator('ul.plans > li'), group = rows.first(), remove = group.getByRole('button', { name: /^Remove/ });
+	await expect(rows).toHaveCount(2);
+	await expect(group.getByRole('heading', { level: 3 })).toHaveText('A hop of 3, from 2 pm');
+	await expect(group.locator('li b')).toHaveText(tries);
+	await expect(group.getByRole('link', { name: 'Leave a note' })).toHaveCount(3);
+	await expect(remove).toHaveCount(3);
+	await expect(page.getByRole('link', { name: 'Walk it' })).toHaveCount(1);
+	const walk = group.getByRole('link', { name: 'Walk it' });
+	await expect(walk).toHaveAttribute('href', href!);
+	await expect(walk).toHaveAttribute('target', '_blank');
+	await expect(rows.nth(1)).toContainText('An older plan');
+	await expect(rows.nth(1).getByRole('heading')).toHaveCount(0);
+	await expect(rows.nth(1).getByRole('button', { name: /^Remove/ })).toHaveCount(1);
+	expect(await fits(page)).toBe(true);
+	// It is still one hop after the page is loaded again.
+	await page.reload();
+	await expect(group.locator('li b')).toHaveText(tries);
+	// Without its first stop it is a hop of two, from the next one, and the walk has no stop in the middle.
+	await remove.first().click();
+	await expect(group.getByRole('heading', { level: 3 })).toHaveText('A hop of 2, from 2:55 pm');
+	await expect(group.locator('li b')).toHaveText(tries.slice(1));
+	await expect(walk).toHaveAttribute('href', `https://www.google.com/maps/dir/?api=1&origin=${/waypoints=([^&]+)/.exec(href!)![1]}&${/destination=[^&]+/.exec(href!)![0]}&travelmode=walking`);
+	// With one stop left it is a plan like any other.
+	await look(page);
+	await remove.first().click();
+	await expect(page.locator('ul.plans b')).toHaveText([tries[2], 'An older plan']);
+	await expect(rows).toHaveCount(2);
+	await expect(page.getByRole('main').getByRole('heading', { level: 3 })).toHaveCount(0);
+	await expect(page.getByRole('link', { name: 'Walk it' })).toHaveCount(0);
+});
+
+test('a hop goes by the mood that is chosen, and such a hop has no link to send', async ({ page }) => {
+	const sent: string[] = [];
+	sends(page, sent);
+	await open(page, '/?moment=playful_mood');
+	await page.getByLabel('Start from').selectOption('NoHo');
+	await page.getByRole('link', { name: 'Roll a hop' }).click();
+	await expect(page.locator('div.hop .plan')).toHaveText('A hop from NoHo, rolled at 2 pm');
+	await expect(page).toHaveURL(/\?moment=playful_mood#hop=[0-9a-z]+\.[0-9a-z]+\.0\.NoHo$/);
+	// Nobody else can deal it, so there is nothing to share and the page says why.
+	await expect(page.locator('div.hop .row').getByRole('button', { name: 'Roll again' })).toBeVisible();
+	await expect(page.locator('div.hop .row').getByRole('button', { name: 'Share' })).toHaveCount(0);
+	await expect(page.locator('div.hop')).toContainText('This hop went by the mood you chose, so there is no link to send.');
+	await expect(page.locator('div.hop')).not.toContainText('everybody who opens it gets the same hop');
+	// The counts name the mood, and the end says in a card's words that it has no code.
+	await page.getByText('How this was picked').click();
+	await expect(page.locator('div.hop .steps').first()).toContainText('that may be good for a laugh.');
+	await expect(page.locator('div.hop .steps').last()).toHaveText('Nobody else can run this hop again. It also went by the mood you chose. We leave that out of any code, so this hop has none.');
+	expect(await fits(page)).toBe(true);
+	// Opened again, the address deals no hop by itself, so the page rolls a fresh one by the same mood.
+	const was = page.url();
+	await page.reload();
+	await expect(page).not.toHaveURL(was);
+	await expect(page).toHaveURL(/\?moment=playful_mood#hop=[0-9a-z]+\.[0-9a-z]+\.0\.NoHo$/);
+	await expect(stops(page).first()).toBeVisible();
+	await expect(page.locator('div.hop')).toContainText('This hop went by the mood you chose, so there is no link to send.');
+	// The seed stayed in the browser.
+	const seed = /#hop=([0-9a-z]+)\./.exec(was)![1];
+	expect(sent.length).toBeGreaterThan(10);
+	expect(sent.filter((s) => s.includes(seed) || /hop=/.test(s))).toEqual([]);
 });
 
 test('a hop link is over after half an hour, and one that lost a part says so', async ({ page, browser }) => {

@@ -116,6 +116,8 @@ export function look(kind: Kind, id: string, tint?: string): { paint: string; dr
 
 /** Directions, leaving the way of travel to the map app. */
 export const directions = (p: Place) => `https://www.google.com/maps/dir/?api=1&destination=${p.at[1]},${p.at[0]}`;
+/** One walk through the stops of a hop in order: from the first to the last, by way of those between. Nobody's own whereabouts are in it. */
+export const route = (stops: [number, number][]) => { const [from, ...by] = stops.map(([lng, lat]) => `${lat},${lng}`); return `https://www.google.com/maps/dir/?api=1&origin=${from}&destination=${by.pop()}${by.length ? `&waypoints=${by.join('%7C')}` : ''}&travelmode=walking`; };
 
 export const WEEK = [LONG[6], ...LONG.slice(0, 6)];
 export const PARTS: Record<Part, string> = { morning: 'morning', afternoon: 'afternoon', evening: 'evening', late: 'late at night' };
@@ -258,8 +260,8 @@ export const keepDealt = (ids: string[]) => keep('third-plaza:dealt', ids);
 export const loadSaved = () => load<string>('third-plaza:saved');
 export const keepSaved = (ids: string[]) => keep('third-plaza:saved', ids);
 
-/** Something somebody means to try at a place, kept on this device until they finish with it. `id` is a story's, or "book-3@n123". `shown` is when we last asked how it went, `asked` when they last answered, `went` that they did, `told` that they left a note. `on` is the time they picked, if they picked one. `where` lets static/plan.html show the way without a connection. */
-export type Plan = { id: string; place: string; text: string; story?: string; at: number; where?: Pick<Place, 'name' | 'street' | 'area' | 'hours' | 'at'>; asked?: number; shown?: number; went?: true; told?: true; on?: number };
+/** Something somebody means to try at a place, kept on this device until they finish with it. `id` is a story's, or "book-3@n123". `shown` is when we last asked how it went, `asked` when they last answered, `went` that they did, `told` that they left a note. `on` is the time they picked, if they picked one. `where` lets static/plan.html show the way without a connection. A stop of a hop that was taken whole has the code of that hop as `hop`, and as `minute` when they would get there, in minutes from 1970, which is also its place in the order. */
+export type Plan = { id: string; place: string; text: string; story?: string; at: number; where?: Pick<Place, 'name' | 'street' | 'area' | 'hours' | 'at'>; asked?: number; shown?: number; went?: true; told?: true; on?: number; hop?: string; minute?: number };
 const HOUR = 3_600_000, WEEK_MS = 7 * 24 * HOUR;
 export const loadPlans = () => load<Plan>('third-plaza:plans').filter((p) => typeof p?.id === 'string' && typeof p.text === 'string' && typeof p.place === 'string');
 export const keepPlans = (plans: Plan[]) => keep('third-plaza:plans', plans);

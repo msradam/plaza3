@@ -1,0 +1,26 @@
+<script lang="ts">
+	// Loaded under Saved when a hop was taken whole, so the first page carries nothing for it.
+	import type { Snippet } from 'svelte';
+	import { hops } from './hop.ts';
+	import { cityTime, clock } from './opening.ts';
+	import { route, type Plan } from './ui.ts';
+
+	/** The plans under Saved, in the page's order, and the row the page draws for one. */
+	let { plans, row }: { plans: Plan[]; row: Snippet<[Plan]> } = $props();
+</script>
+
+{#each hops(plans) as one (Array.isArray(one) ? one[0].hop : one.id)}
+	{#if Array.isArray(one)}
+		<li>
+			<h3>A hop of {one.length}, from {clock(cityTime(new Date(one[0].minute! * 60_000)).minute)}</h3>
+			<ul>{#each one as p (p.id)}{@render row(p)}{/each}</ul>
+			<a class="link" href={route(one.flatMap((p) => (p.where ? [p.where.at] : [])))} target="_blank" rel="noopener">Walk it</a>
+		</li>
+	{:else}{@render row(one)}{/if}
+{/each}
+
+<style>
+	/* A kept hop stands on the line that joins its stops, as the walks do on the hop's own page. */
+	li { margin: 12px 0; padding-left: 18px; border-left: 2.5px solid var(--ink); }
+	h3 { margin: 0; font-size: inherit; font-weight: 700; line-height: 1.25; }
+</style>
