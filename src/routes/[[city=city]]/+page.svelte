@@ -19,6 +19,7 @@
 	import Card from '#lib/Card.svelte';
 	import Feed, { type Item } from '#lib/Feed.svelte';
 	import MapView from '#lib/MapView.svelte';
+	import PlaceSearch from '#lib/PlaceSearch.svelte';
 	import Rows, { type Row } from '#lib/Rows.svelte';
 	import Wish from '#lib/Wish.svelte';
 	import type { PageProps } from './$types';
@@ -266,6 +267,8 @@
 		return rough ? (told ? undefined : far < 2 ? 'Near you' : `About ${Math.round(far)} miles from you`) : told ? words.onFoot(far).replace(/^a/, 'A') : words.farFrom(far);
 	};
 	/** The words for a card's distance and for how it was picked. They come with the first card, since the first page has no use for them. */
+	// A place's own page is not on the first page. Past it, the page is fetched quietly, so a card's link still opens if the connection goes.
+	$effect(() => { if (view !== 'home') import('#lib/PlacePage.svelte').catch(() => {}); });
 	let words = $state.raw<typeof import('#lib/how.ts') | null>(null);
 	$effect(() => { if (view === 'card' && !words) import('#lib/how.ts').then((m) => { words = m; }, () => {}); });
 	const AWAY = 25;
@@ -843,7 +846,7 @@
 					{#if near!.found.length > limit}<button class="pill soft" onclick={() => (limit += 20)}>Show more</button>{/if}
 				{:else}
 					{#if near}<a class="pill" href="{ROOT}?view=map">Browse places anyway</a>{/if}
-					{#await data.PlaceSearch ?? import('#lib/PlaceSearch.svelte').then((m) => m.default) then PlaceSearch}<PlaceSearch {places} {areas} {marks} label={near ? 'Try another area' : 'Find a place or neighborhood'} onpick={(id) => id && goto(`${ROOT}?place=${id}`)} onarea={area} />{/await}
+					<PlaceSearch {places} {areas} {marks} label={near ? 'Try another area' : 'Find a place or neighborhood'} onpick={(id) => id && goto(`${ROOT}?place=${id}`)} onarea={area} />
 					{#if !near && finding !== 'looking'}<button class="pill soft" onclick={() => { locate(); refocus('main [data-focus]'); }}>{finding ? 'Try again' : 'Use my location'}</button>{/if}
 				{/if}
 				<p class="quiet">Your location stays on this device, and is forgotten when you leave.</p>
@@ -851,7 +854,7 @@
 		</div>
 	{:else if view === 'map'}
 		<div class="find">
-			{#await data.PlaceSearch ?? import('#lib/PlaceSearch.svelte').then((m) => m.default) then PlaceSearch}<PlaceSearch {places} {areas} {marks} label="Find a place or neighborhood" onpick={(id) => id && goto(`${ROOT}?place=${id}`)} onarea={area} />{/await}
+			<PlaceSearch {places} {areas} {marks} label="Find a place or neighborhood" onpick={(id) => id && goto(`${ROOT}?place=${id}`)} onarea={area} />
 			{#if !mood || !fits.length}<Cities view="map" />{/if}
 			{#if mood && fits.length}<p class="lit"><i style:background={MOOD_LOOK[mood].paint}></i>{listed(fits, now).open}, {MOMENTS[mood].good} <a href="{ROOT}?view=map" aria-label="Clear the mood" onclick={() => (wish = '')}>Clear</a></p>{/if}
 		</div>
@@ -878,7 +881,7 @@
 	{:else if view === 'tell' && (left || !lost)}
 		{#key `${first?.id} ${at.get('leave')}`}
 			<!-- The form came with the page's data. A change of address that loaded nothing fetches it here. -->
-			{#await data.Tell ?? import('#lib/Tell.svelte').then((m) => m.default) then Tell}<Tell {first} {areas} {places} was={was ? places.get(was)?.name : undefined} bind:draft none={storiesDone && !faults.includes(NO_NOTES) && around.every((s) => s.example)} {left} {kept} {now} storyHref={hrefOf} onback={back} {onleft} {onheld} out={approved.some((s) => s.id === left?.id)} />{/await}
+			{#await data.Tell ?? import('#lib/Tell.svelte').then((m) => m.default) then Tell}<Tell {first} {areas} {places} was={was ? places.get(was)?.name : undefined} bind:draft none={storiesDone && !faults.includes(NO_NOTES) && around.every((s) => s.example)} {left} {kept} {now} storyHref={hrefOf} onback={back} {onleft} {onheld} out={approved.some((s) => s.id === left?.id)} />{:catch}<div class="empty lost"><div><h1 tabindex="-1" data-focus>There is no connection right now.</h1><p>This part of plaza³ loads when it is first opened.</p></div><a class="pill" href={ROOT}>Back to plaza³</a></div>{/await}
 		{/key}
 	{:else if view === 'card' && place && card}
 		<!-- A translator puts its own words in place of ours, and those stay until the whole card is drawn again. -->
@@ -909,6 +912,7 @@
 				ontry={() => goto(`${ROOT}?go=${place.id}&try=${pickTry(place, Math.random())}`)}
 				onback={back}
 			/>
+			{:catch}<div class="empty lost"><div><h1 tabindex="-1" data-focus>There is no connection right now.</h1><p>This part of plaza³ loads when it is first opened.</p></div><a class="pill" href={ROOT}>Back to plaza³</a></div>
 			{/await}
 		{/key}
 	{:else if view !== 'none' && !trouble.length}

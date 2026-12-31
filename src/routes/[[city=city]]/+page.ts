@@ -1,8 +1,8 @@
 import type { PageLoad } from './$types';
 
-/** The note form, a place's own page and the search box are only for the addresses that show them, so the first page carries none of them. They are fetched here, before the page is made, so the server still draws them. */
+/** The note form and a place's own page are only for the addresses that show them, so the first page does not carry either. They are fetched here, before the page is made, so the server still draws them. With no connection the page still opens, and says so where the part would be. */
 export const load: PageLoad = async ({ url, data }) => {
-	const at = url.searchParams;
-	const [Tell, PlacePage, PlaceSearch] = await Promise.all([at.has('leave') ? import('#lib/Tell.svelte') : null, at.has('place') || at.has('story') ? import('#lib/PlacePage.svelte') : null, at.has('view') ? import('#lib/PlaceSearch.svelte') : null]);
-	return { ...data, Tell: Tell?.default ?? null, PlacePage: PlacePage?.default ?? null, PlaceSearch: PlaceSearch?.default ?? null };
+	const at = url.searchParams, none = () => null;
+	const [Tell, PlacePage] = await Promise.all([at.has('leave') ? import('#lib/Tell.svelte').catch(none) : null, at.has('place') || at.has('story') ? import('#lib/PlacePage.svelte').catch(none) : null]);
+	return { ...data, Tell: Tell?.default ?? null, PlacePage: PlacePage?.default ?? null };
 };

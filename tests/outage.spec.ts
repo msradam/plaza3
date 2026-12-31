@@ -67,3 +67,13 @@ test('without the map company the map says so and search still works', async ({ 
 	await page.locator('form.wish button.pill:not(.white)').click();
 	await page.waitForURL(/go=[nwr]/);
 });
+
+// The note form is fetched when first needed, to keep the first page light.
+test('the note form says so when it cannot load', async ({ page, context }) => {
+	await open(page);
+	await context.setOffline(true);
+	await page.getByRole('link', { name: 'Leave a note' }).first().click();
+	await expect(page.getByRole('heading', { name: 'There is no connection right now.' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Back to plaza³' })).toBeVisible();
+	await context.setOffline(false);
+});
