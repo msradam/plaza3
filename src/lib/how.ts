@@ -4,22 +4,22 @@ import type { Area, Kind, Place } from './data.ts';
 import { MOMENTS } from './moments.ts';
 import { cityTime, clock } from './opening.ts';
 import { called } from './things.ts';
-import { deal, either, inside, MANY, middles, ONE, seeded, the, type Dealt, type Step, type Want, moodless } from './ui.ts';
+import { deal, either, inside, MANY, middles, ONE, seeded, SPARES, STAY, strolled, the, type Dealt, type Step, type Want, moodless } from './ui.ts';
 
 /** How a place was picked, in counts, one step to a line: "1,680 places in New York. 912 open long enough. One drawn." */
 export function how({ steps, rested, unmet }: Pick<Dealt, 'steps' | 'rested' | 'unmet'>, city: string, { mood, areas = [] }: Pick<Want, 'mood' | 'areas'> = {}): string {
 	const there = areas.map((a) => the(a[0])).join(' or '), off = (n: number) => `${n === 0.5 ? 'half a mile' : n === 1 ? 'a mile' : `${n} miles`}${there && ` of ${there}`}`;
 	const says: Record<Step['what'], (as: never, n: number) => string> = {
-		all: () => `places in ${city}`, open: () => 'open long enough', shop: () => 'after leaving out corner shops', no: () => 'after leaving out what you said no to', borough: (b: string) => inside(b), walk: () => 'with time left after the walk',
+		all: () => `places in ${city}`, open: () => 'open long enough', shop: () => 'after leaving out corner shops', no: () => 'after leaving out what you said no to', borough: (b: string) => inside(b), walk: () => 'with time left after the walk', time: (m: number) => `that fit in your ${m} minutes, with the walk there and back and ${STAY} minutes or more there`,
 		dry: () => 'after leaving out bars, since it is before 5 pm', chair: (sure: number) => (sure ? 'with wheelchair access' : 'after leaving out those without wheelchair access'), kind: (k: string) => `after keeping to ${either(k.split(',').map((x) => MANY[x as Kind]))}`, games: () => 'with games to play',
-		things: (all: number) => `with ${all ? '' : 'some of '}what you asked for`, fresh: () => 'you have not seen yet', again: () => 'apart from the one you just saw', near: (n: number) => `within ${off(n)}`, long: () => 'after keeping to those open for 90 minutes or more', mood: () => `that may be good ${mood ? MOMENTS[mood].good : ''}`,
+		things: (all: number) => `with ${all ? '' : 'some of '}what you asked for`, fresh: () => 'you have not seen yet', again: () => 'apart from the one you just saw', near: (n: number) => `within ${off(n)}`, long: (m = 90) => `after keeping to those open for ${m} minutes or more`, mood: () => `that may be good ${mood ? MOMENTS[mood].good : ''}`,
 		inside: (i: number) => (i ? `within ${off(0.4)}` : `in ${there}`), nearest: () => 'that is the nearest', best: () => 'that suit it best', drawn: (k: Kind, n: number) => `of them ${n === 1 ? ONE[k] : MANY[k]}, after drawing a kind at random`, branch: () => 'with another name than the last one'
 	};
 	const sat = rested && `${MANY[rested][0].toUpperCase()}${MANY[rested].slice(1)} sat this one out, after two in a row`;
 	return `${[...steps.map(({ what, n, as }) => `${n.toLocaleString('en-US')} ${says[what](as as never, n)}`), sat, unmet && `${unmet.toLocaleString('en-US')} not dealt on this device before`, 'One drawn'].filter(Boolean).join('.\n')}.`;
 }
-/** A straight line is walked at about 20 minutes a mile. Past a mile and a half, which is half an hour, few would call it a walk, so only the miles are said. */
-const PACE = 20, STROLL = 1.5;
+/** Past a mile and a half, which is half an hour on foot, few would call it a walk, so only the miles are said. */
+const STROLL = 1.5;
 /** How far a card's place is from where deals start, with the walk when it is one: "0.4 miles from you, about 8 minutes on foot". `from` is "you", or "the middle of NoHo". */
 export function farFrom(far: number, from = 'you'): string {
 	return far < 0.05 ? `Right ${from === 'you' ? 'by you' : `in ${from}`}` : [`${far.toFixed(1)} miles from ${from}`, onFoot(far)].filter(Boolean).join(', ');
@@ -27,13 +27,25 @@ export function farFrom(far: number, from = 'you'): string {
 /** The walk alone, going by the miles as the card says them. Empty when it is no walk, or no distance. */
 export function onFoot(far: number): string {
 	const n = Number(far.toFixed(1));
-	return n >= 0.1 && n <= STROLL ? `about ${Math.round(n * PACE)} minutes on foot` : '';
+	return n >= 0.1 && n <= STROLL ? `about ${strolled(far)} minutes on foot` : '';
+}
+/** The card's line for somebody who said how long they have. Every number is the dealer's own: the walk as the card estimates it, and the minutes that leaves at the place. */
+export function timed({ spare, walk, there, shut }: NonNullable<Dealt['time']>): string {
+	// From the whole city, or from a spot the device only knows roughly, there is no walk to put a number on.
+	if (walk === null) return `No walk is counted here. It ${shut ? `closes first, after ${there} of your ${spare} minutes` : `is open for all ${spare} of your minutes`}.`;
+	return `${walk ? `About ${walk} minutes each way on foot` : 'No walk to speak of'}. ${shut ? 'It closes first, which' : 'That'} leaves ${there} minutes there.`;
+}
+/** The least time that finds a place when theirs found none: more minutes, or 0 for no limit. Undefined when no amount of time does. */
+export function roomier(places: Iterable<Place>, at: Date, given: Want): number | undefined {
+	const list = [...places];
+	return [...SPARES, 0].find((n) => (!n || n > given.spare!) && deal(list, at, { ...given, spare: n || undefined }));
 }
 /** Sights so large that a mile from the middle can still be inside them. */
 const BIG = new Set(['Central Park', 'Prospect Park', 'Griffith Park', 'Golden Gate Park', 'Discovery Park', 'FDR Park', 'Venice Beach', 'The Walk of Fame', 'The Magnificent Mile', 'Navy Pier']);
 /** Why this place, naming only what had a part in choosing it. Empty when nothing they said did. */
-export function reason({ place, kind, mood, area, far, missing, spent, things, lacking, nowhere, barred, gone, spurned, able }: Dealt, { kinds = [], refused = [], borough, mood: felt, city, has, rough }: Pick<Want, 'kinds' | 'refused' | 'borough' | 'mood'> & { city: string; /** The device only knew roughly where they are, so a distance would be made up. */ rough?: boolean; /** The kinds this city has at all. */ has: Set<Kind> }): string {
-	const by = area ? `near ${the(area)}` : far !== undefined ? 'near you' : borough ? inside(borough.name) : 'right now';
+export function reason({ place, kind, mood, area, far, missing, spent, things, lacking, nowhere, barred, gone, spurned, able, time, steps }: Dealt, { kinds = [], refused = [], borough, mood: felt, city, has, rough }: Pick<Want, 'kinds' | 'refused' | 'borough' | 'mood'> & { city: string; /** The device only knew roughly where they are, so a distance would be made up. */ rough?: boolean; /** The kinds this city has at all. */ has: Set<Kind> }): string {
+	// What we did not find was looked for inside the minutes they have, when those left places out.
+	const by = `${area ? `near ${the(area)}` : far !== undefined ? 'near you' : borough ? inside(borough.name) : 'right now'}${time && steps.some((s) => s.what === 'time') ? ` within your ${time.spare} minutes` : ''}`;
 	const where = far === undefined ? (borough ? inside(borough.name) : '') : area && far <= (BIG.has(area) ? 2 : 1) ? place.area === area ? inside(area) : `near ${the(area)}` : rough && !area ? (far < 2 ? 'near you' : `about ${Math.round(far)} miles from you`) : far < 0.1 ? 'right by you' : `${far.toFixed(1)} miles from ${area ? the(area) : 'you'}`;
 	const none = missing.filter((k) => !has.has(k)), shut = missing.filter((k) => has.has(k)), names = (some: Kind[]) => either(some.map((k) => MANY[k]));
 	const no = kinds.length ? `no ${names(kinds)}` : 'nowhere', wanted = (some: string[]) => called(some).replace('dogs being welcome', 'a welcome for dogs'), both = wanted([...things, ...lacking]);
@@ -54,19 +66,19 @@ export function reason({ place, kind, mood, area, far, missing, spent, things, l
 	return [...sorry, main && `${main[0].toUpperCase()}${main.slice(1)}${missing.length ? ' instead' : ''}.`, ...there, guess, dark].filter(Boolean).join(' ');
 }
 
-/** What it takes to deal a card again anywhere: a seed, the minute it was dealt at, counted from 1970, and where it starts, which is nothing for the whole city or the name of a neighborhood. `rolls` is how many times it was rolled on from the first card. */
-export type Draw = { seed: number; minute: number; start: string; rolls?: number };
+/** What it takes to deal a card again anywhere: a seed, the minute it was dealt at, counted from 1970, where it starts, which is nothing for the whole city or the name of a neighborhood, and the time limit when there was one. `rolls` is how many times it was rolled on from the first card. */
+export type Draw = { seed: number; minute: number; start: string; rolls?: number; /** The minutes they said they have, when they said. A roll link carries none. */ spare?: number };
 /** A neighborhood to start from, measured from the middle of its places as the front page does. */
 export const hood = (list: Place[], start: string): Area[] => { const at = middles(list).get(start); return at ? [[start, ...at]] : []; };
 /** The rolls so far from the last link, so that rolling on deals one card and not all of them again. */
 let chain: { key: string; seed: number; cards: (Dealt | null)[] } | undefined;
 /** The same card for the same draw, wherever it is run. Each roll after the first gets its seed from the one before and leaves out what those dealt, so phones that roll on stay in step without a word to each other. */
-export function redeal(places: Iterable<Place>, { seed, minute, start, rolls = 0 }: Draw): Dealt | null {
-	const list = [...places], areas = hood(list, start), key = `${seed} ${minute} ${start} ${list.length}`;
+export function redeal(places: Iterable<Place>, { seed, minute, start, rolls = 0, spare }: Draw): Dealt | null {
+	const list = [...places], areas = hood(list, start), key = `${seed} ${minute} ${start} ${list.length} ${spare}`;
 	if (chain?.key !== key) chain = { key, seed, cards: [] };
 	const { cards } = chain;
 	while (cards.length <= rolls && cards.at(-1) !== null) {
-		cards.push(deal(list, new Date(minute * 60_000), { areas, not: cards.map((c) => c!.place.id), tried: cards.map((c) => c!.name), random: seeded(chain.seed) }));
+		cards.push(deal(list, new Date(minute * 60_000), { areas, spare, not: cards.map((c) => c!.place.id), tried: cards.map((c) => c!.name), random: seeded(chain.seed) }));
 		chain.seed = (seeded(chain.seed)() * 2 ** 32) >>> 0;
 	}
 	return cards[rolls] ?? null;
@@ -77,10 +89,10 @@ export function upTo(places: Iterable<Place>): string {
 	for (const { edited = '', checked = '' } of places) m = [m, edited, checked].sort()[2];
 	return m && new Date(`${m}-15`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 }
-/** What anybody needs to deal the same card, in words. scripts/redeal.ts takes the seed, the minute and the start. */
-function proof(list: Place[], { seed, minute, start, rolls }: Draw): string {
+/** What anybody needs to deal the same card, in words. scripts/redeal.ts takes the seed, the minute, the start and the time limit. */
+function proof(list: Place[], { seed, minute, start, rolls, spare }: Draw): string {
 	const at = new Date(minute * 60_000), { date, minute: m } = cityTime(at);
-	return `Seed ${seed.toString(36)}${rolls ? `, rolled on ${rolls} ${rolls === 1 ? 'time' : 'times'}` : ''}.\nMinute ${at.toISOString().slice(0, 16)}Z, which was ${clock(m)} on ${new Date(date).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' })} in ${CITY.name}.\nStarted from ${start ? the(start) : `all of ${CITY.name}`}.\nPlaces file with map changes up to ${upTo(list)}.`;
+	return `Seed ${seed.toString(36)}${rolls ? `, rolled on ${rolls} ${rolls === 1 ? 'time' : 'times'}` : ''}.\nMinute ${at.toISOString().slice(0, 16)}Z, which was ${clock(m)} on ${new Date(date).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' })} in ${CITY.name}.\nStarted from ${start ? the(start) : `all of ${CITY.name}`}.${spare ? `\nTime limit ${spare} minutes.` : ''}\nPlaces file with map changes up to ${upTo(list)}.`;
 }
 /** The end of "How this was picked": what it takes to run the draw again, or what else had a part in it, so that nobody can. `given` is all the deal was given, and `typed` says that there were words in the box. Whether it can be run again is found by running it. */
 export function again(places: Iterable<Place>, found: Dealt, draw: Draw, given: Want, typed: boolean): string {
@@ -95,7 +107,7 @@ export function again(places: Iterable<Place>, found: Dealt, draw: Draw, given: 
 /** A roll link is good for this many minutes. A place is dealt only with 45 minutes or more left at the link's minute, so one from a link this old is still open for a quarter of an hour. Forty rolls is as far as one link goes. */
 export const FRESH = 30, MOST = 40;
 /** What follows "#roll=" in a link: the seed and the minute it was made, both in base 36, the rolls so far, and the start. Null when it is not whole. */
-export function readRoll(code: string): Required<Draw> | null {
+export function readRoll(code: string): Required<Omit<Draw, 'spare'>> | null {
 	const [, seed, minute, rolls, start] = /^([0-9a-z]{1,7})\.([0-9a-z]{1,6})\.(\d\d?)\.(.*)$/.exec(code) ?? [];
 	try { return seed && parseInt(seed, 36) < 2 ** 32 ? { seed: parseInt(seed, 36), minute: parseInt(minute, 36), rolls: +rolls, start: decodeURIComponent(start) } : null; } catch { return null; }
 }

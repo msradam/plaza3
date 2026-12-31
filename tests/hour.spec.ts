@@ -1,0 +1,92 @@
+import { expect, look, open, test } from './page.ts';
+import type { Page } from '@playwright/test';
+
+/** A corner in the East Village with plenty close by, and the middle of the reservoir in Central Park, a third of a mile from the nearest door. */
+const HERE = { latitude: 40.72917, longitude: -73.98713 }, RESERVOIR = { latitude: 40.7855, longitude: -73.9625 };
+const deal = (page: Page) => page.getByRole('button', { name: 'Surprise me', exact: true }).click();
+/** The walk each way and the minutes there, as the card says them, and whether it says that the place closes first. */
+async function line(page: Page) {
+	const step = await page.locator('.step').innerText(), [said = '', walk, there] = /(?:About (\d+) minutes each way on foot|No walk to speak of)\. (?:That|It closes first, which) leaves (\d+) minutes there\./.exec(step) ?? [];
+	expect(said, step).not.toBe('');
+	// The walk is the one the card says of the distance, when it says one.
+	const foot = /bout (\d+) minutes on foot/.exec(step)?.[1];
+	if (foot) expect(foot).toBe(walk);
+	return { walk: +(walk ?? 0), there: +there, shut: said.includes('closes first') };
+}
+
+test('with no limit a card is dealt as before, and says nothing about time', async ({ page }) => {
+	await open(page);
+	await expect(page.getByLabel('I have')).toHaveValue('0');
+	await deal(page);
+	await expect(page.locator('.step h2')).toBeVisible();
+	await expect(page.locator('.step')).not.toContainText(/each way|minutes there/);
+	await page.locator('summary').click();
+	await expect(page.locator('.steps')).toContainText('open long enough');
+	await expect(page.locator('.steps')).not.toContainText('that fit in your');
+	await expect(page.locator('.again')).toContainText('Anybody can run this draw again');
+	await expect(page.locator('.again')).not.toContainText('Time limit');
+	expect(await page.evaluate(() => localStorage.getItem('third-plaza:spare'))).toBeNull();
+});
+test('with half an hour from where they are every card fits, its numbers add up, and where they are goes nowhere', async ({ page, context }) => {
+	const sent: string[] = [];
+	page.on('request', (r) => sent.push(`${r.url()} ${r.postData() ?? ''} ${JSON.stringify(r.headers())}`));
+	await context.grantPermissions(['geolocation']);
+	await context.setGeolocation(HERE);
+	await open(page);
+	await page.getByLabel('Start from').selectOption('me');
+	await page.getByLabel('I have').selectOption('30');
+	await deal(page);
+	const names: string[] = [];
+	for (let i = 0; i < 5; i++) {
+		await expect(page.locator('.step h2')).not.toHaveText(names.at(-1) ?? '');
+		names.push(await page.locator('.step h2').innerText());
+		const { walk, there, shut } = await line(page);
+		// There and back and the stay are never more than they have, and the stay is worth going for.
+		expect(2 * walk + there).toBeLessThanOrEqual(30);
+		expect(there).toBeGreaterThanOrEqual(20);
+		if (!shut) expect(2 * walk + there).toBe(30);
+		await look(page);
+		if (i < 4) await page.getByRole('button', { name: 'Try another place' }).click();
+	}
+	await page.locator('summary').click();
+	await expect(page.locator('.steps')).toContainText(/\d that fit in your 30 minutes, with the walk there and back and 20 minutes or more there\./);
+	// The walk was from where they are, which stays out of any code, so the card gives none.
+	await expect(page.locator('.again')).toContainText('Nobody else can run this draw again. It also went by where you are');
+	expect(await page.evaluate(() => localStorage.getItem('third-plaza:spare'))).toBe('[30]');
+	await open(page);
+	await expect(page.getByLabel('I have')).toHaveValue('30');
+	expect(sent.length).toBeGreaterThan(5);
+	expect(sent.filter((s) => /40\.72|73\.98|spare/i.test(s))).toEqual([]);
+});
+test('from a neighborhood the limit is printed with the seed, so the draw can be run again', async ({ page }) => {
+	await open(page);
+	await page.getByLabel('Start from').selectOption('NoHo');
+	await page.getByLabel('I have').selectOption('60');
+	await deal(page);
+	const { walk, there, shut } = await line(page);
+	expect(2 * walk + there).toBeLessThanOrEqual(60);
+	if (!shut) expect(2 * walk + there).toBe(60);
+	await page.locator('summary').click();
+	await expect(page.locator('.again')).toContainText('Anybody can run this draw again');
+	await expect(page.locator('.again')).toContainText(/Started from NoHo\.\s*Time limit 60 minutes\./);
+});
+test('when nothing fits the time, the page says so and offers more time or the whole city', async ({ page, context }) => {
+	await context.grantPermissions(['geolocation']);
+	await context.setGeolocation(RESERVOIR);
+	await open(page);
+	await page.getByLabel('Start from').selectOption('me');
+	await page.getByLabel('I have').selectOption('30');
+	await deal(page);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nothing open fits in your 30 minutes, with the walk there and back.');
+	await expect(page.getByRole('button', { name: 'Anywhere in New York' })).toBeVisible();
+	await look(page);
+	await page.getByRole('button', { name: 'I have an hour' }).click();
+	const { walk, there } = await line(page);
+	expect(2 * walk + there).toBeLessThanOrEqual(60);
+	expect(walk).toBeGreaterThan(5);
+	expect(await page.evaluate(() => localStorage.getItem('third-plaza:spare'))).toBe('[60]');
+	// With the whole city there is no walk to count, and the card says that too.
+	await look(page);
+	await page.getByRole('button', { name: 'Anywhere in New York' }).click();
+	await expect(page.locator('.step')).toContainText('No walk is counted here. It is open for all 60 of your minutes.');
+});

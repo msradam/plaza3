@@ -8,8 +8,8 @@ import { asking } from './asks.ts';
 import { pickTry, TRIES, trying } from './tries.ts';
 import { cityAt, visit } from './city.ts';
 import { openNow } from './opening.ts';
-import { farFrom, how, onFoot, reason } from './how.ts';
-import { beginning, deal, due, daily, few, findAreas, findMarks, followers, keepStart, loadStart, middles, miles, nearest, oneOff, pairs, planHref, sentences, together, when, type Plan } from './ui.ts';
+import { farFrom, how, onFoot, reason, timed } from './how.ts';
+import { beginning, deal, due, daily, few, findAreas, findMarks, fit, followers, keepSpare, keepStart, loadSpare, loadStart, middles, miles, nearest, oneOff, pairs, planHref, sentences, together, when, type Plan } from './ui.ts';
 import { around, arrive, blank, findPlaces, hasContact, headline, KINDS, look, MOOD_LOOK, openFirst, recent, string, titled, type Mine } from './ui.ts';
 
 test('around finds the phrase, or leaves the words whole', () => {
@@ -407,4 +407,69 @@ test('no kind is dealt three times running while another fits, and a place dealt
 	// A kind whose places this device has all had gives way to the kinds with something new.
 	const mixed = [...three, p('book0', 'book')];
 	for (let i = 0; i < 20; i++) assert.equal(deal(mixed, now, { seen: ['book0'] })!.place.kind, 'cafe');
+});
+
+test('the minutes somebody has must hold the walk both ways and a stay of 20 or more', () => {
+	// The walk is the one the card says: 0.4 miles is about 8 minutes.
+	assert.match(farFrom(0.4), /about 8 minutes on foot$/);
+	assert.deepEqual(fit(60, 300, 0.4), { walk: 8, there: 44, shut: false });
+	assert.deepEqual(fit(30, 300, 0.2), { walk: 4, there: 22, shut: false });
+	assert.equal(fit(30, 300, 0.9), null, 'a limit shorter than the walk there and back');
+	assert.equal(fit(30, 300, 0.3), null, 'six minutes each way leaves 18');
+	// A place that closes inside the stay is worth going to while 20 minutes are left there, and the line says that it closes first.
+	assert.deepEqual(fit(90, 50, 0.5), { walk: 10, there: 40, shut: true });
+	assert.equal(fit(90, 45, 1.4), null, 'it closes 17 minutes after they get there');
+	// With no start there is no walk to count, and the 45 minutes every dealt place has left are always enough.
+	assert.deepEqual([fit(30, 45, null), fit(90, 45, null)], [{ walk: null, there: 30, shut: false }, { walk: null, there: 45, shut: true }]);
+	assert.equal(timed({ spare: 60, walk: 8, there: 44, shut: false }), 'About 8 minutes each way on foot. That leaves 44 minutes there.');
+	assert.equal(timed({ spare: 90, walk: 10, there: 40, shut: true }), 'About 10 minutes each way on foot. It closes first, which leaves 40 minutes there.');
+	assert.equal(timed({ spare: 30, walk: 0, there: 30, shut: false }), 'No walk to speak of. That leaves 30 minutes there.');
+	assert.equal(timed({ spare: 30, walk: null, there: 30, shut: false }), 'No walk is counted here. It is open for all 30 of your minutes.');
+	assert.equal(timed({ spare: 90, walk: null, there: 45, shut: true }), 'No walk is counted here. It closes first, after 45 of your 90 minutes.');
+});
+test('a deal keeps to the minutes somebody has, counts what that left out, and says what the card will', () => {
+	const now = new Date('2026-12-21T14:00:00-05:00'), HARLEM = ['Harlem', -73.95, 40.81] as Area, me = { from: [-73.95, 40.81] as [number, number] };
+	const p = (id: string, north: number, more: Partial<Place> = {}): Place => ({ id, name: id, kind: 'cafe', at: [-73.95, 40.81 + north / 69.1], hours: 'Mo-Su 09:00-22:00', ...more });
+	const each = (some: Place[], at: Date, want: Parameters<typeof deal>[2]) => [...new Set(Array.from({ length: 60 }, () => deal(some, at, want)?.place.id))].sort();
+	const all = [p('door', 0.2), p('walk', 0.9), p('brief', 0.1, { hours: 'Mo-Su 09:00-15:00' })];
+	for (const start of [me, { areas: [HARLEM] }]) {
+		assert.deepEqual(each(all, now, { ...start, spare: 30 }), ['brief', 'door'], 'with half an hour, nothing 18 minutes away, and no need for 90 minutes of opening');
+		assert.deepEqual([each(all, now, { ...start, spare: 90 }), each(all, now, start)], [['door'], ['door']], 'with 90 minutes or no limit, the one about to close gives way as before');
+		assert.equal(deal([all[1]], now, { ...start, spare: 30 }), null);
+	}
+	const got = deal(all, now, { ...me, spare: 60, not: ['door', 'brief'] })!;
+	assert.deepEqual([got.place.id, got.time], ['walk', { spare: 60, walk: 18, there: 24, shut: false }]);
+	assert.equal(deal(all, now, me)!.time, undefined);
+	const tight = deal(all, now, { areas: [HARLEM], spare: 30, kinds: ['book'] })!, said = how(tight, 'New York', { areas: [HARLEM] });
+	assert.match(said, /^3 places in New York\.\n2 that fit in your 30 minutes, with the walk there and back and 20 minutes or more there\.\n/);
+	assert.match(reason(tight, { kinds: ['book'], city: 'New York', has: new Set(['cafe', 'book'] as const) }), /^We found no bookstores open near Harlem within your 30 minutes\. /);
+	assert.match(how(deal(all, now, { ...me, spare: 60 })!, 'New York'), /\n1 after keeping to those open for 60 minutes or more\.\n/);
+	// No start, or one the device only knows roughly: no walk is counted, so the limit takes no place away and no step says it did.
+	for (const start of [{}, { ...me, rough: true }]) {
+		const far = deal([all[1]], now, { ...start, spare: 30 })!;
+		assert.deepEqual([far.time, far.steps.some((s) => s.what === 'time')], [{ spare: 30, walk: null, there: 30, shut: false }, false]);
+	}
+	assert.deepEqual(deal([all[2]], now, { spare: 90 })!.time, { spare: 90, walk: null, there: 60, shut: true }, 'a place closing inside the stay');
+	// Past midnight: twenty to midnight on a Tuesday, at a bar that closes at one.
+	const bar = p('bar', 0.4, { kind: 'bar', hours: 'Mo-Su 18:00-01:00' }), night = new Date('2027-01-12T23:40:00-05:00');
+	assert.deepEqual(deal([bar], night, { ...me, spare: 90 })!.time, { spare: 90, walk: 8, there: 72, shut: true });
+	assert.deepEqual(deal([bar], night, { ...me, spare: 60 })!.time, { spare: 60, walk: 8, there: 44, shut: false });
+	assert.equal(deal([bar], new Date('2027-01-13T00:20:00-05:00'), { ...me, spare: 30 }), null, 'forty minutes are not long enough for anybody');
+	// The day the clocks change, the closing time is read by the city's new clock: two in the afternoon is 18:00 UTC, not 19:00.
+	const sunday = p('sunday', 0.4, { hours: 'Mo-Su 09:00-15:00' });
+	assert.deepEqual(deal([sunday], new Date('2027-03-14T18:00:00Z'), { ...me, spare: 90 })!.time, { spare: 90, walk: 8, there: 52, shut: true });
+	assert.deepEqual(deal([sunday], new Date('2027-11-07T19:00:00Z'), { ...me, spare: 90 })!.time, { spare: 90, walk: 8, there: 52, shut: true });
+});
+test('how long they have is kept as the choice alone, and anything else kept there is no limit', () => {
+	const kept = new Map<string, string>();
+	Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) } });
+	try {
+		assert.equal(loadSpare(), 0);
+		keepSpare(60);
+		assert.deepEqual([loadSpare(), [...kept]], [60, [['third-plaza:spare', '[60]']]]);
+		kept.set('third-plaza:spare', '[45]');
+		assert.equal(loadSpare(), 0);
+		keepSpare(0);
+		assert.deepEqual([loadSpare(), kept.get('third-plaza:spare')], [0, '[]']);
+	} finally { Reflect.deleteProperty(globalThis, 'localStorage'); }
 });

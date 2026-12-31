@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { visit } from './city.ts';
 import type { Place } from './data.ts';
-import { again, freshRoll, hood, how, over, readRoll, redeal, rolled, upTo, writeRoll, type Draw } from './how.ts';
+import { again, freshRoll, hood, how, over, readRoll, redeal, rolled, timed, upTo, writeRoll, type Draw } from './how.ts';
 import { deal, seeded, type Want } from './ui.ts';
 
 visit('nyc');
@@ -103,4 +103,21 @@ test('an old roll, one from a clock far ahead, one rolled forty times and one fr
 	assert.equal(rolled(places, 'not a roll', 0, now), null);
 	// Four in the morning on a Tuesday: whatever is open is dealt, and when nothing is, nothing.
 	assert.equal(rolled([], writeRoll(draw), 0, now), null);
+});
+
+test('a time limit is printed with the seed, and the script takes it and deals the same card', () => {
+	const seed = parseInt('1x9k2f3', 36), draw = { seed, minute: MINUTE, start: 'NoHo', spare: 30 }, noho = { areas: hood(places, 'NoHo'), spare: 30 };
+	const found = deal(places, AT, { ...noho, random: seeded(seed) })!, says = again(places, found, draw, noho, false);
+	assert.match(says, /^Anybody can[\s\S]+Started from NoHo\.\nTime limit 30 minutes\.\nPlaces file/);
+	assert.equal(redeal(places, draw)!.place.id, found.place.id);
+	assert.ok(found.time!.walk !== null && 2 * found.time!.walk + found.time!.there <= 30);
+	const out = execFileSync(process.execPath, ['scripts/redeal.ts', 'nyc', '1x9k2f3', '2027-01-11T19:07Z', 'NoHo', '0', '30'], { cwd: new URL('../..', import.meta.url), encoding: 'utf8' });
+	assert.ok(out.includes(`${found.place.name} (${found.place.id})`) && out.includes(`\n${timed(found.time!)}\n`) && out.endsWith(`${how(found, 'New York', noho)}\n`));
+	// Without the limit the same seed is another draw, so a card that left it out could not be run again.
+	assert.notEqual(how(redeal(places, { ...draw, spare: undefined })!, ''), how(found, ''));
+	// From where they are, the limit went by the walk from there, and that stays out of any code.
+	const me = { from: [-73.99, 40.73] as [number, number], spare: 30 };
+	assert.match(again(places, deal(places, AT, { ...me, random: seeded(seed) })!, { ...draw, start: '' }, me, false), /^Nobody else can run this draw again\. It also went by where you are\./);
+	// A roll link carries no limit, so it deals as it did.
+	assert.equal(rolled(places, writeRoll({ seed, minute: MINUTE, start: 'NoHo' }), 0, MINUTE * 60_000)!.because.place, redeal(places, { seed, minute: MINUTE, start: 'NoHo' })!.place.id);
 });

@@ -248,6 +248,10 @@ export function loadMine(): Mine[] {
 /** Where deals start from: "me", or a neighborhood of the city it was chosen in. Only the choice is kept, never where they are. */
 export function loadStart(): string { const [from, city] = load<string>('third-plaza:from'); return typeof from === 'string' && (from === 'me' || city === CITY.slug) ? from : ''; }
 export const keepStart = (from: string) => keep('third-plaza:from', from ? [from, CITY.slug] : []);
+/** The minutes somebody can say they have. Nothing kept, or anything else, is no limit. Only the choice is kept. */
+export const SPARES = [30, 60, 90];
+export const loadSpare = (): number => { const [n] = load<number>('third-plaza:spare'); return SPARES.includes(n) ? n : 0; };
+export const keepSpare = (n: number) => keep('third-plaza:spare', n ? [n] : []);
 /** Places dealt on this device, the newest last, so that the next visit does not start with the same ones. */
 export const loadDealt = () => load<string>('third-plaza:dealt');
 export const keepDealt = (ids: string[]) => keep('third-plaza:dealt', ids);
@@ -278,6 +282,16 @@ export const LEFT = 45;
 const RATHER = 90;
 /** Minutes to walk a mile, with something added because streets are not straight lines. */
 const WALK = 25;
+/** What a card says of a walk: a straight line at about 20 minutes a mile, going by the miles as the card writes them. */
+const PACE = 20;
+export const strolled = (far: number): number => Math.round(Number(far.toFixed(1)) * PACE);
+/** The shortest stay worth going out for, in minutes. */
+export const STAY = 20;
+/** How a visit fits the minutes somebody has: the walk each way as the card estimates it, and the minutes that leaves at the place, which end early when it closes first (`shut`). `left` is the minutes until it closes. `far` is in miles, and null when there is no start to walk from, so that no walk is counted. Null when less than STAY is left there. */
+export function fit(spare: number, left: number, far: number | null): { walk: number | null; there: number; shut: boolean } | null {
+	const walk = far === null ? null : strolled(far), free = spare - 2 * (walk ?? 0), open = left - (walk ?? 0);
+	return Math.min(free, open) >= STAY ? { walk, there: Math.min(free, open), shut: open < free } : null;
+}
 /** Some corner shops are mapped as cafes. They stay on the map, but nobody is sent to one by surprise. */
 const shop = (p: Place) => p.kind !== 'bar' && /\b(market|juice|deli)\b/i.test(p.name);
 /** Where board games are for sale rather than for playing. */
@@ -292,6 +306,10 @@ export type Want = Partial<Pick<Asked, 'kinds' | 'refused' | 'areas' | 'avoid' |
 	order?: string[];
 	/** Where the person is, if they pressed for it. A neighborhood they name comes before it. */
 	from?: [number, number] | null;
+	/** The minutes they have, when they said: 30, 60 or 90. The walk there and back and a stay of STAY or more must fit. */
+	spare?: number;
+	/** The device only knows roughly where they are, so no walk from there is counted against the minutes they have. */
+	rough?: boolean;
 	/** Places already dealt on this visit, the newest last. */
 	not?: string[];
 	/** Places dealt on this device before. They wait until the rest of what fits has been dealt. */
@@ -303,13 +321,15 @@ export type Want = Partial<Pick<Asked, 'kinds' | 'refused' | 'areas' | 'avoid' |
 /** `as` is what a count depends on: a distance, a neighborhood, a kind or how many things. */
 /** Kinds where only a place or two has moods. Keeping to those would give everybody the same bar. */
 export const moodless = (k: Kind): boolean => ['bar', 'museum', 'gallery', 'music'].includes(k);
-export type Step = { what: 'all' | 'open' | 'shop' | 'no' | 'borough' | 'walk' | 'dry' | 'chair' | 'kind' | 'games' | 'things' | 'fresh' | 'again' | 'near' | 'long' | 'mood' | 'inside' | 'nearest' | 'best' | 'drawn' | 'branch'; n: number; as?: string | number };
+export type Step = { what: 'all' | 'open' | 'shop' | 'no' | 'borough' | 'walk' | 'time' | 'dry' | 'chair' | 'kind' | 'games' | 'things' | 'fresh' | 'again' | 'near' | 'long' | 'mood' | 'inside' | 'nearest' | 'best' | 'drawn' | 'branch'; n: number; as?: string | number };
 /** A dealt place, what to try there, and what had a part in choosing it. */
 export type Dealt = {
 	place: Place; name: string;
 	kind: boolean; mood: boolean;
 	/** The neighborhood it was measured from, and how far that is in miles. */
 	area?: string; far?: number;
+	/** When they said how long they have: those minutes, the walk each way (null when none was counted), the minutes left at the place, and whether that is because it closes first. */
+	time?: { spare: number } & NonNullable<ReturnType<typeof fit>>;
 	/** Kinds they named, when this is not one of them. `spent` is true when that is because each one within reach has been dealt. */
 	missing: Kind[]; spent: boolean;
 	/** Things they asked for: those this place has, and those we found nowhere within reach. */
@@ -329,21 +349,25 @@ export type Dealt = {
 /** Numbers from 0 up to 1 that are the same every time for the same seed (this one is called mulberry32), so that a draw can be run again. */
 export const seeded = (seed: number) => (): number => { let t = (seed = (seed + 0x6d2b79f5) | 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };
 /** One place that is surely open for a while, and something to try there. Null when no place is. What they refused is never dealt. */
-export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused = [], areas = [], avoid = [], borough, things = [], without = [], mood, order, from, not = [], seen = [], tried = [], random = Math.random }: Want = {}): Dealt | null {
+export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused = [], areas = [], avoid = [], borough, things = [], without = [], mood, order, from, spare, rough, not = [], seen = [], tried = [], random = Math.random }: Want = {}): Dealt | null {
 	const centers = areas.length ? areas.map(([name, lng, lat]) => ({ name, at: [lng, lat] as [number, number] })) : from ? [{ name: undefined, at: from }] : [];
 	const dry = early(now) && !kinds.includes('bar');
 	const heard = new Set<string>();
 	const list = [...places], lefts = new Map(list.map((p) => [p, openLikely(p, now) ?? 0]));
 	const no = (p: Place) => refused.includes(p.kind) || without.some((k) => holds(p, k)) || (avoid.length > 0 && (!p.area || avoid.includes(p.area)));
-	const every = list.flatMap((place) => {
+	// The time we would rather have is never longer than the time they have: somebody with half an hour has no use for 90 minutes of opening.
+	const rather = Math.min(RATHER, spare ?? RATHER), paced = centers.length > 0 && !(rough && !areas.length);
+	const reached = list.flatMap((place) => {
 		if (not.includes(place.id)) heard.add(place.name);
 		if (place.kind === 'chess' || shop(place) || without.some((k) => holds(place, k)) || (avoid.length && (!place.area || avoid.includes(place.area))) || (borough && !borough.areas.includes(place.area ?? ''))) return [];
 		const left = lefts.get(place)!;
 		if (left < LEFT) return [];
 		const near = centers.map((c) => ({ ...c, far: miles(c.at, place.at) })).sort((a, b) => a.far - b.far)[0];
 		const stay = left - (areas.length ? 0 : Math.min(near?.far ?? 0, 2) * WALK);
-		return stay < LEFT ? [] : [{ place, stay, area: near?.name, far: near?.far ?? 0 }];
+		return stay < LEFT ? [] : [{ place, stay, area: near?.name, far: near?.far ?? 0, time: spare ? fit(spare, left, paced ? near!.far : null) : null }];
 	});
+	// The 45 minutes above stand whatever the limit is. The limit only takes away: a walk too long for it, or a place that closes before a stay worth going for.
+	const every = spare ? reached.filter((x) => x.time) : reached;
 	const open = every.filter((x) => !refused.includes(x.place.kind));
 	type One = (typeof open)[number];
 	const fair = open.filter((x) => !(dry && x.place.kind === 'bar'));
@@ -357,7 +381,7 @@ export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused =
 	type Found = { from: One[]; mood: boolean; far?: number; long?: boolean; ring?: number };
 	function choose(some: One[]): Found | null {
 		for (const step of steps) {
-			const reach = some.filter(step.at(-1)!), long = reach.filter((x) => x.stay >= RATHER), pool = long.length ? long : reach;
+			const reach = some.filter(step.at(-1)!), long = reach.filter((x) => x.stay >= rather), pool = long.length ? long : reach;
 			for (const test of [suits, () => true]) for (const [i, ring] of step.entries()) { const found = pool.filter((x) => test(x) && ring(x)); if (found.length) return { from: found, mood: test === suits, far: steps.indexOf(step), long: !!long.length, ring: i }; }
 		}
 		return null;
@@ -379,7 +403,7 @@ export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused =
 	if (!got) return null;
 
 	// The same way again, one thing at a time, to say how many were left after each. What changed nothing had no part.
-	const trail: Step[] = [{ what: 'all', n: list.length }], ones = new Map(every.map((x) => [x.place, x])), ready = new Set(all);
+	const trail: Step[] = [{ what: 'all', n: list.length }], ones = new Map(reached.map((x) => [x.place, x])), ready = new Set(all);
 	let left = list;
 	const sift = (what: Step['what'], test: (p: Place) => boolean, as?: Step['as']) => { const next = left.filter(test); if (next.length < left.length) trail.push({ what, n: next.length, as }); left = next; };
 	const sifted = (what: Step['what'], test: (x: One) => boolean, as?: Step['as']) => sift(what, (p) => test(ones.get(p)!), as);
@@ -388,6 +412,7 @@ export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused =
 	sift('no', (p) => !no(p));
 	if (borough) sift('borough', (p) => borough.areas.includes(p.area ?? ''), borough.name);
 	sift('walk', (p) => ones.has(p));
+	if (spare) sifted('time', (x) => !!x.time, spare);
 	sift('dry', (p) => !(dry && p.kind === 'bar'));
 	sifted('chair', (x) => ready.has(x), able ? 1 : 0);
 	for (const what of got.by) sifted(what, { kind: named, games, fresh, again: (x: One) => x.place.id !== not.at(-1) }[what as 'fresh'], what === 'kind' ? kinds.join() : undefined);
@@ -395,7 +420,7 @@ export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused =
 	if (got.far === undefined) sifted('nearest', (x) => x === got.from[0]);
 	else {
 		sifted('near', steps[got.far].at(-1)!, (areas.length ? [1, 2] : [0.5, 1, 2])[got.far]);
-		if (got.long) sifted('long', (x) => x.stay >= RATHER);
+		if (got.long) sifted('long', (x) => x.stay >= rather, rather);
 		if (got.mood) sifted('mood', suits);
 		sifted('inside', steps[got.far][got.ring!], got.ring);
 	}
@@ -439,7 +464,7 @@ export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused =
 	// Nobody wants the patio on a January night or the fire in July, unless they asked for one.
 	const wish = [...things, ...play], name = pickTry(one.place, random(), mood, wish, [...unkind(now), ...(late(one.place, now) ? ['near-1', 'near-2'] : []), ...tried]);
 	const spurned = nowhere.length > 0 && !!choose(every.filter((x) => refused.includes(x.place.kind) && nowhere.every((k) => holds(x.place, k))));
-	return { place: one.place, name, steps: trail, ...(rested && { rested: b }), ...(last.length < whole && { unmet: last.length }), spurned, able, things: [...here, ...play], lacking, nowhere, barred: dry && !kinds.length && nowhere.length > 0 && nowhere.every((k) => choose(open.filter((x) => x.place.kind === 'bar' && holds(x.place, k)))), gone: lacking.length > 0 && !!choose(likely.filter((x) => held(x) === things.length)), kind: named(one), mood: got.mood, ...(centers.length && { area: one.area, far: one.far }), missing: named(one) ? [] : kinds, spent: !named(one) && !!choose(asked) };
+	return { place: one.place, name, steps: trail, ...(rested && { rested: b }), ...(last.length < whole && { unmet: last.length }), spurned, able, things: [...here, ...play], lacking, nowhere, barred: dry && !kinds.length && nowhere.length > 0 && nowhere.every((k) => choose(open.filter((x) => x.place.kind === 'bar' && holds(x.place, k)))), gone: lacking.length > 0 && !!choose(likely.filter((x) => held(x) === things.length)), kind: named(one), mood: got.mood, ...(centers.length && { area: one.area, far: one.far }), ...(one.time && { time: { spare: spare!, ...one.time } }), missing: named(one) ? [] : kinds, spent: !named(one) && !!choose(asked) };
 }
 
 export const ONE: Record<Kind, string> = { book: 'a bookstore', cafe: 'a cafe', library: 'a library', game: 'a game cafe', bar: 'a bar', museum: 'a museum', gallery: 'a gallery', music: 'a record store', chess: 'a chess table' }, MANY: Record<Kind, string> = { book: 'bookstores', cafe: 'cafes', library: 'libraries', game: 'game cafes', bar: 'bars', museum: 'museums', gallery: 'galleries', music: 'record stores', chess: 'chess tables' };

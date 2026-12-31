@@ -26,8 +26,8 @@
 		pocket: boolean;
 		/** The city, when somebody was sent this card. Empty when it was dealt here. */
 		town: string;
-		/** How it was picked, in counts, when it was dealt here. `guess` is true when a mood had a part. `again` is what it takes to run the draw again, or why nobody can. */
-		how?: { says: string; guess: boolean; again?: string };
+		/** How it was picked, in counts, when it was dealt here. `guess` is true when a mood had a part. `again` is what it takes to run the draw again, or why nobody can. `time` is the walk and the stay, when they said how long they have. */
+		how?: { says: string; guess: boolean; again?: string; time?: string };
 		/** Another of our cities, when they named one. */
 		other?: { name: string; href: string };
 		/** How far it is from where deals start, and the walk when it is one. */
@@ -100,6 +100,8 @@
 		<p>{[pocket ? address || about(place) : about(place), town].filter(Boolean).join(', ')}</p>
 		<!-- A neighborhood's name helps only those who know the city. One line for the street and the way there keeps the buttons on a phone's screen. -->
 		{#if (place.street && !pocket) || far}<p>{[!pocket && place.street, far].filter(Boolean).join('. ')}</p>{/if}
+		<!-- It was true at the minute of the deal, so a plan taken along does not carry it. -->
+		{#if how?.time && !pocket}<p>{how.time}</p>{/if}
 		<p>{hoursOf(place, now)}</p>
 		{#if fact(place, now)}<p>{fact(place, now)}</p>{/if}
 		{#if admits(place, heads(place))}<p>{admits(place, heads(place)).replace(/\.$/, '')}</p>{/if}
