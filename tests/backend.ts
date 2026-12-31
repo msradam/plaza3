@@ -1,12 +1,19 @@
 // Stands in for the database's web address in browser tests. POST /mode/up, /mode/refuse or /mode/hang changes how it behaves.
 // POST /tries/199 says how many tries of the note check the day has had, so a test can stand one short of the 200 that try_check allows.
 import http from 'node:http';
+import { database, rest } from './db.ts';
 
 const note = (n: number, place: string, body: string, quote: string) => ({ id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, place_id: place, moment: 'playful_mood', body, quote, joins: null, example: true, created_at: '2026-12-20T12:00:00Z', started: 'I asked what everyone was playing.', day: 5, part: 'evening' });
 const NOTES = [note(0, 'n3233791134', 'I asked what everyone was playing. We laughed all night.', 'We laughed all night'),
 	// Two in Philadelphia that are not examples, joined by a string.
 	{ ...note(1, 'w633059617', 'Somebody taught me the rules and lost.', 'Somebody taught me the rules and lost'), example: false },
 	{ ...note(2, 'n1479235296', 'We played one more, and then one more.', 'We played one more, and then one more'), example: false, joins: '00000000-0000-4000-8000-000000000001' }];
+// The notes are kept in a real Postgres with every migration in it and read as a visitor, so the policies that answer on Amplify answer here.
+// One more note waits unread, and one person looks after the site. Neither may come out.
+const db = await database();
+// A millionth of a second apart, which no page can see, so that they always come out newest first in the order above.
+for (const [i, n] of NOTES.entries()) await db.query("insert into public.stories (id, place_id, moment, body, quote, joins, example, created_at, started, day, part, status) values ($1, $2, $3, $4, $5, $6, $7, $8::timestamptz - $12::int * interval '1 microsecond', $9, $10, $11, 'approved')", [...Object.values(n), i]);
+await db.exec("insert into public.stories (place_id, moment, body, quote) values ('n1', 'other', 'Nobody has read this one yet, so it waits.', 'it waits'); insert into public.admins values ('keeper')");
 let mode = 'up', tries = 0;
 /** Notes the form itself sent, by the id it made up: the words, and what the look found once there was one. */
 const sent: Record<string, { words: string; said?: string }> = {};
@@ -46,8 +53,13 @@ http.createServer(async (q, r) => {
 		r.writeHead(200, free).end(JSON.stringify(note ? (kept[note][rpc] ?? null) : ours ? real(rpc, args) : {}));
 		return;
 	}
-	const id = /[?&]id=eq\.([^&]+)/.exec(url)?.[1];
-	r.writeHead(200, free).end(url.includes('/stories') ? JSON.stringify(id ? NOTES.filter((n) => n.id === id) : NOTES) : '{}');
+	const [, table, query] = /\/rest\/(\w+)(?:\?(.*))?$/.exec(url) ?? [];
+	// A browser asks leave first, before it sends a key of its own.
+	if (!table || q.method === 'OPTIONS') { r.writeHead(200, free).end('{}'); return; }
+	let body = '';
+	for await (const part of q) body += part;
+	const { status, said } = await rest(db, q.method ?? 'GET', table, new URLSearchParams(query), body);
+	r.writeHead(status, free).end(said === null ? '' : JSON.stringify(said));
 }).listen(9099, '127.0.0.1');
 // Stands in for the model. It clears everything that comes signed to the right address, except talk of a shop.
 // A GET lists the words it was asked to read, so a test can tell that a try stopped by a limit never got here.

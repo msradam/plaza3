@@ -4,9 +4,21 @@
 	import { CITIES } from '#lib/city.ts';
 	import { MOMENT_KEYS, MOMENTS } from '#lib/moments.ts';
 	import type { PageProps } from './$types';
+	import { heard, put, QUESTIONS, verdict, type Got } from './questions.ts';
 
 	let { data, form }: PageProps = $props();
 	let checking = $state(false);
+	/** What this browser got back for each of the four questions, once somebody asks. */
+	let got = $state<Got[]>([]);
+	let asking = $state(false);
+	async function ask() {
+		if (asking) return;
+		asking = true;
+		got = [];
+		// One after the other, so that the answers arrive in the order they are read.
+		for (const q of QUESTIONS) got.push(await put(q));
+		asking = false;
+	}
 </script>
 
 <svelte:head>
@@ -65,6 +77,24 @@
 
 	<h2 id="built">How it is built</h2>
 	<p>plaza³ runs on AWS Amplify. Amplify serves the pages, keeps the notes in its Postgres database, and signs in the person who looks after the site. A safety model on Amazon Bedrock reads each new note. The database itself decides who may read what, and visitors get approved notes and nothing else. The places and their moods are plain files, so Surprise me and the map still work when the database is asleep. How to run it yourself is <a href="https://github.com/msradam/plaza3#run-it">with the code</a>.</p>
+	<p id="ask">You do not have to take our word for that. Here are four things any browser can ask the database with the key that every page of this site carries, and the line of the database’s own rules that answers each. Your browser sends them itself, and they do not pass through our server.</p>
+	<button class="pill soft ask" aria-disabled={asking} onclick={ask}>{asking ? 'Asking' : 'Ask the database yourself'}</button>
+	<p class="quiet plain">Asking needs JavaScript. Without it, this is what the database answers.</p>
+	<ol class="asked">
+		{#each QUESTIONS as q, i (q.path)}
+			{const said = $derived(got[i] && verdict(q, got[i]))}
+			<li>
+				<strong>{q.asks}</strong>
+				<code>{q.method} {q.path}{#if q.body}<br />{JSON.stringify(q.body)}{/if}</code>
+				<p>It should answer: {q.expect}</p>
+				<p>{q.rule}</p>
+				{#if q.safe}<p>{q.safe}</p>{/if}
+				<p class="quiet">The line that answers, from <a href="https://github.com/msradam/plaza3/blob/main/migrations/{q.file}">{q.file}</a>:</p>
+				<code>{q.sql}</code>
+				<div role="status">{#if said}<p class={['said', { broken: said.is === 'broken' }]}>Your browser got: {heard(got[i])} {said.says}</p>{/if}</div>
+			</li>
+		{/each}
+	</ol>
 
 	{#if data.tryIt}
 		<h2 id="try">Try the note check</h2>
@@ -107,6 +137,23 @@
 	.said { margin-top: 0; font-weight: 650; }
 	.said + .said { margin-top: 8px; font-weight: 450; }
 	.said a { font-weight: 700; padding: 10px 0; }
+	.ask { justify-self: start; margin-top: 16px; }
+	/* A button that could do nothing is not shown, and a line says so in its place. */
+	.plain { display: none; }
+	@media (scripting: none) {
+		.ask { display: none; }
+		.plain { display: block; }
+	}
+	.asked { margin-top: 16px; padding-left: 1.4em; }
+	.asked li { margin-top: 28px; }
+	.asked li::marker { font-size: 21px; font-weight: 750; }
+	.asked strong { display: block; font-size: 21px; font-weight: 750; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+	/* The one typeface, in an outline, so that a filled box is always an answer. A long address breaks where it must. */
+	code { display: block; margin-top: 10px; padding: 9px 13px; border: 2px solid var(--soft-hover); border-radius: 16px; font: inherit; font-size: 15px; font-weight: 550; overflow-wrap: anywhere; }
+	.asked .quiet + code { margin-top: 6px; }
+	/* A promise that did not hold is the one loud thing on this page. */
+	[role='status']:has(.broken) { background: var(--pink); }
+	.broken { font-size: 21px; font-weight: 750; }
 	.quiet { color: var(--quiet); font-size: 15px; }
 	table { width: 100%; margin-top: 10px; border-collapse: collapse; }
 	th, td { text-wrap: pretty; padding: 6px 12px 6px 0; text-align: left; vertical-align: top; overflow-wrap: break-word; }

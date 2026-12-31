@@ -1,25 +1,17 @@
 /**
- * Every migration, run in a throwaway Postgres inside this process, then tried as each kind of caller.
- * The roles and default grants below copy the ones Amplify's own database has.
+ * Every migration, run in a throwaway Postgres inside this process (db.ts), then tried as each kind of caller.
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import test, { after } from 'node:test';
-import { PGlite } from '@electric-sql/pglite';
+import type { PGlite } from '@electric-sql/pglite';
+import { QUESTIONS, verdict, type Got, type Question } from '../src/routes/about/questions.ts';
+import { database, rest } from './db.ts';
 
 const KEY = 'gate key for tests', V = ['a'.repeat(64), 'b'.repeat(64)];
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const APPROVED = id(1), WAITING = id(2), DECLINED = id(3), ASK = id(4);
-const PLATFORM = `
-	create role anon; create role authenticated; create role service_role bypassrls; create role amplify_admin;
-	create schema auth authorization amplify_admin;
-	create function auth.uid() returns text language sql stable as $$ select nullif(current_setting('request.jwt.claims', true), '')::jsonb->>'sub' $$;
-	grant usage on schema auth, public to anon, authenticated, service_role; grant create, usage on schema public to amplify_admin;
-	grant create on database postgres to amplify_admin;
-	alter default privileges for role amplify_admin in schema public grant select, insert, update, delete, truncate on tables to service_role;
-	alter default privileges for role amplify_admin revoke execute on functions from public;
-	alter default privileges for role amplify_admin in schema public grant execute on functions to service_role;`;
 const SEED = `
 	insert into private.gates values ('${createHash('sha256').update(KEY).digest('hex')}');
 	insert into public.admins values ('reviewer');
@@ -33,11 +25,8 @@ const SEED = `
 const made: PGlite[] = [];
 after(() => Promise.all(made.map((db) => db.close())));
 async function fresh(loosen = ''): Promise<PGlite> {
-	const db = await PGlite.create();
+	const db = await database();
 	made.push(db);
-	await db.exec(PLATFORM);
-	await db.exec('set role amplify_admin');
-	for (const f of readdirSync('migrations').filter((f) => f.endsWith('.sql')).sort()) await db.exec(readFileSync(`migrations/${f}`, 'utf8'));
 	await db.exec(SEED);
 	await db.exec(loosen);
 	return db;
@@ -116,6 +105,27 @@ test('the check above notices each way of loosening the rules', async () => {
 		'clears the count of tries': 'grant usage on schema private to authenticated; grant select, delete on private.visits to authenticated; create policy oops on private.visits for delete to authenticated using (true)'
 	};
 	await Promise.all(Object.entries(LOOSE).map(async ([what, sql]) => assert.ok((await leaks(await fresh(sql))).some((l) => l.endsWith(what)), `missed: ${what}`)));
+});
+
+test('the four questions on About get the answers the page promises, and a loosened rule is called broken', async () => {
+	/** Puts a question the way the page does, to the stand-in for the database's web address in db.ts. */
+	const put = async (db: PGlite, q: Question): Promise<Got> => {
+		const { status, said } = await rest(db, q.method, /^\/rest\/(\w+)/.exec(q.path)![1], new URL(q.path, 'http://x').searchParams, JSON.stringify(q.body));
+		return Array.isArray(said) ? { status, rows: said.length } : { status, ...(said as { code: string; message: string } | null) };
+	};
+	const read = async (db: PGlite) => Promise.all(QUESTIONS.map(async (q) => verdict(q, await put(db, q)).is));
+	assert.deepEqual(await read(await fresh()), ['kept', 'kept', 'kept', 'kept']);
+	// With no note at all, reading is still allowed and still says so.
+	assert.deepEqual(await read(await fresh('delete from public.requests; delete from public.stories')), ['kept', 'kept', 'kept', 'kept']);
+	const [, hidden, add, keepers] = QUESTIONS;
+	for (const [q, sql] of [[hidden, 'create policy oops on public.stories for select to anon using (true)'], [add, 'grant insert on public.stories to anon'],
+		[add, 'grant insert on public.stories to anon; create policy oops on public.stories for insert to anon with check (true)'], [keepers, 'grant select on public.admins to anon'],
+		[keepers, 'grant select on public.admins to anon; create policy oops on public.admins for select to anon using (true)']] as const) {
+		const db = await fresh(sql);
+		assert.equal(verdict(q, await put(db, q)).is, 'broken', sql);
+		// The row the page sends is never kept, whatever was loosened.
+		assert.equal((await db.query("select 1 from public.stories where body = 'x'")).rows.length, 0);
+	}
 });
 
 test('a reviewer reads everything and changes only what they decide', async () => {
