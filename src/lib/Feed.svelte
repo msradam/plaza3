@@ -51,7 +51,7 @@
 	a:hover b { text-decoration: underline; text-underline-offset: 3px; }
 	.under { padding: 13px 4px; container-type: inline-size; }
 	.who { display: flex; justify-content: space-between; gap: 12px; color: var(--quiet); text-wrap: pretty; }
-	.who b { display: block; font-size: 19px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+	.who b { display: block; font-size: 21px; font-weight: 750; line-height: 1.2; letter-spacing: -0.02em; color: var(--ink); overflow-wrap: anywhere; }
 	.right { padding-top: 2px; flex: none; max-width: 55%; text-align: right; }
 	.right span { display: block; }
 	@media (max-width: 1099px) {

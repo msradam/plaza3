@@ -157,8 +157,8 @@
 <style>
 	main { max-width: calc(68ch + 2 * var(--edge)); padding: 18px var(--edge) 64px; }
 	h1 { font-size: clamp(49px, 5.6vw, 78px); line-height: 0.95; letter-spacing: -0.04em; margin-bottom: 24px; }
-	.big { font-size: 24px; font-weight: 650; line-height: 1.25; }
-	h2 { margin-top: 36px; font-size: 26px; }
+	.big { font-size: 24px; font-weight: 600; line-height: 1.25; }
+	h2 { margin-top: 36px; }
 	nav { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 14px; font-size: 15px; }
 	/* A heading that was jumped to keeps a little air above it. */
 	[id] { scroll-margin-top: 18px; }
@@ -169,7 +169,7 @@
 	form .label { margin-bottom: -6px; }
 	textarea { resize: none; field-sizing: content; min-height: 98px; max-height: 240px; }
 	[role='status']:has(p) { margin-top: 16px; padding: 14px 16px; border-radius: 18px; background: var(--soft); }
-	.said { margin-top: 0; font-weight: 650; }
+	.said { margin-top: 0; font-weight: 600; }
 	.said + .said { margin-top: 8px; font-weight: 450; }
 	.said a { font-weight: 700; padding: 10px 0; }
 	.ask { justify-self: start; margin-top: 16px; }

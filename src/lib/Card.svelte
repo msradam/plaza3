@@ -172,7 +172,7 @@
 	.why { display: flex; align-items: center; gap: 10px; min-width: 0; }
 	.plan { margin: 6px 4px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 	h1 { margin: 8px 4px 0; font-size: clamp(44px, 5.4vw, 80px); line-height: 0.98; letter-spacing: -0.04em; text-wrap: balance; }
-	h1.mid { font-size: clamp(38px, 4.5vw, 66px); line-height: 1; }
+	h1.mid { font-size: clamp(36px, 4.5vw, 66px); line-height: 1; }
 	h1.long { font-size: clamp(32px, 3.6vw, 52px); line-height: 1.04; }
 	.by { margin: 14px 4px 0; font-weight: 600; }
 	.by p + .spot { margin-top: 10px; }
@@ -212,7 +212,7 @@
 	details [role='status'] { font-weight: 600; }
 	/* The numbers run down a column of their own, so the eye can follow them getting smaller. */
 	.steps { display: grid; grid-template-columns: max-content 1fr; gap: 2px 8px; }
-	.steps b { color: var(--ink); font-weight: 650; text-align: end; font-variant-numeric: tabular-nums; }
+	.steps b { color: var(--ink); font-weight: 600; text-align: end; font-variant-numeric: tabular-nums; }
 	summary { display: flex; align-items: center; width: fit-content; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 	.again { white-space: pre-line; }
 	/* The words and every count share one place, so nothing moves when they change. */
@@ -236,7 +236,7 @@
 		/* Each is a row of its own here, so nothing more is put between them. */
 		.prior, .reach { margin-top: 0; }
 		.reach + .reach, .reach + .prior { margin-top: -6px; }
-		h1 { margin-top: 14px; font-size: clamp(38px, 12.4vw, 56px); }
+		h1 { margin-top: 14px; font-size: clamp(36px, 12.4vw, 56px); }
 	}
 	@media (prefers-reduced-motion: no-preference) {
 		/* Each count has its turn within one second, and waits for the line to be seen. */

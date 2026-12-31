@@ -129,7 +129,7 @@
 	.about h1 { font-size: clamp(30px, 4vw, 52px); margin-bottom: 8px; }
 	.about p { text-wrap: pretty; }
 	.quiet { color: var(--quiet); }
-	.told { margin-top: 14px; font-size: 19px; line-height: 1.35; }
+	.told { margin-top: 14px; font-size: 21px; line-height: 1.35; }
 	.words { margin: 18px 0 6px; font-size: 21px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
 	.how { margin-top: 20px; padding: 18px 20px; border-radius: var(--inner); background: var(--soft); }
 	.how h2 { font-size: 17px; letter-spacing: 0; }

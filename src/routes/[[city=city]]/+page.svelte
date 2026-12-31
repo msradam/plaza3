@@ -1066,7 +1066,7 @@
 	/* All nine fit in one row on a wide screen. Narrower, they are five and four, so none is left alone. */
 	nav { display: flex; flex-wrap: wrap; gap: 8px 6px; margin: 26px 0 36px; }
 	@media (min-width: 900px) and (max-width: 1249px) { nav { max-width: 640px; } }
-	nav a { display: inline-flex; align-items: center; min-height: 48px; padding: 12px 13px; border-radius: 99px; background: var(--soft); font-weight: 650; line-height: 1.2; text-decoration: none; white-space: nowrap; }
+	nav a { display: inline-flex; align-items: center; min-height: 48px; padding: 12px 13px; border-radius: 99px; background: var(--soft); font-weight: 700; line-height: 1.2; text-decoration: none; white-space: nowrap; }
 	nav a:is(:hover, :active) { background: var(--soft-hover); }
 	nav a[aria-current] { background: var(--ink); color: #fff; }
 	.bare { padding: 18px var(--edge); font-weight: 600; }
@@ -1080,7 +1080,7 @@
 	.empty .art { grid-area: 1 / 2 / 3; align-self: end; height: 220px; margin: -6px 0 -14px; }
 	.empty p { max-width: 16em; text-wrap: balance; font-size: 30px; font-weight: 750; line-height: 1.06; letter-spacing: -0.025em; }
 	.lost { margin: 18px var(--edge); }
-	.lost h1 { max-width: 9em; font-size: 38px; }
+	.lost h1 { max-width: 9em; font-size: 36px; }
 	.lost h1 + p { margin-top: 12px; }
 	.lost p { font-size: 21px; font-weight: 600; letter-spacing: 0; }
 	.lost :global(.cities summary) { background: #fff; }

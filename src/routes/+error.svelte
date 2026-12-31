@@ -22,5 +22,5 @@
 	div { display: flex; flex-wrap: wrap; gap: 10px; }
 	.art { grid-area: 1 / 2 / 4; justify-self: stretch; align-self: end; height: 250px; }
 	@media (max-width: 699px) { main { grid-template: none / minmax(0, 1fr); } .art { grid-area: auto; height: 190px; } }
-	h1 { max-width: 12em; text-wrap: balance; font-size: clamp(38px, 5vw, 64px); }
+	h1 { max-width: 12em; text-wrap: balance; font-size: clamp(36px, 5vw, 64px); }
 </style>

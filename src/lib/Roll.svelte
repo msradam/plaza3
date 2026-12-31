@@ -44,7 +44,7 @@
 	.roll > * { grid-column: 1; }
 	.art { position: relative; grid-area: 1 / 2 / span 4; justify-self: stretch; align-self: stretch; min-height: 200px; }
 	.art :global(svg) { position: absolute; inset: 0; }
-	h1 { max-width: 11em; font-size: clamp(38px, 4.4vw, 60px); }
+	h1 { max-width: 11em; font-size: clamp(36px, 4.4vw, 60px); }
 	p { max-width: 30em; text-wrap: pretty; }
 	h1 + p { margin-top: 14px; font-size: 21px; font-weight: 600; line-height: 1.3; }
 	.small { font-size: 15px; font-weight: 550; }
@@ -54,5 +54,5 @@
 		.roll { grid-template-columns: minmax(0, 1fr); }
 		.art { grid-area: auto; height: 170px; min-height: 0; }
 	}
-	@media (max-width: 599px) { .roll { margin: 8px var(--edge) 32px; padding: 20px; } h1 { font-size: 36px; } h1 + p { font-size: 17px; } }
+	@media (max-width: 599px) { .roll { margin: 8px var(--edge) 32px; padding: 20px; } h1 + p { font-size: 17px; } }
 </style>

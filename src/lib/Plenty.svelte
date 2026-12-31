@@ -44,6 +44,5 @@
 	/* Three side by side where there is room, as the front page has them, so they can be weighed against each other. */
 	.plenty { display: grid; justify-items: start; gap: 16px; padding: 18px var(--edge) 40px; }
 	.plenty > :global(ol) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); column-gap: 32px; width: 100%; }
-	h1 { font-size: clamp(38px, 4.4vw, 60px); }
-	@media (max-width: 599px) { h1 { font-size: 36px; } }
+	h1 { font-size: clamp(36px, 4.4vw, 60px); }
 </style>

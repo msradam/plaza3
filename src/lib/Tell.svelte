@@ -207,14 +207,14 @@
 	.tell { display: grid; grid-template-columns: 1.1fr 1fr; gap: 24px; margin: 18px var(--edge) 48px; padding: 24px; border-radius: var(--box); background: var(--pink); }
 	.say { display: grid; grid-template-rows: auto auto auto minmax(250px, 1fr); justify-items: start; }
 	h1 { margin: 24px 4px 0; font-size: clamp(45px, 5vw, 72px); line-height: 0.95; letter-spacing: -0.04em; }
-	.theirs { text-wrap: balance; margin: 16px 4px; font-size: 20px; font-weight: 650; overflow-wrap: anywhere; }
+	.theirs { text-wrap: balance; margin: 16px 4px; font-size: 21px; font-weight: 600; overflow-wrap: anywhere; }
 	.theirs span { display: block; font-weight: 450; }
 	.art, .preview { grid-row: 4; }
 	.art { width: 100%; min-height: 0; position: relative; }
 	.art :global(svg) { position: absolute; inset: 0; width: auto; max-width: 100%; aspect-ratio: 5 / 3; margin: 0 auto; }
 	/* A long word breaks in its box instead of pushing the box off the page. */
 	form { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; padding: 24px; border-radius: var(--inner); background: #fff; }
-	#what { resize: none; field-sizing: content; min-height: 120px; max-height: 300px; font-size: 20px; }
+	#what { resize: none; field-sizing: content; min-height: 120px; max-height: 300px; font-size: 21px; }
 	textarea::placeholder { color: var(--quiet); opacity: 1; }
 	#how { resize: none; field-sizing: content; min-height: 74px; max-height: 200px; }
 	/* Safari gives a menu its own height until it is told not to. */

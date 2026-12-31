@@ -161,7 +161,7 @@
 	.ask { grid-template-columns: 1fr; align-content: space-between; min-height: 320px; padding: 26px; border-radius: var(--box); background: var(--pink); }
 	.why { display: flex; align-items: center; gap: 10px; }
 	.plan { font-weight: 700; line-height: 1.25; }
-	h1 { max-width: 11em; margin-top: 8px; font-size: clamp(38px, 4.4vw, 60px); }
+	h1 { max-width: 11em; margin-top: 8px; font-size: clamp(36px, 4.4vw, 60px); }
 	p { max-width: 34em; text-wrap: pretty; }
 	.lead { margin-top: 14px; font-size: 21px; font-weight: 600; line-height: 1.3; }
 	ol { display: grid; gap: 4px; width: 100%; max-width: 34em; margin: 0; padding: 0; list-style: none; }
@@ -190,13 +190,13 @@
 	/* The name of a stop, then its counts in a column of their own, so they can be followed getting smaller. */
 	.count { display: grid; grid-template-columns: max-content 1fr; gap: 2px 8px; white-space: normal; }
 	.count span { display: inline; }
-	.count b { display: block; color: var(--ink); font-size: 15px; font-weight: 650; letter-spacing: 0; line-height: inherit; text-align: end; text-wrap: wrap; font-variant-numeric: tabular-nums; }
+	.count b { display: block; color: var(--ink); font-size: 15px; font-weight: 600; letter-spacing: 0; line-height: inherit; text-align: end; text-wrap: wrap; font-variant-numeric: tabular-nums; }
 	.count .stop { grid-column: 1 / -1; text-align: start; }
 	@media (max-width: 899px) {
 		.hop { grid-template-columns: minmax(0, 1fr); }
 		.map { grid-area: auto; position: static; height: 260px; }
 	}
-	@media (max-width: 599px) { .hop { margin: 8px var(--edge) 32px; } .ask { padding: 20px; } h1 { font-size: 36px; } .lead { font-size: 17px; }
+	@media (max-width: 599px) { .hop { margin: 8px var(--edge) 32px; } .ask { padding: 20px; } .lead { font-size: 17px; }
 		/* The main button has a row to itself, and the others share the next in equal parts. */
 		.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); width: 100%; }
 		.row .pill { padding-inline: 10px; }
