@@ -449,7 +449,7 @@ export const the = (name: string) => (/^The /.test(name) ? `t${name.slice(1)}` :
 /** "On the Upper West Side", "at MIT", "in Harlem". */
 export const inside = (name: string) => `${name === 'MIT' ? 'at' : / (?:Side|Mile|Row)$|^(?:Waterfront|Staten Island|Roosevelt Island|City Island)$/.test(name) ? 'on' : 'in'} ${the(name)}`;
 /** Whether the sight close by is more than about a minute away, after 10 pm. */
-const late = ({ by, at }: Place, now: Date): boolean => { const { minute } = cityTime(now); return !!by && (minute >= 1320 || minute < 360) && miles([by[2], by[3]], at) > 0.06; };
+export const late = ({ by, at }: Place, now: Date): boolean => { const { minute } = cityTime(now); return !!by && (minute >= 1320 || minute < 360) && miles([by[2], by[3]], at) > 0.06; };
 /** What not to suggest at this time of the year and the day: a fire in the warm months, and sitting outside on a cold evening. */
 export function unkind(now: Date): string[] {
 	const { date, minute } = cityTime(now), month = new Date(date).getUTCMonth();

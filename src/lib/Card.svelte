@@ -56,11 +56,15 @@
 		onplan: () => void;
 		onfinish: () => void;
 		onanother: () => void;
+		/** Swaps what to try and keeps the place. Left out where the words are not ours to swap, or are shared with other phones. */
+		onelse?: () => void;
+		/** What the draw gave to try, when that has been swapped since. */
+		drew?: string;
 		/** What the button for another card says, when it is not "Try another place". */
 		again?: string;
 		onshare: () => Promise<boolean>;
 	};
-	let { place, text, label, by, seed, tint, rolled, pocket, town, how, other, far, reach, prior, onprior, planned, on, onpick, got, kept, now, back, card, href, tail = '', onback, onplan, onfinish, onanother, again = 'Try another place', onshare }: Props = $props();
+	let { place, text, label, by, seed, tint, rolled, pocket, town, how, other, far, reach, prior, onprior, planned, on, onpick, got, kept, now, back, card, href, tail = '', onback, onplan, onfinish, onanother, onelse, drew, again = 'Try another place', onshare }: Props = $props();
 	const { paint, drawing } = $derived(look(place.kind, seed, tint));
 	const open = $derived(doors(place, now).open);
 	/** Where to look, when the sight close by is what this is about. */
@@ -118,6 +122,7 @@
 				<a class="pill soft" href={directions(place)} target="_blank" rel="noopener">Get directions</a>
 				<button class="pill soft js" onclick={onanother}>{again}</button>
 			</div>
+			{#if onelse}<button class="link reach js" onclick={onelse}>Something else to try here</button>{/if}
 			{#if reach}<button class="link reach js" onclick={reach.go}>{reach.says}</button>{/if}
 			{#if prior}<button class="link prior" onclick={onprior}>Back to {prior}</button>{/if}
 			<p class="easy">Nothing to prove. Looking around counts, too.</p>
@@ -130,7 +135,8 @@
 						</span>
 					</summary>
 					<p class="steps">{how.says}</p>
-					{#if how.again}<div class="again">{how.again}</div>{/if}
+					<!-- The draw still gives the same place. What it gave to try is said, since that is no longer on the card. -->
+					{#if how.again}<div class="again">{how.again}{#if drew && how.again.startsWith('Anybody')}{`\nWhat to try was swapped afterwards. The draw gave “${drew}”`}{/if}</div>{/if}
 					{#if how.guess}<p>The mood is a guess. A small model we trained read reviews up to 2021, once. <a href="/about#guess">How we guess</a></p>{/if}
 				</details>
 			{/if}

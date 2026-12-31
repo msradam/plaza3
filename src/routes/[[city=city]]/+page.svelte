@@ -514,6 +514,18 @@
 	const shared = $derived(!!roll && because?.roll === roll);
 	// A card says that it was rolled together only once this phone has dealt the same one from the link.
 	$effect(() => { if (roll && view === 'card' && areas.length && !shared) import('#lib/how.ts').then((m) => { const got = m.rolled(places.values(), roll); if (got && got.because.place === place?.id) ({ because, count } = got); }, () => {}); });
+	/** What each place has been given to try on this visit, the one on the screen last, so that something else is new until all that fits has had its turn. It is in this page only. */
+	const offered = new Map<string, string[]>();
+	/** Swaps what to try on this card and keeps the place. */
+	async function swap() {
+		const here = place, was = at.get('try') ?? '';
+		if (!here) return;
+		const id = here.id, to = (await import('#lib/door.ts')).another(here, now, felt, offered.get(id) ?? [was]);
+		// A card they were sent stays one step back, as it does when they ask for another place.
+		replacing = dealt.includes(id) || offered.has(id);
+		offered.set(id, to.shown);
+		await goto(`${ROOT}?go=${id}&try=${to.name}`, { replaceState: replacing });
+	}
 	/** Goes back to the card before this one. This one waits at the far end, so pressing on goes round them all. */
 	async function revisit() {
 		const to = passed.at(-1)!;
@@ -842,7 +854,7 @@
 				reach={card.story || at.has('card') || shared ? undefined : close && (hoods.has(close) || (me && !away)) ? { says: `Anywhere in ${CITY.name}`, go: () => surprise('') } : hoods.has(start) ? { says: `Somewhere near ${the(start)}`, go: () => surprise(start) } : { says: 'Somewhere closer to me', go: () => surprise('me') }}
 				prior={newest?.place === place.id ? passed.at(-1)?.name : undefined} onprior={revisit}
 				planned={plans.some((p) => p.id === card.id)} on={plans.find((p) => p.id === card.id)?.on} onpick={(on) => { const plan = plans.find((p) => p.id === card.id); if (plan) change(plan, { on }); }} got={plans.some((p) => p.id === card.id && +now - p.at < 5 * 60_000)} town={dealt.includes(place.id) ? '' : town()} back={card.story ? `${ROOT}?story=${card.story}` : ROOT} card={`${card.href}&card=1`} href={card.href} tail={shared ? `#roll=${roll}` : ''}
-				onback={back} onplan={take} onfinish={() => finish(card.id)} again={shared ? 'Roll again' : undefined} onanother={() => (shared ? rollOn(1) : surprise())} onshare={() => share(card.href + (shared ? `#roll=${roll}` : ''), `${card.text} ${place.name}`, place.name)}
+				onback={back} onplan={take} onfinish={() => finish(card.id)} again={shared ? 'Roll again' : undefined} onelse={card.story || shared ? undefined : swap} drew={newest?.place === place.id && !newest.href.endsWith(`=${at.get('try')}`) ? (trying(newest.href.split('try=')[1], place) ?? undefined) : undefined} onanother={() => (shared ? rollOn(1) : surprise())} onshare={() => share(card.href + (shared ? `#roll=${roll}` : ''), `${card.text} ${place.name}`, place.name)}
 			/>
 		{/key}
 	{:else if place && !lost}
