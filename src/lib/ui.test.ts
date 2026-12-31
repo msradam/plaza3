@@ -8,8 +8,8 @@ import { asking } from './asks.ts';
 import { pickTry, TRIES, trying } from './tries.ts';
 import { cityAt, visit } from './city.ts';
 import { openNow } from './opening.ts';
-import { reason } from './how.ts';
-import { beginning, deal, due, daily, few, findAreas, findMarks, followers, miles, nearest, oneOff, pairs, planHref, sentences, together, when, type Plan } from './ui.ts';
+import { farFrom, how, onFoot, reason } from './how.ts';
+import { beginning, deal, due, daily, few, findAreas, findMarks, followers, keepStart, loadStart, middles, miles, nearest, oneOff, pairs, planHref, sentences, together, when, type Plan } from './ui.ts';
 import { around, arrive, blank, findPlaces, hasContact, headline, KINDS, look, MOOD_LOOK, openFirst, recent, string, titled, type Mine } from './ui.ts';
 
 test('around finds the phrase, or leaves the words whole', () => {
@@ -344,4 +344,67 @@ test('a mood and a bar gives any bar, not the only one that has moods', () => {
 	const say = (want: Parameters<typeof deal>[2]) => reason(deal(some, now, want)!, { ...want, city: 'New York', has: new Set(['bar']) });
 	assert.equal(say({ ...want, things: ['brew'] }), 'A brewery.');
 	assert.equal(say({ ...want, things: ['pool'] }), 'We found no bars with a pool table open right now. A bar.');
+});
+
+test('a card says how far it is from where deals start, and the walk when it is one', () => {
+	assert.equal(farFrom(0.4), '0.4 miles from you, about 8 minutes on foot');
+	assert.equal(farFrom(0.04), 'Right by you');
+	assert.equal(farFrom(1.5), '1.5 miles from you, about 30 minutes on foot');
+	assert.equal(farFrom(1.56), '1.6 miles from you', 'past half an hour only the miles are said');
+	assert.equal(farFrom(0.3, 'the middle of NoHo'), '0.3 miles from the middle of NoHo, about 6 minutes on foot');
+	assert.equal(farFrom(0.02, 'the middle of NoHo'), 'Right in the middle of NoHo');
+	assert.deepEqual([onFoot(0.04), onFoot(1), onFoot(3)], ['', 'about 20 minutes on foot', '']);
+});
+test('a neighborhood is measured from the middle of its places', () => {
+	const at = (area: string | undefined, x: number, y: number) => ({ area, at: [x, y] }) as Place;
+	assert.deepEqual([...middles([at('NoHo', 0, 0), at('Astoria', 2, 2), at('Astoria', 4, 0), at(undefined, 9, 9)])], [['Astoria', [3, 1]], ['NoHo', [0, 0]]]);
+});
+test('where deals start is kept for the city it was chosen in, and never as a place on the map', () => {
+	const kept = new Map<string, string>();
+	Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) } });
+	try {
+		visit(undefined);
+		assert.equal(loadStart(), '');
+		keepStart('NoHo');
+		assert.equal(loadStart(), 'NoHo');
+		visit('chicago');
+		assert.equal(loadStart(), '', 'NoHo is not in Chicago');
+		keepStart('me');
+		assert.deepEqual([...kept.values()], ['["me","chicago"]'], 'only that they chose it');
+		visit(undefined);
+		assert.equal(loadStart(), 'me');
+		keepStart('');
+		assert.equal(loadStart(), '');
+	} finally { visit(undefined); Reflect.deleteProperty(globalThis, 'localStorage'); }
+});
+
+test('no kind is dealt three times running while another fits, and a place dealt on this device before waits its turn', () => {
+	const now = new Date('2027-01-11T14:00:00-05:00'), p = (id: string, kind: Kind) => ({ id, name: id, kind, at: [-73.95, 40.81], hours: 'Mo-Su 09:00-23:00' }) as Place;
+	const all = (['cafe', 'book', 'bar'] as const).flatMap((kind) => Array.from({ length: 8 }, (_, i) => p(`${kind}${i}`, kind)));
+	// A draw that always lands on the same kind is the worst luck there is.
+	for (const random of [() => 0, () => 0.999, Math.random]) {
+		const not: string[] = [], kinds: Kind[] = [];
+		for (let i = 0; i < 16; i++) { const found = deal(all, now, { kinds: ['cafe', 'book', 'bar'], not, random })!; not.push(found.place.id); kinds.push(found.place.kind); }
+		assert.equal(new Set(not).size, 16, 'and no place twice');
+		assert.ok(kinds.every((k, i) => i < 2 || k !== kinds[i - 1] || k !== kinds[i - 2]), kinds.join(' '));
+	}
+	const cafes = all.slice(0, 8), third = deal(cafes, now, { not: ['cafe0', 'cafe1'] })!;
+	assert.equal(third.place.kind, 'cafe', 'the same kind again when it is the only one');
+	assert.equal(third.rested, undefined);
+	// Bars are out before 5 pm, so the bookstores are what is left.
+	const rested = deal(all, now, { not: ['cafe0', 'cafe1'], random: () => 0 })!;
+	assert.deepEqual([rested.place.kind, rested.rested, rested.steps.at(-1)], ['book', 'cafe', { what: 'drawn', n: 8, as: 'book' }]);
+	assert.equal(how(rested, 'New York'), '24 places in New York.\n16 after leaving out bars, since it is before 5 pm.\n14 you have not seen yet.\n8 of them bookstores, after drawing a kind at random.\nCafes sat this one out, after two in a row.\nOne drawn.');
+
+	const three = cafes.slice(0, 3);
+	for (let i = 0; i < 20; i++) assert.equal(deal(three, now, { seen: ['cafe0', 'cafe2'] })!.place.id, 'cafe1', 'the one this device has not had');
+	const fresh = deal(three, now, { seen: ['cafe0', 'cafe2'] })!;
+	assert.deepEqual([fresh.steps, fresh.unmet], [[{ what: 'all', n: 3 }], 1], 'the counts stay true, and the last one says what the device had a part in');
+	assert.equal(how(fresh, 'New York'), '3 places in New York.\n1 not dealt on this device before.\nOne drawn.');
+	const round = new Set(Array.from({ length: 60 }, () => deal(three, now, { seen: ['cafe0', 'cafe1', 'cafe2'] })!.place.id));
+	assert.equal(round.size, 3, 'once the open ones run out, any of them');
+	assert.notEqual(deal(three, now, { seen: ['cafe0', 'cafe1', 'cafe2'], not: ['cafe1'] })!.place.id, 'cafe1', 'but still not the one they just saw');
+	// A kind whose places this device has all had gives way to the kinds with something new.
+	const mixed = [...three, p('book0', 'book')];
+	for (let i = 0; i < 20; i++) assert.equal(deal(mixed, now, { seen: ['book0'] })!.place.kind, 'cafe');
 });

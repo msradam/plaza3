@@ -29,7 +29,7 @@
 		how?: { says: string; guess: boolean };
 		/** Another of our cities, when they named one. */
 		other?: { name: string; href: string };
-		/** How far it is from them, once the device has said where they are. */
+		/** How far it is from where deals start, and the walk when it is one. */
 		far?: string;
 		/** Deals again from nearer by, or from the whole city again. */
 		reach?: { says: string; go: () => void };
@@ -64,6 +64,8 @@
 	/** Which card's link is on the clipboard. */
 	const link = $derived(`${place.id} ${text}`);
 	let copied = $state('');
+	/** How many places were left after each step of this deal, and the one drawn, as "How this was picked" says them. */
+	const counts = $derived(how?.says.match(/^(?:[\d,]+|One drawn)/gm) ?? []);
 </script>
 
 <div class={['card', { pocket }]} style:background={paint}>
@@ -84,8 +86,9 @@
 	<div class="step">
 		<h2><a href="{ROOT}?place={place.id}">{place.name}</a></h2>
 		<p>{[pocket ? address || about(place) : about(place), town].filter(Boolean).join(', ')}</p>
+		<!-- A neighborhood's name helps only those who know the city. One line for the street and the way there keeps the buttons on a phone's screen. -->
+		{#if (place.street && !pocket) || far}<p>{[!pocket && place.street, far].filter(Boolean).join('. ')}</p>{/if}
 		<p>{hoursOf(place, now)}</p>
-		{#if far}<p>{far}</p>{/if}
 		{#if heads(place)}<p>{heads(place).replace(/\.$/, '')}</p>{/if}
 		{#if place.has}<p class="told">{mentioned(place, place.has.filter((k) => THINGS[k]?.try === text))}</p>{/if}
 		{#if pocket}
@@ -107,7 +110,12 @@
 			<p class="easy">Nothing to prove. Looking around counts, too.</p>
 			{#if how}
 				<details>
-					<summary>How this was picked</summary>
+					<!-- The counts run down in the place of the words, once the line is on the screen. Then the words are back. A screen reader hears only the words. Nearly all of it counts as seen, since a page can stop a part of a pixel short. -->
+					<summary>
+						<span class="count" style:--n={counts.length} {@attach (line) => { const seen = new IntersectionObserver(([e]) => e.isIntersecting && line.classList.add('go'), { threshold: 0.9 }); seen.observe(line); return () => seen.disconnect(); }}>
+							<span>How this was picked</span>{#each counts as n, i (i)}<i aria-hidden="true" style:--i={i}>{n}{n === 'One drawn' ? '' : n === '1' ? ' place' : ' places'}</i>{/each}
+						</span>
+					</summary>
 					<p class="steps">{how.says}</p>
 					{#if how.guess}<p>The mood is a guess. A small model we trained read reviews up to 2021, once. <a href="/about#guess">How we guess</a></p>{/if}
 				</details>
@@ -154,6 +162,10 @@
 	details { margin-top: 8px; }
 	summary { display: flex; align-items: center; width: fit-content; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 	.steps { white-space: pre-line; }
+	/* The words and every count share one place, so nothing moves when they change. */
+	.count { display: grid; }
+	.count > * { grid-area: 1 / 1; }
+	.count i { font-style: normal; opacity: 0; }
 	details p + p { margin-top: 8px; }
 	.quiet { margin-top: 4px; color: var(--quiet); }
 	.under { font-size: 15px; text-align: center; }
@@ -170,6 +182,12 @@
 		h1 { margin-top: 14px; font-size: clamp(38px, 12.4vw, 56px); }
 	}
 	@media (prefers-reduced-motion: no-preference) {
+		/* Each count has its turn within one second, and waits for the line to be seen. */
+		.count > * { animation: wait 1s paused; }
+		.count i { animation: turn calc(1s / var(--n)) calc(var(--i) * 1s / var(--n)) paused; }
+		.count:global(.go) > * { animation-play-state: running; }
+		@keyframes wait { from, to { opacity: 0; } }
+		@keyframes turn { from, to { opacity: 1; } }
 		.card { animation: up 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 		.pocket { animation: tuck 420ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 		/* Folded along the top, then opened flat, like something from a pocket. */

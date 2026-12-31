@@ -123,7 +123,7 @@ export function openFor(raw: string | undefined, now: Date, usual = false): numb
 	const span = next(raw, now, usual);
 	return span && (span.start <= span.minute ? span.end - span.minute : 0);
 }
-type Doors = Pick<Place, 'kind' | 'hours' | 'off'>;
+type Doors = Pick<Place, 'kind' | 'hours' | 'off'> & Parameters<typeof dated>[0];
 const NAMED = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', weekday: 'short' });
 /** Whether it says that it closes on today's holiday. */
 const shutToday = ({ off }: Doors, now: Date): boolean => off === 1 || (!!off && tonight(cityTime(now)).some((date) => shutOn(off, date)));
@@ -140,12 +140,13 @@ function noBooks({ kind }: Doors, date: number): boolean {
 }
 /** The same, and on a holiday what it would be on any other such day. Libraries close on holidays, and so do places that say so, so those stay null. */
 export const openLikely = (p: Doors, now: Date): number | null => noBooks(p, cityTime(now).date) ? null : openFor(p.hours, now) ?? (p.kind === 'library' || shutToday(p, now) ? null : openFor(p.hours, now, true));
-/** What every screen says about a place's hours: "Open until 5 pm", or on a holiday "Usually open until 5 pm" with `guess`. `open` is null when there is nothing to go by. */
+/** What every screen says about a place's hours: "Open until 5 pm", "Probably open until 5 pm" when nobody has looked at the hours for years, or on a holiday "Usually open until 5 pm" with `guess`. `open` is null when there is nothing to go by. */
 export function doors(p: Doors, now: Date): { says: string; open: boolean | null; guess: boolean } {
 	const sure = opening(p.hours, now), { date } = cityTime(now), ahead = p.kind === 'library' ? next(p.hours, now) : null;
 	if (p.hours && noBooks(p, date)) return { says: 'Closed on holidays, as far as we know', open: false, guess: false };
 	if (ahead && ahead.start > ahead.minute && ahead.start < Infinity && noBooks(p, date + Math.floor(ahead.start / DAY) * DAY_MS)) return { says: COMING, open: false, guess: false };
-	if (sure) return { says: sure, open: openNow(p.hours, now), guess: false };
+	// A list is where people skim, so the doubt is in the first word there too, and not only on the place's own page.
+	if (sure) return { says: dated(p, now) ? sure.replace(/^Open /, 'Probably open ') : sure, open: openNow(p.hours, now), guess: false };
 	const usual = opening(p.hours, now, true);
 	if (!usual) return { says: `${p.hours ? 'Hours are unclear' : 'Hours not listed'}. Check before you go`, open: null, guess: false };
 	if (p.kind === 'library' || shutToday(p, now)) return { says: `Closed ${p.kind === 'library' || p.off === 1 ? 'on holidays' : 'today'}, as far as we know`, open: false, guess: false };
@@ -157,10 +158,10 @@ export function doors(p: Doors, now: Date): { says: string; open: boolean | null
 /** Goes with every guess. Past midnight it is no longer the holiday, though last night's hours began on it. */
 export const check = (now: Date): string => `${isHoliday(now) ? 'It’s a holiday' : 'Holiday hours may differ'}, so check before you go.`;
 const COMING = 'Closed now. A holiday is coming, so hours may differ';
-/** All of it in sentences, with how old the hours are. Old ones say "probably" first, since most people read no further. */
-export const hoursOf = (p: Doors & Parameters<typeof dated>[0], now: Date): string => {
-	const { says, guess } = doors(p, now), old = dated(p, now);
-	return [says.replace(/^Open /, old ? 'Probably open ' : 'Open now, ').replace(/^Opens/, 'Closed now. Opens'), guess && check(now).slice(0, -1), old].filter(Boolean).join('. ').replace(/(?<=\. .*[^.])$/, '.');
+/** All of it in sentences, with how old the hours are. It starts with the words of `doors`, so a list and a place's page never disagree. */
+export const hoursOf = (p: Doors, now: Date): string => {
+	const { says, guess } = doors(p, now);
+	return [says.replace(/^Open /, 'Open now, ').replace(/^Opens/, 'Closed now. Opens'), guess && check(now).slice(0, -1), dated(p, now)].filter(Boolean).join('. ').replace(/(?<=\. .*[^.])$/, '.');
 };
 
 /**
