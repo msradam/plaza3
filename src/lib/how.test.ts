@@ -4,13 +4,15 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { visit } from './city.ts';
 import type { Place } from './data.ts';
-import { again, freshRoll, hood, how, over, readRoll, redeal, rolled, timed, upTo, writeRoll, type Draw } from './how.ts';
+import { afresh, freshRoll, hood, how, over, picked, readRoll, redeal, rolled, timed, upTo, writeRoll, type Draw } from './how.ts';
 import { deal, seeded, type Want } from './ui.ts';
 
 visit('nyc');
 const places = (JSON.parse(readFileSync(new URL('../../static/places/nyc.json', import.meta.url), 'utf8')) as { places: Place[] }).places;
 /** A Monday afternoon in New York, with no holiday near it. */
 const MINUTE = Date.parse('2027-01-11T19:07Z') / 60_000, AT = new Date(MINUTE * 60_000);
+/** What the card says of running its draw again. */
+const again = (...given: Parameters<typeof picked>) => picked(...given).again;
 const card = (draw: Draw) => { const found = redeal(places, draw)!; return `${found.place.id} ${found.name}\n${how(found, 'New York', { areas: hood(places, draw.start) })}`; };
 
 test('a seed gives the same numbers every time, and another seed gives others', () => {
@@ -66,6 +68,29 @@ test('a card says how to run its draw again, or what else had a part so that nob
 	// A place dealt earlier on this visit is memory too. Places it would not have dealt anyway had no part, and are not blamed.
 	assert.match(none({ not: seen }), /went by the places this device was dealt before\./);
 	assert.equal(none({ ...me, ...bar, seen: places.filter((p) => p.kind === 'cafe').map((p) => p.id) }, true), 'Nobody else can run this draw again. It also went by where you are and the words you typed. We leave those out of any code, so this draw has none.');
+});
+test('a card deals its draw again where it stands, and says the same only when the same came out', () => {
+	const seed = 99, draw = { seed, minute: MINUTE, start: '' }, found = deal(places, AT, { random: seeded(seed) })!, run = picked(places, found, draw, {}, false).draw!;
+	assert.deepEqual(run, { ...draw, gave: `${found.place.id} ${found.name}\n${how(found, '')}` });
+	assert.equal(afresh(places, run), `Dealt again in this browser just now: ${found.place.name}, with the same counts.`);
+	// A draw that went by more than the seed, the minute and the start has nothing to deal again.
+	const me = { from: [-73.99, 40.73] as [number, number] };
+	assert.equal(picked(places, deal(places, AT, { ...me, random: seeded(seed) })!, draw, me, false).draw, undefined);
+	// Another seed is another draw, and the place it gave is named.
+	const other = redeal(places, { ...draw, seed: seed + 1 })!;
+	assert.notEqual(other.place.id, found.place.id);
+	assert.equal(afresh(places, { ...run, seed: seed + 1 }), `Dealt again in this browser just now, and it did not match. This time it gave ${other.place.name}.`);
+	// It is dealt, and not read back from the first deal: in a list just as long without the place, what was kept would still name it.
+	assert.equal(redeal(places, draw)!.place.id, found.place.id);
+	const gone = places.map((p) => (p.id === found.place.id ? { ...places.find((x) => x.id !== p.id)!, id: 'gone' } : p));
+	assert.match(afresh(gone, run), /^Dealt again in this browser just now, and it did not match\. This time it gave /);
+	// The same place with other counts is not a match either.
+	assert.equal(afresh(places, { ...run, gave: `${run.gave} ` }), `Dealt again in this browser just now, and it did not match. This time it gave ${found.place.name}, with another thing to try or other counts.`);
+	assert.equal(afresh([], run), 'Dealt again in this browser just now, and it did not match. This time it gave no place.');
+	// A card from a roll link carries its draw too, however far it was rolled on.
+	const third = rolled(places, writeRoll({ seed, minute: MINUTE, start: 'NoHo' }), 2, MINUTE * 60_000)!;
+	assert.equal(third.count.draw.rolls, 2);
+	assert.equal(afresh(places, third.count.draw), `Dealt again in this browser just now: ${redeal(places, { seed, minute: MINUTE, start: 'NoHo', rolls: 2 })!.place.name}, with the same counts.`);
 });
 test('a roll link is read back as it was written, and anything else is not a roll', () => {
 	for (const start of ['', 'NoHo', 'St. Bens', "Hell's Kitchen", 'Bedford-Stuyvesant']) {

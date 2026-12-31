@@ -94,14 +94,24 @@ export function proof(list: Place[], { seed, minute, start, rolls, spare }: Draw
 	const at = new Date(minute * 60_000), { date, minute: m } = cityTime(at);
 	return `Seed ${seed.toString(36)}${rolls ? `, rolled on ${rolls} ${rolls === 1 ? 'time' : 'times'}` : ''}.\nMinute ${at.toISOString().slice(0, 16)}Z, which was ${clock(m)} on ${new Date(date).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' })} in ${CITY.name}.\nStarted from ${start ? the(start) : `all of ${CITY.name}`}.${spare ? `\nTime limit ${spare} minutes.` : ''}\nPlaces file with map changes up to ${upTo(list)}.`;
 }
-/** The end of "How this was picked": what it takes to run the draw again, or what else had a part in it, so that nobody can. `given` is all the deal was given, and `typed` says that there were words in the box. Whether it can be run again is found by running it. */
-export function again(places: Iterable<Place>, found: Dealt, draw: Draw, given: Want, typed: boolean): string {
-	const list = [...places], like = (to: Dealt | null) => !!to && to.place.id === found.place.id && to.name === found.name && how(to, '') === how(found, '');
-	if (like(redeal(list, draw))) return `Anybody can run this draw again and get the same place and the same counts.\n${proof(list, draw)}`;
+/** What a deal gave, to hold another deal against: the place, the thing to try and the counts. */
+const mark = (to: Dealt | null): string => (to ? `${to.place.id} ${to.name}\n${how(to, '')}` : '');
+/** A draw anybody can run, with what it gave, so that a card can deal it again where it stands and say whether the same came out. */
+export type Run = Draw & { gave: string };
+/** The end of "How this was picked", in `again`: what it takes to run the draw again, or what else had a part in it, so that nobody can. With it comes the draw itself, only when anybody can run it. `given` is all the deal was given, and `typed` says that there were words in the box. Whether it can be run again is found by running it. */
+export function picked(places: Iterable<Place>, found: Dealt, draw: Draw, given: Want, typed: boolean): { again: string; draw?: Run } {
+	const list = [...places], gave = mark(found), like = (to: Dealt | null) => mark(to) === gave;
+	if (like(redeal(list, draw))) return { again: `Anybody can run this draw again and get the same place and the same counts.\n${proof(list, draw)}`, draw: { ...draw, gave } };
 	const { kinds = [], refused = [], avoid = [], things = [], without = [], borough, areas = [], mood, from } = given;
 	const asked = kinds.length + refused.length + avoid.length + things.length + without.length > 0 || !!borough || (areas.length > 0 && areas[0][0] !== draw.start);
 	const kept = [from && !areas.length && 'where you are', typed && (asked || mood) && 'the words you typed', !typed && mood && 'the mood you chose', !like(deal(list, new Date(draw.minute * 60_000), { ...given, not: [], seen: [], tried: [], random: seeded(draw.seed) })) && 'the places this device was dealt before'].filter(Boolean);
-	return kept.length ? `Nobody else can run this draw again. It also went by ${kept.join(', ').replace(/, ([^,]*)$/, ' and $1')}. We leave ${kept.length > 1 ? 'those' : 'that'} out of any code, so this draw has none.` : '';
+	return { again: kept.length ? `Nobody else can run this draw again. It also went by ${kept.join(', ').replace(/, ([^,]*)$/, ' and $1')}. We leave ${kept.length > 1 ? 'those' : 'that'} out of any code, so this draw has none.` : '' };
+}
+/** Deals a draw again where the card stands, and says what came out. What was kept of the first deal is dropped first, or this would only read it back. A match is never said unless the place, the thing to try and the counts all came out the same. */
+export function afresh(places: Iterable<Place>, { gave, ...draw }: Run): string {
+	chain = undefined;
+	const to = redeal(places, draw), near = to && gave.startsWith(`${to.place.id} `) ? ', with another thing to try or other counts' : '';
+	return `Dealt again in this browser just now${mark(to) === gave ? `: ${to!.place.name}, with the same counts.` : `, and it did not match. This time it gave ${to ? to.place.name : 'no place'}${near}.`}`;
 }
 
 /** A roll link is good for this many minutes. A place is dealt only with 45 minutes or more left at the link's minute, so one from a link this old is still open for a quarter of an hour. Forty rolls is as far as one link goes. */
@@ -127,6 +137,6 @@ export function rolled(places: Iterable<Place>, code: string, more = 0, now = Da
 	return {
 		href: `${ROOT}?go=${place}&try=${found.name}#roll=${roll}`,
 		because: { place, says: `Rolled together at ${clock(cityTime(new Date(draw.minute * 60_000)).minute)}. Everybody with the link gets this card.`, roll },
-		count: { place, says: how(found, CITY.name, { areas: hood(list, draw.start) }), guess: false, again: `Anybody with the link gets the same place and the same counts.\n${proof(list, draw)}` }
+		count: { place, says: how(found, CITY.name, { areas: hood(list, draw.start) }), guess: false, again: `Anybody with the link gets the same place and the same counts.\n${proof(list, draw)}`, draw: { ...draw, gave: mark(found) } }
 	};
 }

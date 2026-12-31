@@ -2,6 +2,7 @@
 	import { admits, fact } from './fact.ts';
 	import { ROOT } from './city.ts';
 	import { within, type Place } from './data.ts';
+	import type { Run } from './how.ts';
 	import { doors, hoursOf } from './opening.ts';
 	import Art from './Art.svelte';
 	import Die from './Die.svelte';
@@ -26,8 +27,10 @@
 		pocket: boolean;
 		/** The city, when somebody was sent this card. Empty when it was dealt here. */
 		town: string;
-		/** How it was picked, in counts, when it was dealt here. `guess` is true when a mood had a part. `again` is what it takes to run the draw again, or why nobody can. `time` is the walk and the stay, when they said how long they have. */
-		how?: { says: string; guess: boolean; again?: string; time?: string };
+		/** How it was picked, in counts, when it was dealt here. `guess` is true when a mood had a part. `again` is what it takes to run the draw again, or why nobody can, and `draw` is the draw itself when anybody can. `time` is the walk and the stay, when they said how long they have. */
+		how?: { says: string; guess: boolean; again?: string; draw?: Run; time?: string };
+		/** Deals a draw again in this page and says what came out. */
+		onagain: (draw: Run) => string | undefined;
 		/** Another of our cities, when they named one. */
 		other?: { name: string; href: string };
 		/** How far it is from where deals start, and the walk when it is one. */
@@ -66,7 +69,7 @@
 		again?: string;
 		onshare: () => Promise<boolean>;
 	};
-	let { place, text, label, by, seed, tint, rolled, pocket, town, how, other, far, reach, prior, onprior, planned, on, onpick, got, kept, now, back, card, href, tail = '', onback, onplan, onfinish, onanother, onelse, drew, onspare, again = 'Try another place', onshare }: Props = $props();
+	let { place, text, label, by, seed, tint, rolled, pocket, town, how, onagain, other, far, reach, prior, onprior, planned, on, onpick, got, kept, now, back, card, href, tail = '', onback, onplan, onfinish, onanother, onelse, drew, onspare, again = 'Try another place', onshare }: Props = $props();
 	const { paint, drawing } = $derived(look(place.kind, seed, tint));
 	const open = $derived(doors(place, now).open), hours = $derived(hoursOf(place, now));
 	/** Where to look, when the sight close by is what this is about. */
@@ -75,6 +78,8 @@
 	/** Which card's link is on the clipboard. */
 	const link = $derived(`${place.id} ${text}`);
 	let copied = $state('');
+	/** What came out when the draw was dealt again here. */
+	let redone = $state('');
 	/** True while "Open on your phone" is open. The code that draws it is fetched the first time. */
 	let phone = $state(false);
 	/** How many places were left after each step of this deal, and the one drawn, as "How this was picked" says them. */
@@ -145,6 +150,8 @@
 					<p class="steps">{how.says}</p>
 					<!-- The draw still gives the same place. What it gave to try is said, since that is no longer on the card. -->
 					{#if how.again}<div class="again">{how.again}{#if drew && how.again.startsWith('Anybody')}{`\nWhat to try was swapped afterwards. The draw gave “${drew}”`}{/if}</div>{/if}
+					<!-- The proof without a copy of the code: the same seed, minute and start are dealt again in this page, and it says what came out. -->
+					{#if how.draw}<button class="link js" onclick={() => (redone = onagain(how.draw!) ?? '')}>Deal it again here</button><div role="status">{redone}</div>{/if}
 					{#if how.guess}<p>The mood is a guess. A small model we trained read reviews up to 2021, once. <a href="/about#guess">How we guess</a></p>{/if}
 				</details>
 			{/if}

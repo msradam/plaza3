@@ -60,6 +60,14 @@ test('a card dealt here says how it was picked, and a card from a link does not'
 	await expect(how.locator('p').first()).toBeHidden();
 	await how.locator('summary').click();
 	await expect(how.locator('p')).toHaveText(/^3,\d{3} places in New York\.\s[\d,]+ open long enough\.\s.+\.\sOne drawn\.$/s);
+	// Anybody can run this draw, so the card deals it again where it stands and says what came out.
+	const sent: string[] = [];
+	page.on('request', (r) => sent.push(r.url()));
+	await expect(how.getByRole('status')).toBeEmpty();
+	await look(page);
+	await how.getByRole('button', { name: 'Deal it again here' }).click();
+	await expect(how.getByRole('status')).toHaveText(`Dealt again in this browser just now: ${await page.locator('.step h2').innerText()}, with the same counts.`);
+	expect(sent).toEqual([]);
 	await page.goto(page.url());
 	await expect(page.locator('.take')).toBeVisible();
 	// The same tab still knows. A new one, which was only sent the link, does not.
@@ -74,6 +82,9 @@ test('a card dealt here says how it was picked, and a card from a link does not'
 	await look(page);
 	await how.locator('summary').click();
 	await expect(how).toContainText(/that may be good for a laugh\..+One drawn\./s);
+	// A mood had a part in this one, so nobody else could run it, and it offers no deal to check.
+	await expect(how.locator('.again')).toHaveText(/^Nobody else can run this draw again\./);
+	await expect(how.getByRole('button', { name: 'Deal it again here' })).toHaveCount(0);
 	await expect(how).toContainText('A small model we trained read reviews up to 2021, once.');
 	await expect(how.getByRole('link')).toHaveAttribute('href', '/about#guess');
 });

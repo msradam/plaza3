@@ -28,6 +28,11 @@ test('a first deal says how to run it again, and the next says what else had a p
 	await page.getByRole('button', { name: 'Surprise me', exact: true }).click();
 	await page.locator('.step summary').click();
 	await expect(page.locator('.again')).toHaveText(/^Anybody can run this draw again and get the same place and the same counts\.\nSeed [0-9a-z]{1,7}\.\nMinute 2027-01-11T19:00Z, which was 2 pm on January 11, 2027 in New York\.\nStarted from all of New York\.\nPlaces file with map changes up to [A-Z][a-z]+ 20\d\d\.$/);
+	// What it says can be checked on the spot: the same seed, minute and start are dealt again in the page.
+	const again = page.getByRole('button', { name: 'Deal it again here' });
+	await look(page);
+	await again.click();
+	await expect(page.locator('details [role=status]')).toHaveText(`Dealt again in this browser just now: ${await page.locator('.step h2').innerText()}, with the same counts.`);
 	await look(page);
 	const was = page.url();
 	await page.getByRole('button', { name: 'Try another place' }).click();
@@ -35,6 +40,7 @@ test('a first deal says how to run it again, and the next says what else had a p
 	await page.locator('.step summary').click();
 	// The second card left out the first, which only this device knows of, so it gives no code that would deal another card.
 	await expect(page.locator('.again')).toHaveText('Nobody else can run this draw again. It also went by the places this device was dealt before. We leave that out of any code, so this draw has none.');
+	await expect(again).toHaveCount(0);
 });
 test('two devices with one roll link get the same card and roll on in step, and nothing of the link is sent', async ({ page, browser }) => {
 	const sent: string[] = [];
@@ -65,6 +71,13 @@ test('two devices with one roll link get the same card and roll on in step, and 
 	expect(await again(theirs)).toBe(second);
 	expect(await again(theirs)).toBe(third);
 	await expect(page.locator('.again')).toContainText(`Seed ${seed}, rolled on 2 times.`);
+	// Either phone can deal a rolled card again where it stands, however far it was rolled on.
+	for (const p of [page, theirs]) {
+		await p.locator('.step summary').click();
+		await look(p);
+		await p.getByRole('button', { name: 'Deal it again here' }).click();
+		await expect(p.locator('details [role=status]')).toHaveText(`Dealt again in this browser just now: ${await p.locator('.step h2').innerText()}, with the same counts.`);
+	}
 	// The card's own address is enough: opened afresh, it is the same card and still rolls on.
 	await theirs.reload();
 	expect(await card(theirs)).toBe(third);

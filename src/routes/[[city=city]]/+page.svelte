@@ -66,7 +66,7 @@
 	/** Why the last place was dealt, when what they asked for had a part in it. */
 	let because = $state.raw<{ place: string; says: string; paint?: string; other?: { name: string; href: string }; /** The roll it came from, when it was rolled together. */ roll?: string } | null>(null);
 	/** How it was picked, in counts, and what it takes to run the draw again. */
-	let count = $state.raw<{ place: string; says: string; guess: boolean; again?: string; /** The walk and the stay, when they said how long they have. */ time?: string } | null>(null);
+	let count = $state.raw<{ place: string; says: string; guess: boolean; again?: string; /** The draw itself, when anybody can run it again. */ draw?: import('#lib/how.ts').Run; /** The walk and the stay, when they said how long they have. */ time?: string } | null>(null);
 	/** The last card dealt, and those they passed on, so that a quick tap loses nothing. */
 	type Past = { place: string; name: string; href: string; because: typeof because; count: typeof count };
 	let newest = $state.raw<Past | null>(null), passed = $state.raw<Past[]>([]);
@@ -490,7 +490,7 @@
 			const why = found && told?.reason(found, { ...wants, city: CITY.name, rough, has: new Set([...places.values()].map((p) => p.kind)) });
 			const says = found ? [lost, odd, order?.length && !found.mood && !plain && !asks.refused.length && `Nothing new that we would guess for that mood is open long enough ${hood ? `near ${the(close)}` : from ? 'near you' : 'right now'}.`, found.missing.length && isHoliday(new Date()) && 'It’s a holiday.', why || (lack && `Here is ${ONE[found.place.kind]}.`)].filter(Boolean).join(' ') : '';
 			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined, other: other && { name: other.name, href: rootOf(other) } } : null;
-			count = found && told && { place: found.place.id, says: told.how(found, CITY.name, wants), guess: found.mood, again: told.again(places.values(), found, { seed, minute, start: hood ? close : '', spare: wants.spare }, given, !!wish.trim()), time: found.time && told.timed(found.time) };
+			count = found && told && { place: found.place.id, says: told.how(found, CITY.name, wants), guess: found.mood, ...told.picked(places.values(), found, { seed, minute, start: hood ? close : '', spare: wants.spare }, given, !!wish.trim()), time: found.time && told.timed(found.time) };
 			// The word list may have come since, so only the first card says it did not.
 			if (typed.deaf) typed = { ...typed, deaf: false };
 			// Only when something they said no to is what is open.
@@ -888,7 +888,7 @@
 		{#key `${card.href} ${at.has('card')}`}
 			<Card
 				{place} text={card.text} label={spared?.says ?? (!card.story && because?.place === place.id ? because.says : card.label)} by={card.by} seed={card.story ?? card.id}
-				how={spared?.count ?? (!card.story && count?.place === place.id ? count : undefined)}
+				how={spared?.count ?? (!card.story && count?.place === place.id ? count : undefined)} onagain={(draw) => words?.afresh(places.values(), draw)}
 				tint={!card.story && because?.place === place.id ? because.paint : undefined} rolled={!card.story && !spared} pocket={at.has('card') && (!looked || plans.some((p) => p.id === card.id))} {now} kept={planKept}
 				other={!card.story && because?.place === place.id ? because.other : undefined}
 				far={spared?.far ?? howFar(place)} onspare={nextDoor}
