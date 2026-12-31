@@ -12,7 +12,7 @@
 	import { holds } from '#lib/things.ts';
 	import { pickTry, trying } from '#lib/tries.ts';
 	import {
-		about, access, arrive, beginning, blank, deal, due, daily, few, followers, LEFT, headline, inside, keepDealt, keepDraft, keepMine, keepPlans, keepSaved, keepStart, loadDealt, loadDraft, loadMine, loadPlans, loadSaved, loadStart, look, middles, MOOD_LOOK, miles, moodless, nearest, ONE, openFirst, pairs, planHref, shuffled, the, titled, together,
+		about, access, arrive, beginning, blank, deal, due, daily, few, followers, LEFT, headline, inside, keepDealt, keepDraft, keepMine, keepPlans, keepSaved, keepStart, loadDealt, loadDraft, loadMine, loadPlans, loadSaved, loadStart, look, middles, MOOD_LOOK, miles, moodless, nearest, ONE, openFirst, pairs, planHref, seeded, shuffled, the, titled, together,
 		type Draft, type Mine, type Plan
 	} from '#lib/ui.ts';
 	import Art from '#lib/Art.svelte';
@@ -63,9 +63,9 @@
 	/** Places dealt on this device before, the newest last. A visit starts with nothing dealt, and would open with the same places without it. */
 	let met: string[] = [];
 	/** Why the last place was dealt, when what they asked for had a part in it. */
-	let because = $state.raw<{ place: string; says: string; paint?: string; other?: { name: string; href: string } } | null>(null);
-	/** How it was picked, in counts. */
-	let count = $state.raw<{ place: string; says: string; guess: boolean } | null>(null);
+	let because = $state.raw<{ place: string; says: string; paint?: string; other?: { name: string; href: string }; /** The roll it came from, when it was rolled together. */ roll?: string } | null>(null);
+	/** How it was picked, in counts, and what it takes to run the draw again. */
+	let count = $state.raw<{ place: string; says: string; guess: boolean; again?: string } | null>(null);
 	/** The last card dealt, and those they passed on, so that a quick tap loses nothing. */
 	type Past = { place: string; name: string; href: string; because: typeof because; count: typeof count };
 	let newest = $state.raw<Past | null>(null), passed = $state.raw<Past[]>([]);
@@ -460,7 +460,9 @@
 			close = nearby;
 			// A neighborhood they start from is dealt like one they typed: inside it first, then next to it.
 			const from = !near ? null : hood ?? (away ? null : me), wants = { ...asks, mood: felt, order, from, ...(close && from && { areas: hood ? [[close, ...hood] as Area] : [], borough: undefined }) };
-			const found = deal(places.values(), new Date(), { ...wants, not: dealt, seen: met, tried });
+			// The seed is made afresh for each deal and the clock is read to the minute, so that the same seed, minute and start give the same card anywhere.
+			const seed = crypto.getRandomValues(new Uint32Array(1))[0], minute = Math.floor(Date.now() / 60_000), given = { ...wants, not: dealt, seen: met, tried };
+			const found = deal(places.values(), new Date(minute * 60_000), { ...given, random: seeded(seed) });
 			const lack = reader?.lacks(asks), odd = reader?.sorry(wish, asks);
 			const strange = reader?.astray(wish, asks, CITY.name), other = reader?.elsewhere(wish, asks, CITY.slug), plain = !!reader?.plainly(asks);
 			const scope = named ? 'goes by the place you typed' : `is from ${!me ? `all of ${CITY.name}` : closer ? `anywhere in ${CITY.name}` : 'anywhere there'}`;
@@ -471,7 +473,7 @@
 			const why = found && told?.reason(found, { ...wants, city: CITY.name, rough, has: new Set([...places.values()].map((p) => p.kind)) });
 			const says = found ? [lost, odd, order?.length && !found.mood && !plain && !asks.refused.length && `Nothing new that we would guess for that mood is open long enough ${hood ? `near ${the(close)}` : from ? 'near you' : 'right now'}.`, found.missing.length && isHoliday(new Date()) && 'It’s a holiday.', why || (lack && `Here is ${ONE[found.place.kind]}.`)].filter(Boolean).join(' ') : '';
 			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined, other: other && { name: other.name, href: rootOf(other) } } : null;
-			count = found && told && { place: found.place.id, says: told.how(found, CITY.name, wants), guess: found.mood };
+			count = found && told && { place: found.place.id, says: told.how(found, CITY.name, wants), guess: found.mood, again: told.again(places.values(), found, { seed, minute, start: hood ? close : '' }, given, !!wish.trim()) };
 			// The word list may have come since, so only the first card says it did not.
 			if (typed.deaf) typed = { ...typed, deaf: false };
 			// Only when something they said no to is what is open.

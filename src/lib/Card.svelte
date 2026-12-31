@@ -25,8 +25,8 @@
 		pocket: boolean;
 		/** The city, when somebody was sent this card. Empty when it was dealt here. */
 		town: string;
-		/** How it was picked, in counts, when it was dealt here. `guess` is true when a mood had a part. */
-		how?: { says: string; guess: boolean };
+		/** How it was picked, in counts, when it was dealt here. `guess` is true when a mood had a part. `again` is what it takes to run the draw again, or why nobody can. */
+		how?: { says: string; guess: boolean; again?: string };
 		/** Another of our cities, when they named one. */
 		other?: { name: string; href: string };
 		/** How far it is from where deals start, and the walk when it is one. */
@@ -117,6 +117,7 @@
 						</span>
 					</summary>
 					<p class="steps">{how.says}</p>
+					{#if how.again}<div class="again">{how.again}</div>{/if}
 					{#if how.guess}<p>The mood is a guess. A small model we trained read reviews up to 2021, once. <a href="/about#guess">How we guess</a></p>{/if}
 				</details>
 			{/if}
@@ -161,12 +162,12 @@
 	.easy { margin-top: 16px; font-weight: 600; }
 	details { margin-top: 8px; }
 	summary { display: flex; align-items: center; width: fit-content; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-	.steps { white-space: pre-line; }
+	.steps, .again { white-space: pre-line; }
 	/* The words and every count share one place, so nothing moves when they change. */
 	.count { display: grid; }
 	.count > * { grid-area: 1 / 1; }
 	.count i { font-style: normal; opacity: 0; }
-	details p + p { margin-top: 8px; }
+	details p + p, .again { margin-top: 8px; }
 	.quiet { margin-top: 4px; color: var(--quiet); }
 	.under { font-size: 15px; text-align: center; }
 	@media (max-width: 899px) {

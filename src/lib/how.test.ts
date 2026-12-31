@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { visit } from './city.ts';
+import type { Place } from './data.ts';
+import { again, hood, how, redeal, upTo, type Draw } from './how.ts';
+import { deal, seeded, type Want } from './ui.ts';
+
+visit('nyc');
+const places = (JSON.parse(readFileSync(new URL('../../static/places/nyc.json', import.meta.url), 'utf8')) as { places: Place[] }).places;
+/** A Monday afternoon in New York, with no holiday near it. */
+const MINUTE = Date.parse('2027-01-11T19:07Z') / 60_000, AT = new Date(MINUTE * 60_000);
+const card = (draw: Draw) => { const found = redeal(places, draw)!; return `${found.place.id} ${found.name}\n${how(found, 'New York', { areas: hood(places, draw.start) })}`; };
+
+test('a seed gives the same numbers every time, and another seed gives others', () => {
+	const a = seeded(7), b = seeded(7), c = seeded(8), run = (r: () => number) => Array.from({ length: 50 }, r);
+	const first = run(a);
+	assert.deepEqual(first, run(b));
+	assert.notDeepEqual(first, run(c));
+	assert.ok(first.every((n) => n >= 0 && n < 1) && new Set(first).size === 50);
+});
+test('the same seed, minute and start give the same place and the same counts, and another seed can give another', () => {
+	for (const start of ['', 'NoHo']) {
+		const draw = { seed: 123456789, minute: MINUTE, start };
+		assert.equal(card(draw), card({ ...draw }));
+		assert.match(card(draw), /^n?\w+ [a-z]+-\w+\n3,419 places in New York\.\n[\s\S]+One drawn\.$/);
+		assert.ok(new Set(Array.from({ length: 12 }, (_, seed) => card({ ...draw, seed }).split(' ')[0])).size > 1);
+	}
+	// A neighborhood is dealt in or next to it, and the minute counts as much as the seed.
+	assert.match(card({ seed: 1, minute: MINUTE, start: 'NoHo' }), /within a mile of NoHo/);
+	assert.ok(new Set([0, 300, 600, 720].map((later) => card({ seed: 1, minute: MINUTE + later, start: '' }).split('\n')[2])).size > 1);
+});
+test('rolling on makes each seed from the last, and never the same place twice', () => {
+	const draw = { seed: 42, minute: MINUTE, start: 'Harlem' }, ids = Array.from({ length: 12 }, (_, rolls) => redeal(places, { ...draw, rolls })!.place.id);
+	assert.equal(new Set(ids).size, 12);
+	// Asked for out of order, or after another link, each roll is still the same card.
+	redeal(places, { ...draw, seed: 43, rolls: 3 });
+	assert.deepEqual([7, 2, 11, 0].map((rolls) => redeal(places, { ...draw, rolls })!.place.id), [ids[7], ids[2], ids[11], ids[0]]);
+});
+test('the script deals the same card as the page', () => {
+	const found = redeal(places, { seed: parseInt('1x9k2f3', 36), minute: MINUTE, start: 'NoHo', rolls: 2 })!;
+	const out = execFileSync(process.execPath, ['scripts/redeal.ts', 'nyc', '1x9k2f3', '2027-01-11T19:07Z', 'NoHo', '2'], { cwd: new URL('../..', import.meta.url), encoding: 'utf8' });
+	assert.ok(out.includes(`${found.place.name} (${found.place.id})`) && out.includes(`(${found.name})`) && out.endsWith(`${how(found, 'New York', { areas: hood(places, 'NoHo') })}\n`));
+	assert.match(out, /^3,419 places in the file, with map changes up to [A-Z][a-z]+ 20\d\d\.\n/);
+});
+test('a card says how to run its draw again, or what else had a part so that nobody can', () => {
+	const seed = 99, draw = { seed, minute: MINUTE, start: '' }, run = (given: Want) => deal(places, AT, { ...given, random: seeded(seed) })!;
+	const plain = again(places, run({}), draw, {}, false);
+	assert.equal(plain, `Anybody can run this draw again and get the same place and the same counts.\nSeed ${seed.toString(36)}.\nMinute 2027-01-11T19:07Z, which was 2:07 pm on January 11, 2027 in New York.\nStarted from all of New York.\nPlaces file with map changes up to ${upTo(places)}.`);
+	// What the card says is enough to deal it again.
+	const [, code, minute] = /Seed (\w+)\.\nMinute (\S+),/.exec(plain)!;
+	assert.equal(redeal(places, { seed: parseInt(code, 36), minute: Date.parse(minute) / 60_000, start: '' })!.place.id, run({}).place.id);
+	// Words nobody could read change nothing, so the code still stands.
+	assert.match(again(places, run({}), draw, {}, true), /^Anybody can/);
+	const noho = { areas: hood(places, 'NoHo') };
+	assert.match(again(places, run(noho), { ...draw, start: 'NoHo' }, noho, false), /^Anybody can[\s\S]+Started from NoHo\./);
+
+	// The place a deal would give is one this device has had, so it waits and another comes up.
+	const me = { from: [-73.99, 40.73] as [number, number] }, bar = { kinds: ['bar' as const] }, seen = [run({}).place.id], met = [run({ ...me, ...bar }).place.id];
+	const none = (given: Want, typed = false) => { const says = again(places, run(given), draw, given, typed); assert.doesNotMatch(says, /Seed|Minute|\d{4}-\d\d/); return says; };
+	assert.equal(none({ seen }), 'Nobody else can run this draw again. It also went by the places this device was dealt before. We leave that out of any code, so this draw has none.');
+	assert.equal(none(me), 'Nobody else can run this draw again. It also went by where you are. We leave that out of any code, so this draw has none.');
+	assert.equal(none({ ...me, ...bar, seen: met }, true), 'Nobody else can run this draw again. It also went by where you are, the words you typed and the places this device was dealt before. We leave those out of any code, so this draw has none.');
+	assert.match(none({ mood: 'playful_mood', order: places.map((p) => p.id) }), /went by the mood you chose\./);
+	// A place dealt earlier on this visit is memory too. Places it would not have dealt anyway had no part, and are not blamed.
+	assert.match(none({ not: seen }), /went by the places this device was dealt before\./);
+	assert.equal(none({ ...me, ...bar, seen: places.filter((p) => p.kind === 'cafe').map((p) => p.id) }, true), 'Nobody else can run this draw again. It also went by where you are and the words you typed. We leave those out of any code, so this draw has none.');
+});
