@@ -4,8 +4,8 @@
 	import type { Reading } from './read.ts';
 	import { MOOD_LOOK } from './ui.ts';
 
-	/** `how` is null while there is nothing to show. `since` is when the first key was pressed, by the page's own clock, and 0 before it. */
-	let { how, since }: { how: Reading | null; since: number } = $props();
+	/** `how` is null while there is nothing to show. `since` is when the first key was pressed, by the page's own clock, and 0 before it. `heard` is true when some of the words were spoken. */
+	let { how, since, heard = false }: { how: Reading | null; since: number; heard?: boolean } = $props();
 	/** Each request the browser has finished for this page, with when it ended. It gives the address and never what was sent. Null where the browser keeps no such list, and then nothing is said about requests. */
 	let ended = $state.raw<[at: number, address: string][] | null>(null);
 	// It is here before the first key as a rule. When it comes later, the browser hands over what it has kept.
@@ -47,6 +47,7 @@
 			<dl>{#each how.asks as [name, what] (name)}<div><dt>{name}</dt><dd>{what}</dd></div>{/each}</dl>
 		{/if}
 		<p>{#if how.mood && how.chose}You chose <b>{MOMENTS[how.mood].wants}</b>.{:else if how.mood}It settled on <b>{MOMENTS[how.mood].wants}</b>.{:else}It could not tell a mood.{/if}</p>
+		{#if heard}<p>Heard on this device.</p>{/if}
 		<p>Read on this device in {took(how.ms)}. The word model holds {how.holds.toLocaleString('en-US')} words and pairs, each with a weight for every mood.</p>
 		<p><b>Nothing you typed in this box was sent anywhere.</b></p>
 		{#if sent}
