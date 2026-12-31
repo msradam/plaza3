@@ -90,6 +90,10 @@
 	// Asked again when the places arrive, since the answer goes by them. Known too late, the link would go from under a finger. Then it stays, and answers when pressed.
 	$effect(() => { within(700, onspare(true)).then((any) => { if (any === false) spare ||= 'lone'; }); });
 	const counts = $derived(how?.says.match(/^(?:[\d,]+|One drawn)/gm) ?? []);
+	/** Each line of the count as its number and the rest, so the numbers stand in a column of their own. A line with no number has none. */
+	const tally = $derived((how?.says ?? '').split('\n').map((line) => /^([\d,]+|One)( .*)$/.exec(line)?.slice(1) ?? ['', line]));
+	/** What is good to know and decides nothing, as one small line. A happy hour or a late night is about today, so a card for a later time leaves that out. */
+	const more = $derived([!opens && fact(place, now), admits(place, heads(place))].filter(Boolean).map((says) => String(says).replace(/\.$/, '')).join('. '));
 </script>
 
 <div class={['card', { pocket }]} style:background={paint}>
@@ -119,10 +123,9 @@
 		{#if (place.street && !pocket) || far}<p>{[!pocket && place.street, how?.time && !pocket ? far?.replace(/, about \d+ minutes? on foot$/, '') : far].filter(Boolean).join('. ')}</p>{/if}
 		<!-- It was true at the minute of the deal, so a plan taken along does not carry it. It gives the walk each way, so the line above leaves its own walk out. -->
 		{#if how?.time && !pocket}<p>{how.time}</p>{/if}
-		<p>{opens || hours}{#if spare !== 'lone' && !opens}{hours.endsWith('.') ? ' ' : '. '}<button class="link door js" onclick={async () => { spare = 'asked'; if (!(await onspare())) spare = 'none'; }}>If the door is shut</button>{/if} <span role="status">{#if spare === 'none'}Nothing close by is open now.{/if}</span></p>
-		<!-- A happy hour or a late night is about today, so a card for a later time leaves the line out. -->
-		{#if !opens && fact(place, now)}<p>{fact(place, now)}</p>{/if}
-		{#if admits(place, heads(place))}<p>{admits(place, heads(place)).replace(/\.$/, '')}</p>{/if}
+		<!-- The one line that decides whether to go, so it alone is in ink. -->
+		<p class="open">{opens || hours}{#if spare !== 'lone' && !opens}{hours.endsWith('.') ? ' ' : '. '}<button class="link door js" onclick={async () => { spare = 'asked'; if (!(await onspare())) spare = 'none'; }}>If the door is shut</button>{/if} <span role="status">{#if spare === 'none'}Nothing close by is open now.{/if}</span></p>
+		{#if more}<p class="more">{more}</p>{/if}
 		{#if place.has}<p class="told">{mentioned(place, place.has.filter((k) => THINGS[k]?.try === text))}</p>{/if}
 		{#if pocket}
 			<a class={['pill', { soft: open === false }]} href={directions(place)} target="_blank" rel="noopener" onclick={() => { if (!planned) onplan(); }}>Get directions</a>
@@ -150,7 +153,8 @@
 							<span>How this was picked</span>{#each counts as n, i (i)}<i aria-hidden="true" style:--i={i}>{n}{n === 'One drawn' ? '' : n === '1' ? ' place' : ' places'}</i>{/each}
 						</span>
 					</summary>
-					<p class="steps">{how.says}</p>
+					<!-- The line breaks stay in the text, for whoever copies it. A grid does not draw them. -->
+					<p class="steps">{#each tally as [n, rest], i (i)}{i ? '\n' : ''}<b>{n}</b><span>{rest}</span>{/each}</p>
 					<!-- The draw still gives the same place. What it gave to try is said, since that is no longer on the card. -->
 					{#if how.again}<div class="again">{how.again}{#if drew && how.again.startsWith('Anybody')}{`\nWhat to try was swapped afterwards. The draw gave “${drew}”`}{/if}</div>{/if}
 					<!-- The proof without a copy of the code: the same seed, minute and start are dealt again in this page, and it says what came out. -->
@@ -198,11 +202,21 @@
 	.other { display: flex; width: fit-content; margin: 8px 0 6px; }
 	/* Tall enough for a finger, without moving the line. */
 	.door { display: inline-block; min-height: 0; padding: 10px 0; margin: -10px 0; }
-	.told { margin-top: 10px; }
-	.easy { margin-top: 16px; font-weight: 600; }
-	details { margin-top: 8px; }
+	/* Three levels under the name: the line that says whether it is open, then where and what it is, then small print. */
+	.step > p { color: var(--quiet); }
+	.step > .open { margin-top: 4px; color: var(--ink); font-weight: 600; }
+	.more, .told, .easy, details > :not(summary) { font-size: 15px; }
+	.more, .told { margin-top: 8px; }
+	.more + .told { margin-top: 2px; }
+	.easy { margin-top: 20px; font-weight: 550; }
+	details { margin-top: 4px; color: var(--quiet); }
+	summary, details .link, details [role='status'] { color: var(--ink); }
+	details [role='status'] { font-weight: 600; }
+	/* The numbers run down a column of their own, so the eye can follow them getting smaller. */
+	.steps { display: grid; grid-template-columns: max-content 1fr; gap: 2px 8px; }
+	.steps b { color: var(--ink); font-weight: 650; text-align: end; font-variant-numeric: tabular-nums; }
 	summary { display: flex; align-items: center; width: fit-content; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-	.steps, .again { white-space: pre-line; }
+	.again { white-space: pre-line; }
 	/* The words and every count share one place, so nothing moves when they change. */
 	.count { display: grid; }
 	.count > * { grid-area: 1 / 1; }
