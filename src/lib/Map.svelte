@@ -11,7 +11,7 @@
 	import { CITY, ROOT } from './city.ts';
 	import type { Area, Place, Story } from './data.ts';
 	import { doors } from './opening.ts';
-	import { markOf, sign } from './marks.ts';
+	import { markOf, sign, swing } from './marks.ts';
 	import { headline, KINDS, look, PAINT, string, type Mine, type Pair } from './ui.ts';
 	import Art from './Art.svelte';
 
@@ -49,6 +49,11 @@
 	let hovering = $state('');
 	/** Tilted, with the buildings standing. */
 	let deep = $state(false);
+	/** Going round one place, until it has been round once or somebody does anything. */
+	let turning = $state(false);
+	let frame = 0;
+	/** Where a small map stood before it flew down. */
+	let home: { center: [number, number]; zoom: number } | undefined;
 	let fresh = true;
 	/** Wider than it is tall. Turning a tablet moves the ends of an open string off the screen, so they are framed again. */
 	let wide = $state(false), was = false;
@@ -92,6 +97,12 @@
 				return { type: 'Feature' as const, properties: { id: p.id, name: p.name, status: open === null ? '' : says, closed: open === false, cup: held.has(p.id), sign: markOf(p.kind, open === false ? null : look(p.kind, p.id).paint) }, geometry: { type: 'Point' as const, coordinates: p.at } };
 			})
 		};
+	});
+	/** The one place this map is about: the only one on a small map, or the only one brought into view. */
+	const one = $derived.by(() => {
+		if (focus) return focus.length === 1 ? focus[0] : undefined;
+		const [at, more] = show ?? [];
+		return at && !more ? [...places.values()].find((p) => p.at[0] === at[0] && p.at[1] === at[1]) : undefined;
 	});
 
 	const shining = $derived({
@@ -151,6 +162,7 @@
 				// What is later here is given its room first, so the signs come after the names: a neighborhood's name keeps wide room around it, which in Manhattan left none for a sign. Signs give way to each other until there is room for all, and open places are served first. Closed ones wait until the streets can be told apart.
 				post('shut', 14, ['all', ['get', 'closed'], ['!', ['get', 'cup']]]),
 				post('marks', 8, ['all', ['!', ['get', 'closed']], ['!', ['get', 'cup']]]),
+				post('here', 8, ['==', ['get', 'id'], ''], { 'icon-allow-overlap': true, 'icon-size': 1.8 }),
 				{ id: 'threads', type: 'line', source: 'threads', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#1c1430', 'line-width': 4 } },
 				{ id: 'picked', type: 'line', source: 'threads', filter: ['==', ['get', 'id'], ''], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff6a45', 'line-width': 9, 'line-opacity': 0, 'line-opacity-transition': { duration: still() ? 0 : 380, delay: 0 } } }
 			]
@@ -176,16 +188,21 @@
 	/** Tilts the city and stands its buildings up, pale, with a sign over each place, or lays it flat again. Buildings are only drawn close in, so from far out it goes to the middle of the places, and not to whatever water is in the middle of the screen. */
 	function stand() {
 		const m = map!;
+		rest();
 		deep = !deep;
 		m.setLayoutProperty('tall', 'visibility', deep ? 'visible' : 'none');
 		// The signs wait for their pictures, and by then the city may be flat again.
 		dress(m).then(() => { for (const id of SIGNS) m.setLayoutProperty(id, 'visibility', deep ? 'visible' : 'none'); });
-		m.dragRotate[deep ? 'enable' : 'disable']();
-		m.touchZoomRotate[deep ? 'enableRotation' : 'disableRotation']();
+		if (!focus) {
+			m.dragRotate[deep ? 'enable' : 'disable']();
+			m.touchZoomRotate[deep ? 'enableRotation' : 'disableRotation']();
+		}
+		if (deep && one) return circle(one.at);
 		const far = deep && m.getZoom() < 13 && places.size > 0;
-		m.easeTo({ pitch: deep ? 58 : 0, bearing: deep ? -24 : 0, ...(far && { zoom: 14.4, center: [cut(0, 0.5), cut(1, 0.5)] }), duration: still() ? 0 : far ? 1400 : 900 });
+		// A small map cannot be moved by hand, so it goes back to where it stood.
+		m.easeTo({ pitch: deep ? 58 : 0, bearing: deep ? -24 : 0, ...(far && { zoom: 14.4, center: [cut(0, 0.5), cut(1, 0.5)] }), ...(!deep && focus && home), duration: still() ? 0 : far ? 1400 : 900 });
 	}
-	const SIGNS = ['shut', 'marks'];
+	const SIGNS = ['shut', 'marks', 'here'];
 	/** The signs are cut from the sheets the cups use, the first time the city stands up. Until they come the dots do. */
 	let dressed: Promise<unknown> | undefined;
 	const dress = (m: MapLibre) => (dressed ??= Promise.all((Object.keys(KINDS) as (keyof typeof KINDS)[]).map(async (kind) => {
@@ -193,6 +210,35 @@
 		await sheet.decode();
 		for (const paint of [...PAINT, null]) if (!m.hasImage(markOf(kind, paint))) m.addImage(markOf(kind, paint), sign(sheet, paint), { pixelRatio: 2 });
 	})).catch(() => (dressed = undefined)));
+	/** Whatever a visitor does that ends a turn. */
+	const STOPS = ['pointerdown', 'wheel', 'keydown'];
+	function rest() {
+		turning = false;
+		cancelAnimationFrame(frame);
+		for (const on of STOPS) removeEventListener(on, rest, true);
+	}
+	/** Flies down to one place and goes round it once, slowly, with the place in the middle. The turn is a long time to hold a phone's drawing, so it is not repeated. */
+	const ROUND = 32_000;
+	function circle(at: [number, number]) {
+		const m = map!, to = { center: at, zoom: 16.6, pitch: 60, bearing: -24 };
+		const { lng, lat } = m.getCenter();
+		home = { center: [lng, lat], zoom: m.getZoom() };
+		if (still()) return void m.jumpTo(to);
+		turning = true;
+		for (const on of STOPS) addEventListener(on, rest, { capture: true, passive: true });
+		// Whatever was moving ends now, so the next end is the flight's own, arrived or cut short. Only one that was left alone goes on to turn.
+		m.stop();
+		m.once('moveend', () => {
+			if (!turning) return;
+			const from = performance.now();
+			frame = requestAnimationFrame(function step(now) {
+				const t = (now - from) / ROUND;
+				m.setBearing(to.bearing + 360 * swing(t));
+				if (t < 1) frame = requestAnimationFrame(step); else rest();
+			});
+		});
+		m.flyTo({ ...to, duration: 2600 });
+	}
 	/** A mouse has no plain way to turn a map, so a button does it an eighth at a time. */
 	const turn = () => map!.easeTo({ bearing: map!.getBearing() + 45, duration: still() ? 0 : 600 });
 
@@ -272,7 +318,7 @@
 		// The small map on a story is far down the page, so its library waits until somebody gets near it.
 		const seen = focus && new IntersectionObserver(([e]) => { if (e.isIntersecting) { (seen as IntersectionObserver).disconnect(); start(); } }, { rootMargin: '100px' });
 		if (seen) seen.observe(box); else start();
-		return () => { gone = true; if (seen) seen.disconnect(); made?.remove(); };
+		return () => { gone = true; rest(); if (seen) seen.disconnect(); made?.remove(); };
 	});
 
 	const pinned = (c: (typeof cups)[number]) => (element: HTMLElement) => {
@@ -297,6 +343,11 @@
 	});
 	$effect(() => {
 		map?.setPaintProperty('lit', 'circle-color', glow);
+	});
+	$effect(() => {
+		// The place being circled keeps its sign whatever is beside it.
+		map?.setFilter('here', ['all', ['==', ['get', 'id'], one?.id ?? ''], ['!', ['get', 'cup']]]);
+		map?.setFilter('marks', ['all', ['!', ['get', 'closed']], ['!', ['get', 'cup']], ['!=', ['get', 'id'], one?.id ?? '']]);
 	});
 	$effect(() => {
 		const turned = wide !== was;
@@ -331,7 +382,7 @@
 	});
 </script>
 
-<section class={['map', { still: focus }]} aria-label={focus ? undefined : 'Map'}>
+<section class={['map', { still: focus }]} aria-label={focus ? undefined : 'Map'} data-turning={turning || undefined}>
 	<div class="canvas" bind:this={box}></div>
 	{#if map}
 		{#each cups as c (c.place.id)}
@@ -339,7 +390,7 @@
 		{/each}
 	{/if}
 	{#if map && spot}{#key spot}<div class="spot" {@attach flagged(spot.at)}>{spot.name}</div>{/key}{/if}
-	{#if map && !focus}<div class="views">{#if deep}<button class="pill white" onclick={turn}>Turn</button>{/if}<button class="pill white" aria-pressed={deep} onclick={stand}>3D map</button></div>{/if}
+	{#if map && (!focus || one)}<div class="views">{#if deep && !focus}<button class="pill white" onclick={turn}>Turn</button>{/if}<button class="pill white" aria-pressed={deep} onclick={stand}>{one ? 'See it in 3D' : '3D map'}</button></div>{/if}
 	{#if hovering}<p class="name" aria-hidden="true">{hovering}</p>{/if}
 	{#if coming}<p class="failed coming">Loading the map</p>{/if}
 	{#if failed}<div class="failed" role="alert"><p>The map did not load.</p><button class="pill" onclick={() => start()}>Try again</button></div>{/if}
@@ -356,6 +407,7 @@
 	.views { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; }
 	/* On a phone the search box lies across the top. */
 	@media (max-width: 699px) { .views { top: 213px; } }
+	.still .views { top: 12px; right: 12px; }
 	/* The land is the colour a white pill turns when pointed at, and on a phone it stays that colour after a press. An edge keeps it a pill, and one that is on is ink. */
 	.views .pill { border: 2.5px solid var(--ink); padding-block: 8px; }
 	.views .pill:is(:active, [aria-pressed='true']) { background: var(--ink); color: #fff; }

@@ -3,6 +3,8 @@ import { MARK } from './sprites.ts';
 
 /** The name of the sign a place wears on the tilted map: its kind on its paint, or the quiet one when it is closed. */
 export const markOf = (kind: Kind, paint: string | null) => `mark-${kind}-${paint ?? 'shut'}`;
+/** How far round a turn has come, from 0 to 1, when `t` of its time has passed. It sets off slowly and arrives slowly. */
+export const swing = (t: number) => (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, t)))) / 2;
 
 /** Drawn at twice the size it is shown at, so the pixels of the mark are not stretched. */
 const W = 56, H = 78, R = 25;
