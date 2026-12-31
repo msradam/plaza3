@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import raw from './words.json' with { type: 'json' };
-import { lean } from './read.ts';
+import { ask, lean, picked, reading, strongest } from './read.ts';
 import { CALM, only, settle, suited, type Lean, type Words } from './mood.ts';
 import { grave } from './grave.ts';
 
@@ -23,6 +23,29 @@ test('the words that ship can be read', () => {
 	assert.equal(settle(CALM, lean('board games and laughing', words)).mood, 'playful_mood');
 	assert.equal(settle(CALM, lean('qwxz', words)).mood, null);
 	assert.equal(lean('', words), null);
+});
+test('the words that moved a reading most come first, each with its mood', () => {
+	const w: Words = { keys: ['equalizer', 'playful_mood'], spread: [0.1, 0.2], words: { quiet: [10, 0], room: [0, 30], 'quiet room': [6, 4], dull: [0, 0] } };
+	// 30 in a spread of 0.2 is more than 10 in a spread of 0.1, and the pair's 6 beats its own 4 the same way.
+	assert.deepEqual(strongest('a quiet room', w), [{ word: 'room', mood: 'playful_mood', toward: true }, { word: 'quiet', mood: 'equalizer', toward: true }, { word: 'quiet room', mood: 'equalizer', toward: true }]);
+	assert.deepEqual(strongest('no quiet, dull', w), [{ word: 'quiet', mood: 'equalizer', toward: false }]);
+	assert.equal(strongest('a quiet room', w, [], 1).length, 1);
+	const says = (text: string) => strongest(text, words).map((p) => `${p.word} ${p.toward ? 'to' : 'from'} ${p.mood}`);
+	assert.deepEqual(says('quiet corner to read alone'), ['quiet to cognitive_separation', 'read to active_passive', 'to read to active_passive', 'alone to equalizer']);
+	assert.deepEqual(says('no talking, just a calm place to think'), ['talking from communication_activity', 'calm to cognitive_separation']);
+	assert.deepEqual(says('laugh with friends'), ['friends to relationship_initiation', 'laugh to playful_mood', 'with friends to communication_activity']);
+	assert.equal(says('board games and laughing, cards, jokes and a loud happy crowd').length, 5);
+	assert.deepEqual(says('lonely'), ['lonely to relationship_initiation']);
+	// A kind of place is not a mood, and neither is a word nobody knows: `lean` is null for both, so nothing moved it.
+	for (const text of ['coffee', 'qwxz zzz', '']) assert.deepEqual([lean(text, words), says(text)], [null, []], text);
+});
+test('the plain asks are named one by one', () => {
+	assert.deepEqual(picked(ask('a bookstore with a window seat, no live music')), [['Kind', 'a bookstore'], ['Wants', 'window seats or big windows'], ['Does not want', 'live music']]);
+	assert.deepEqual(picked(ask('a bar near me, not a cafe')), [['Kind', 'a bar'], ['Not', 'a cafe'], ['Where', 'near you']]);
+	assert.deepEqual(picked(ask('a game cafe with games')), [['Kind', 'a game cafe']]);
+	assert.deepEqual(picked(ask('quiet corner to read alone')), []);
+	// What the panel is handed: the same two lists, and a count of the list that was loaded.
+	assert.deepEqual(reading('quiet bookstore, no live music', words, [], 'cognitive_separation', 2), { pulls: strongest('quiet bookstore, no live music', words), asks: [['Kind', 'a bookstore'], ['Does not want', 'live music']], mood: 'cognitive_separation', ms: 2, holds: Object.keys(words.words).length });
 });
 test('a mood changes only when another is sure, or leads twice', () => {
 	const calm = settle(CALM, at({ playful_mood: 0.5 }));

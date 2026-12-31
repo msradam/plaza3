@@ -5,6 +5,7 @@
 	import { grave } from './grave.ts';
 	import { CALM, listen, loadReader, loadWords, only, settle, type Lean } from './mood.ts';
 	import { MOMENTS, type Eight } from './moments.ts';
+	import type { Reading } from './read.ts';
 	import { within, type Area, type Place } from './data.ts';
 	import { SHOW, show } from './show.ts';
 	import { MOOD_LOOK } from './ui.ts';
@@ -40,6 +41,13 @@
 	/** True while the words are still being read, which takes a moment on a slow connection. */
 	let reading = $state(false);
 	let form = $state<HTMLFormElement>(), nearby = $state<HTMLButtonElement>();
+	/** The last reading, for whoever wants to see how it went. It is kept in this page and nowhere else. */
+	let how = $state.raw<Reading | null>(null);
+	/** When the first key was pressed, by the page's own clock, so the panel can say what the page has asked for since. */
+	let since = $state(0);
+	/** What shows a reading. Only somebody who types needs it. */
+	let Panel = $state.raw<typeof import('./Reading.svelte').default>();
+	const hear = () => { listen(); if (!Panel) import('./Reading.svelte').then((m) => (Panel = m.default), () => {}); };
 	const heavy = $derived(grave(text));
 	const press = $derived(text.trim() ? 'Find me a place' : 'Surprise me');
 	// app.html holds a press that came before this could hear it.
@@ -52,7 +60,7 @@
 	const { paint, drawing } = $derived(cover ? MOOD_LOOK[cover] : { paint: '#ff6a45', drawing: 'seats' as const });
 
 	/** Half a word can look like another one, so a word is read once it ends, or once they stop. */
-	const typing = () => { clearTimeout(pause); const half = heavy || /[\p{L}\p{M}\p{N}]$/u.test(text); pause = setTimeout(() => read(half), half ? 500 : 120); };
+	const typing = () => { since ||= performance.now(); clearTimeout(pause); const half = heavy || /[\p{L}\p{M}\p{N}]$/u.test(text); pause = setTimeout(() => read(half), half ? 500 : 120); };
 	/** Reads what was typed, here in the page. Without the word list the button still deals a place. `stopped` means that nothing more seems to come, so the best guess wins. */
 	async function read(stopped = true) {
 		clearTimeout(pause);
@@ -62,7 +70,7 @@
 		if (stopped) help();
 		// Without the list, the next press tries again.
 		if (words && reader) done = asked;
-		const now = grave(asked) ? null : words && reader && reader.lean(asked, words, areas);
+		const sad = grave(asked), began = performance.now(), now = sad ? null : words && reader && reader.lean(asked, words, areas), ms = performance.now() - began;
 		// A cleared box is a fresh start, not a mood that lingers.
 		calm = settle(asked.trim() ? calm : CALM, now);
 		if (stopped) calm = settle(calm, now);
@@ -73,6 +81,7 @@
 		puzzled = '';
 		const asks = reader?.ask(asked, areas), city = asks && reader!.elsewhere(asked, asks, CITY.slug), no = asks ? reader!.lacks(asks) : '';
 		echo = { says: city ? `This page is for ${CITY.name}.` : asks ? reader!.says(asked, asks, !!calm.mood) : '', city };
+		how = words && reader && asked.trim() && !sad ? reader.reading(asked, words, areas, calm.mood, ms) : null;
 		if (words && reader && asked.trim().length > 2 && !calm.mood && !no && !reader.plainly(asks!)) wait = setTimeout(() => (puzzled = asked), 700);
 	}
 	/** On a small or zoomed screen the number can be below the edge. */
@@ -91,6 +100,7 @@
 	function swap(to: Eight) {
 		other = calm.mood;
 		calm = { mood: to, rival: null };
+		if (how) how = { ...how, mood: to, chose: true };
 		onread(only(to), to);
 	}
 </script>
@@ -101,7 +111,7 @@
 	<label for="wish">What are you in the mood for?</label>
 	<textarea
 		id="wish" rows="2" maxlength="240" enterkeyhint="go" dir="auto" autocomplete="off" placeholder={SHOW[0][0]} aria-describedby="wish-note" bind:value={text}
-		onfocus={listen}
+		onfocus={hear}
 		oninput={typing}
 		onkeydown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
 	></textarea>
@@ -125,6 +135,7 @@
 			{/if}
 		</div>
 		<p id="wish-note">Your words and your location stay on this device.</p>
+		{#if Panel}<Panel how={text.trim() && !heavy ? how : null} {since} />{/if}
 		<noscript><p class="plain">Without JavaScript we cannot read it, so any place may come up.</p></noscript>
 	</div>
 </form>
