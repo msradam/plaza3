@@ -48,7 +48,7 @@ test('a hop from the front page is rolled once, and two devices with its link se
 	await page.getByText('How this was picked').click();
 	await expect(page.locator('div.hop .steps')).toHaveCount(n + 1);
 	await expect(page.locator('div.hop .steps').first()).toHaveText(/^Stop 1, .+\n3,419 places in New York\.\n[\s\S]+ in NoHo\.\n[\s\S]*One drawn\.$/);
-	await expect(page.locator('div.hop .steps').last()).toHaveText(new RegExp(`^Anybody can run this hop again and get the same places and the same counts\\.\\nSeed ${seed}\\.\\nMinute 2027-01-11T19:00Z, which was 2 pm on January 11, 2027 in New York\\.\\nStarted from NoHo\\.\\nPlaces file with map changes up to [A-Z][a-z]+ 20\\d\\d\\.$`));
+	await expect(page.locator('div.hop .steps').last()).toHaveText(new RegExp(`^Anybody can run this hop again and get the same places and the same counts\\.\\nSeed ${seed}\\.\\nMinute 2027-01-11T19:00Z, which is 2 pm on January 11, 2027 in New York\\.\\nStarted from NoHo\\.\\nPlaces file with map changes up to [A-Z][a-z]+ 20\\d\\d\\.$`));
 
 	// Somebody else opens it four minutes later, on a phone that has never been here.
 	const theirs = await other(browser, 4, sent);

@@ -105,7 +105,7 @@ test('a fresh hop reads back as the same hop, and leaves out what this device wa
 
 test('a hop says how to deal it again, or what else had a part so that nobody can', () => {
 	const draw = { seed: 99, minute: MINUTE, start: '' }, stops = hop(places, draw), said = again(places, stops, draw);
-	assert.equal(said, `Anybody can run this hop again and get the same places and the same counts.\nSeed ${(99).toString(36)}.\nMinute 2027-01-11T19:07Z, which was 2:07 pm on January 11, 2027 in New York.\nStarted from all of New York.\nPlaces file with map changes up to ${upTo(places)}.`);
+	assert.equal(said, `Anybody can run this hop again and get the same places and the same counts.\nSeed ${(99).toString(36)}.\nMinute 2027-01-11T19:07Z, which is 2:07 pm on January 11, 2027 in New York.\nStarted from all of New York.\nPlaces file with map changes up to ${upTo(places)}.`);
 	const [, code, minute] = /Seed (\w+)\.\nMinute (\S+),/.exec(said)!;
 	assert.equal(told(hop(places, { seed: parseInt(code, 36), minute: Date.parse(minute) / 60_000, start: '' })), told(stops));
 	const from: [number, number] = [-73.99, 40.73], near = hop(places, draw, { from });

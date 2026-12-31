@@ -308,6 +308,8 @@ export type Want = Partial<Pick<Asked, 'kinds' | 'refused' | 'areas' | 'avoid' |
 	from?: [number, number] | null;
 	/** The minutes they have, when they said: 30, 60 or 90. The walk there and back and a stay of STAY or more must fit. */
 	spare?: number;
+	/** The deal is for a later time. Then only hours that can be read for that very day count, never a guess, and none that nobody has looked at for years. */
+	ahead?: boolean;
 	/** The device only knows roughly where they are, so no walk from there is counted against the minutes they have. */
 	rough?: boolean;
 	/** Places already dealt on this visit, the newest last. */
@@ -349,11 +351,11 @@ export type Dealt = {
 /** Numbers from 0 up to 1 that are the same every time for the same seed (this one is called mulberry32), so that a draw can be run again. */
 export const seeded = (seed: number) => (): number => { let t = (seed = (seed + 0x6d2b79f5) | 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };
 /** One place that is surely open for a while, and something to try there. Null when no place is. What they refused is never dealt. */
-export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused = [], areas = [], avoid = [], borough, things = [], without = [], mood, order, from, spare, rough, not = [], seen = [], tried = [], random = Math.random }: Want = {}): Dealt | null {
+export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused = [], areas = [], avoid = [], borough, things = [], without = [], mood, order, from, spare, ahead, rough, not = [], seen = [], tried = [], random = Math.random }: Want = {}): Dealt | null {
 	const centers = areas.length ? areas.map(([name, lng, lat]) => ({ name, at: [lng, lat] as [number, number] })) : from ? [{ name: undefined, at: from }] : [];
 	const dry = early(now) && !kinds.includes('bar');
 	const heard = new Set<string>();
-	const list = [...places], lefts = new Map(list.map((p) => [p, openLikely(p, now) ?? 0]));
+	const list = [...places], lefts = new Map(list.map((p) => [p, ((!ahead || (!dated(p, now) && openFor(p.hours, now) !== null)) && openLikely(p, now)) || 0]));
 	const no = (p: Place) => refused.includes(p.kind) || without.some((k) => holds(p, k)) || (avoid.length > 0 && (!p.area || avoid.includes(p.area)));
 	// The time we would rather have is never longer than the time they have: somebody with half an hour has no use for 90 minutes of opening.
 	const rather = Math.min(RATHER, spare ?? RATHER), paced = centers.length > 0 && !(rough && !areas.length);

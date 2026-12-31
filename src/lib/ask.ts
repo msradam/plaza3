@@ -332,10 +332,10 @@ export function lacks({ rest, kinds }: Asked): string {
 	return none.length ? `We have no ${none.join(' or ')}.` : '';
 }
 
-/** What they asked that we have no way to look for, said plainly. */
-export function cannot(text: string): string {
+/** What they asked that we have no way to look for, said plainly. Words about time are not read. The choice called "Going" on the front page is what sets a later time, and with `ahead` it has, so nothing is said of them. */
+export function cannot(text: string, ahead = false): string {
 	const price = /\b(?:cheap(?:er|est|ish)?|inexpensive|affordable|budget|under \d+)\b|\$/i.test(text), time = /\b(?:tomorrow|next week|(?:this|the) weekend|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|open (?:late|until|till|til|past|at)|at \d+(?::\d\d)? ?(?:am|pm))\b/i.test(text);
-	return [price && 'We do not know prices.', time && 'This goes by what is open now. Take one with you to pick a later time.'].filter(Boolean).join(' ');
+	return [price && 'We do not know prices.', time && !ahead && 'This goes by what is open now. Change “Going” to pick a later time.'].filter(Boolean).join(' ');
 }
 
 /** Another of our cities, when they named one and no neighborhood here: "a cafe in Philadelphia", typed on the page for New York. */

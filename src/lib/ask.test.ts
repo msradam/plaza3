@@ -222,7 +222,10 @@ test('stairs refuse only what is listed with them, and a stroller somebody does 
 });
 test('what cannot be looked for is said, and nothing else is', () => {
 	for (const text of ['lunch under $10', 'a cheap bar', 'cheapest coffee']) assert.equal(cannot(text), 'We do not know prices.');
-	for (const text of ['cafe tomorrow morning', 'a bar open late', 'a cafe open until midnight', 'museum on Sunday', 'bookstore at 3pm']) assert.match(cannot(text), /^This goes by what is open now\./);
+	for (const text of ['cafe tomorrow morning', 'a bar open late', 'a cafe open until midnight', 'museum on Sunday', 'bookstore at 3pm']) assert.match(cannot(text), /^This goes by what is open now\. Change “Going” to pick a later time\.$/);
+	// With a later time chosen already, that would not be true, and typed words still set no time.
+	assert.equal(cannot('cafe tomorrow morning', true), '');
+	assert.equal(cannot('a cheap bar open late', true), 'We do not know prices.');
 	for (const text of ['somewhere quiet', 'a bar at the High Line', 'open to anything', 'a sunny cafe tonight', 'ice cream sundae']) assert.equal(cannot(text), '');
 });
 test('another of our cities is known by name, and this one and its streets are left alone', () => {
