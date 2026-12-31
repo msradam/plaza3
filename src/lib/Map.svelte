@@ -11,7 +11,8 @@
 	import { CITY, ROOT } from './city.ts';
 	import type { Area, Place, Story } from './data.ts';
 	import { doors } from './opening.ts';
-	import { headline, look, string, type Mine, type Pair } from './ui.ts';
+	import { markOf, sign } from './marks.ts';
+	import { headline, KINDS, look, PAINT, string, type Mine, type Pair } from './ui.ts';
 	import Art from './Art.svelte';
 
 	type Props = {
@@ -81,12 +82,16 @@
 			return points.length < 2 ? [] : [{ type: 'Feature' as const, properties: { id }, geometry: { type: 'LineString' as const, coordinates: points } }];
 		})
 	});
-	const dots = $derived({
-		type: 'FeatureCollection' as const,
-		features: [...places.values()].map((p) => {
-			const { says, open } = now ? doors(p, now) : { says: '', open: null };
-			return { type: 'Feature' as const, properties: { id: p.id, name: p.name, status: open === null ? '' : says, closed: open === false }, geometry: { type: 'Point' as const, coordinates: p.at } };
-		})
+	const dots = $derived.by(() => {
+		// A place with a cup needs no sign as well.
+		const held = new Set(cups.map((c) => c.place.id));
+		return {
+			type: 'FeatureCollection' as const,
+			features: [...places.values()].map((p) => {
+				const { says, open } = now ? doors(p, now) : { says: '', open: null };
+				return { type: 'Feature' as const, properties: { id: p.id, name: p.name, status: open === null ? '' : says, closed: open === false, cup: held.has(p.id), sign: markOf(p.kind, open === false ? null : look(p.kind, p.id).paint) }, geometry: { type: 'Point' as const, coordinates: p.at } };
+			})
+		};
 	});
 
 	const shining = $derived({
@@ -113,8 +118,15 @@
 			layout: { 'line-cap': 'round' as const, 'line-join': 'round' as const },
 			paint: { 'line-color': '#fff', 'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], minzoom, from, 18, to] as never }
 		});
+		/** A place's sign, standing on its dot and facing whoever looks, as a point symbol does. From far out they keep apart, so that the city is not all signs, and from close in they overlap, the nearer in front. */
+		const post = (id: string, minzoom: number, filter: unknown, more = {}) => ({
+			id, type: 'symbol' as const, source: 'places', minzoom, filter: filter as never,
+			layout: { visibility: 'none' as const, 'icon-image': ['get', 'sign'] as never, 'icon-anchor': 'bottom' as const, 'icon-padding': ['interpolate', ['linear'], ['zoom'], 11, 14, 15, 2] as never, 'icon-allow-overlap': ['step', ['zoom'], false, 16, true] as never, 'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.75, 14.4, 1.15, 17, 1.5] as never, ...more }
+		});
 		return {
 			version: 8,
+			// A soft light, so that the buildings keep their shape without going grey.
+			light: { intensity: 0.25 },
 			glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
 			sources: {
 				city: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
@@ -131,11 +143,14 @@
 				street(['tertiary', 'secondary'], 11, 0.5, 20),
 				street(['primary', 'trunk'], 9.5, 0.6, 24),
 				street(['motorway'], 8, 0.8, 24),
-				{ id: 'tall', type: 'fill-extrusion', source: 'city', 'source-layer': 'building', minzoom: 13, layout: { visibility: 'none' }, paint: { 'fill-extrusion-color': '#dcd4ec', 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': 0.9 } },
+				{ id: 'tall', type: 'fill-extrusion', source: 'city', 'source-layer': 'building', minzoom: 13, layout: { visibility: 'none' }, paint: { 'fill-extrusion-color': '#e1d8f4', 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': 0.6 } },
 				{ id: 'dots', type: 'circle', source: 'places', layout: { visibility: focus ? 'none' : 'visible' }, paint: { 'circle-color': ['case', ['get', 'closed'], '#c3bad6', '#6a5b8f'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 1.2, 13, 3, 16, 6], 'circle-stroke-color': '#fff', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 11, 0, 14, 1.2] } },
 				{ id: 'lit', type: 'circle', source: 'lit', paint: { 'circle-color': glow, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 5, 13, 9, 16, 13], 'circle-stroke-color': '#1c1430', 'circle-stroke-width': 2.5 } },
 				{ id: 'area', type: 'symbol', source: 'labels', minzoom: 9, layout: { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 13, 'text-max-width': 7, 'text-padding': 26, 'symbol-sort-key': ['get', 'last'] }, paint: name },
 				{ id: 'names', type: 'symbol', source: 'places', minzoom: 15.2, layout: { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, 0.8], 'text-max-width': 9, visibility: focus ? 'none' : 'visible' }, paint: { ...name, 'text-color': '#1c1430' } },
+				// What is later here is given its room first, so the signs come after the names: a neighborhood's name keeps wide room around it, which in Manhattan left none for a sign. Signs give way to each other until there is room for all, and open places are served first. Closed ones wait until the streets can be told apart.
+				post('shut', 14, ['all', ['get', 'closed'], ['!', ['get', 'cup']]]),
+				post('marks', 8, ['all', ['!', ['get', 'closed']], ['!', ['get', 'cup']]]),
 				{ id: 'threads', type: 'line', source: 'threads', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#1c1430', 'line-width': 4 } },
 				{ id: 'picked', type: 'line', source: 'threads', filter: ['==', ['get', 'id'], ''], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff6a45', 'line-width': 9, 'line-opacity': 0, 'line-opacity-transition': { duration: still() ? 0 : 380, delay: 0 } } }
 			]
@@ -158,16 +173,26 @@
 		return [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]];
 	}
 
-	/** Tilts the city and stands its buildings up, or lays it flat again. Buildings are only drawn close in, so from far out it goes to the middle of the places, and not to whatever water is in the middle of the screen. */
+	/** Tilts the city and stands its buildings up, pale, with a sign over each place, or lays it flat again. Buildings are only drawn close in, so from far out it goes to the middle of the places, and not to whatever water is in the middle of the screen. */
 	function stand() {
 		const m = map!;
 		deep = !deep;
 		m.setLayoutProperty('tall', 'visibility', deep ? 'visible' : 'none');
+		// The signs wait for their pictures, and by then the city may be flat again.
+		dress(m).then(() => { for (const id of SIGNS) m.setLayoutProperty(id, 'visibility', deep ? 'visible' : 'none'); });
 		m.dragRotate[deep ? 'enable' : 'disable']();
 		m.touchZoomRotate[deep ? 'enableRotation' : 'disableRotation']();
 		const far = deep && m.getZoom() < 13 && places.size > 0;
 		m.easeTo({ pitch: deep ? 58 : 0, bearing: deep ? -24 : 0, ...(far && { zoom: 14.4, center: [cut(0, 0.5), cut(1, 0.5)] }), duration: still() ? 0 : far ? 1400 : 900 });
 	}
+	const SIGNS = ['shut', 'marks'];
+	/** The signs are cut from the sheets the cups use, the first time the city stands up. Until they come the dots do. */
+	let dressed: Promise<unknown> | undefined;
+	const dress = (m: MapLibre) => (dressed ??= Promise.all((Object.keys(KINDS) as (keyof typeof KINDS)[]).map(async (kind) => {
+		const sheet = Object.assign(new Image(), { src: `/art/mark-${kind}.png` });
+		await sheet.decode();
+		for (const paint of [...PAINT, null]) if (!m.hasImage(markOf(kind, paint))) m.addImage(markOf(kind, paint), sign(sheet, paint), { pixelRatio: 2 });
+	})).catch(() => (dressed = undefined)));
 	/** A mouse has no plain way to turn a map, so a button does it an eighth at a time. */
 	const turn = () => map!.easeTo({ bearing: map!.getBearing() + 45, duration: still() ? 0 : 600 });
 
@@ -202,10 +227,11 @@
 				m.on('moveend', () => { const { lng, lat } = m.getCenter(); left = { center: [lng, lat], zoom: m.getZoom(), at: location.href, aim }; });
 				m.touchZoomRotate.disableRotation();
 				m.getCanvas().setAttribute('aria-label', `Map of places in ${CITY.name}. Arrow keys move it, plus and minus zoom. Every place is also in the search box.`);
-				// A glowing dot is larger than the dots under it, so anywhere on it means that place.
+				// A glowing dot is larger than the dots under it, and a sign stands above its dot, so anywhere on either means that place.
 				const under = (p: { x: number; y: number }, r: number) => {
 					const on = m.queryRenderedFeatures([p.x, p.y], { layers: ['lit'] });
-					return (on.length ? on : m.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: ['dots'] }))
+					const up = on.length ? on : m.queryRenderedFeatures([p.x, p.y], { layers: SIGNS });
+					return (up.length ? up : m.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: ['dots'] }))
 						.map((f) => {
 							const q = m.project((f.geometry as unknown as { coordinates: [number, number] }).coordinates);
 							return { is: f.properties, at: (f.geometry as unknown as { coordinates: [number, number] }).coordinates, d: Math.hypot(q.x - p.x, q.y - p.y) };
@@ -313,7 +339,7 @@
 		{/each}
 	{/if}
 	{#if map && spot}{#key spot}<div class="spot" {@attach flagged(spot.at)}>{spot.name}</div>{/key}{/if}
-	{#if map && !focus}<div class="views">{#if deep}<button class="pill white" onclick={turn}>Turn</button>{/if}<button class="pill white" onclick={stand}>{deep ? 'Flat map' : '3D map'}</button></div>{/if}
+	{#if map && !focus}<div class="views">{#if deep}<button class="pill white" onclick={turn}>Turn</button>{/if}<button class="pill white" aria-pressed={deep} onclick={stand}>3D map</button></div>{/if}
 	{#if hovering}<p class="name" aria-hidden="true">{hovering}</p>{/if}
 	{#if coming}<p class="failed coming">Loading the map</p>{/if}
 	{#if failed}<div class="failed" role="alert"><p>The map did not load.</p><button class="pill" onclick={() => start()}>Try again</button></div>{/if}
@@ -330,6 +356,10 @@
 	.views { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; }
 	/* On a phone the search box lies across the top. */
 	@media (max-width: 699px) { .views { top: 213px; } }
+	/* The land is the colour a white pill turns when pointed at, and on a phone it stays that colour after a press. An edge keeps it a pill, and one that is on is ink. */
+	.views .pill { border: 2.5px solid var(--ink); padding-block: 8px; }
+	.views .pill:is(:active, [aria-pressed='true']) { background: var(--ink); color: #fff; }
+	.views [aria-pressed='true']:hover { background: var(--ink-hover); }
 	.failed { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; }
 	/* Most of the time the map is here before anybody would read this. */
 	.coming { font-weight: 600; animation: show 0s 2s both; }
