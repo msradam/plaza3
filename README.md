@@ -19,7 +19,7 @@ The commands need Node 24 and `pnpm install` first.
 | More than half of first cards have a line about something at that very place, or a named mural or statue close by. The rest have one for that kind of place, and none has a line that fits anywhere | [`src/lib/tries.ts`](src/lib/tries.ts) | `CITY=seattle node --test tests/week.test.ts` deals a week of first cards and prints the shares for one city in about half a minute. Without `CITY` it does all seven, in about three |
 | What you type and where you are never leave the page | [`src/lib/ask.ts`](src/lib/ask.ts) | Type a wish with the browser's network panel open. The first test in `tests/app.spec.ts` watches for it |
 | The typed words are read by a small trained model on the device, and it shows its work | [`src/lib/read.ts`](src/lib/read.ts), [`src/lib/Reading.svelte`](src/lib/Reading.svelte) | Type a wish and open "How your words were read". `tests/words.spec.ts` fails if a request or the browser's storage holds the words |
-| Visitors can read approved notes and nothing else | [`migrations/20261226013000_stories.sql`](migrations/20261226013000_stories.sql) | `node --test tests/policies.test.ts` loosens the rules thirteen ways and fails if one goes unnoticed |
+| Visitors can read approved notes and nothing else | [`migrations/20261226013000_stories.sql`](migrations/20261226013000_stories.sql) | `node --test tests/policies.test.ts` loosens the rules eleven ways and fails if one goes unnoticed |
 | Each note's check can be watched, step by step, with the time each step took | [`src/routes/leave/+server.ts`](src/routes/leave/+server.ts), [`src/lib/checked.ts`](src/lib/checked.ts) | Leave a note and open "How this was checked". `tests/receipt.spec.ts` reads the steps for a note that goes up and one that is refused |
 | The moods are guesses by a small open model that we trained and ran once, offline | [`classifier/train.py`](classifier/train.py) | The page loads `static/places/nyc-moods.json`, which holds only averages. That model does not run on the site |
 
@@ -138,7 +138,7 @@ pnpm test                      # logic, database rules, and a simulated week
 pnpm test:browser              # a production build in Chromium, WebKit and Firefox
 ```
 
-None of these needs an AWS account. The database tests run every migration in a Postgres inside the test, then try to read and write as a visitor, as somebody signed in and as a reviewer. They also loosen the rules thirteen ways and check that each one is noticed. The simulated week deals about 38,000 places in the seven cities and fails if one is refused, farther than it had to be, about to close while another stays open, or given a reason that is not true. The browser tests use a stand-in for the database, which they also make refuse and hang, and run axe on 14 pages at two sizes.
+None of these needs an AWS account. The database tests run every migration in a Postgres inside the test, then try to read and write as a visitor, as somebody signed in and as a reviewer. They also loosen the rules eleven ways and check that each one is noticed. The simulated week deals about 38,000 places in the seven cities and fails if one is refused, farther than it had to be, about to close while another stays open, or given a reason that is not true. The browser tests use a stand-in for the database, which they also make refuse and hang, and run axe on 14 pages at two sizes.
 
 Real phones and screen readers have not been tested yet, and WebKit is close to Safari but is not Safari.
 

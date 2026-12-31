@@ -42,6 +42,6 @@ The skill was first loaded for an earlier idea, a map of shade in New York, whic
 ## Rules from the skill that shaped the code
 
 - A migration that has been applied is never edited. There are nine, and each change is a new file.
-- A table's migration also sets who may use it. [`tests/policies.test.ts`](../tests/policies.test.ts) runs all of them in a Postgres inside the test, loosens the rules ten ways and fails if one goes unnoticed.
+- A table's migration also sets who may use it. [`tests/policies.test.ts`](../tests/policies.test.ts) runs all of them in a Postgres inside the test, loosens the rules eleven ways and fails if one goes unnoticed.
 - Only the publishable key may reach the browser. The secret that lets a note in stays on the server, in Amplify's secrets.
 - Production waits for a person to say yes.
