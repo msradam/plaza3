@@ -8,6 +8,8 @@ import { deal, miles, seeded, type Dealt, type Want } from './ui.ts';
 export const REACH = 0.5;
 /** The minutes we suppose somebody stays at a stop, and the minutes we allow for getting to the next one. */
 export const STAY = 45, BETWEEN = 10;
+/** Stops are close together, so two of them can have the same statue or fountain close by. Once a stop is about a sight, no later stop is. */
+const SIGHTS = ['near-1', 'near-2'];
 export type Stop = {
 	found: Dealt;
 	/** When they would get there, in minutes from 1970. The dealer was asked about this very minute. */
@@ -31,7 +33,7 @@ export function hop(places: Iterable<Place>, { seed, minute, start }: Draw, { fr
 	for (let at = minute; stops.length < 3; at = Math.ceil((at + STAY + BETWEEN) / 5) * 5, seed = (seeded(seed)() * 2 ** 32) >>> 0) {
 		const last = stops.at(-1)?.found.place, had = stops.map((s) => s.found.place.kind), gone = stops.map((s) => s.found.place.id);
 		const near = last ? list.filter((p) => !gone.includes(p.id) && miles(last.at, p.at) <= REACH) : list;
-		const turn = (bar: boolean) => deal(near, new Date(at * 60_000), { ...(!last && { areas, from }), seen, tried: stops.map((s) => s.found.name), refused: [...had, ...(bar ? [] : ['bar' as const])], random: seeded(seed) });
+		const turn = (bar: boolean) => deal(near, new Date(at * 60_000), { ...(!last && { areas, from }), seen, tried: stops.flatMap((s) => (s.found.name.startsWith('near-') ? SIGHTS : [s.found.name])), refused: [...had, ...(bar ? [] : ['bar' as const])], random: seeded(seed) });
 		const dry = stops.length < 2 ? turn(false) : null, found = dry ?? turn(true);
 		if (!found) break;
 		const left = [had.length && 'the kinds this hop has had', dry && 'bars, which come last'].filter(Boolean).join(' and ');

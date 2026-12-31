@@ -122,3 +122,13 @@ test('the script deals the same hop as the page', () => {
 	assert.equal(stops.length, 3);
 	for (const [i, { found, says }] of stops.entries()) assert.ok(out.includes(`Stop ${i + 1}, around ${['2:07 pm', '3:05 pm', '4 pm'][i]}: ${found.place.name} (${found.place.id})`) && out.includes(`(${found.name})\n${says}\n`), out);
 });
+
+test('a hop sends nobody to the same sight twice: one stop at most is about something close by', () => {
+	let withOne = 0;
+	for (let seed = 1; seed <= 400; seed++) {
+		const near = hop(places, { seed, minute: MINUTE, start: seed % 2 ? '' : 'NoHo' }).filter((s) => s.found.name.startsWith('near-'));
+		assert.ok(near.length <= 1, `seed ${seed}: ${near.map((s) => trying(s.found.name, s.found.place)).join(' / ')}`);
+		withOne += near.length;
+	}
+	assert.ok(withOne > 20, 'sights still have their turn');
+});
