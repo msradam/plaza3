@@ -39,7 +39,9 @@ test('times are on the hour, in the city, and only when the hours can be read', 
 	assert.deepEqual(times(place, monday).closed, []);
 	// A bar is only offered after 5 pm, and then the line about its patio does not suit. The bar still does.
 	assert.equal(times({ ...place, kind: 'bar', hours: 'Mo-Su 12:00-23:00' }, monday, 'thing-yard').today.length, 3);
-	// Nobody sits outside on a January evening.
-	assert.ok(times(place, monday, 'thing-yard').later.every((t) => !/[5-9] pm/.test(t.says)));
+	// Nobody sits outside on a March evening. In January the line suits no hour at all, and the place still does.
+	const march = new Date('2027-03-08T14:20:00-05:00');
+	assert.ok(times(place, march, 'thing-yard').later.length > 0 && times(place, march, 'thing-yard').later.every((t) => !/[5-9] pm/.test(t.says)));
+	assert.deepEqual(times(place, monday, 'thing-yard'), times(place, monday));
 	assert.deepEqual(times({ ...place, kind: 'bar', hours: 'Mo-Su 12:00-23:00' }, monday).today.map((t) => t.says), ['5 pm', '7 pm', '10 pm']);
 });

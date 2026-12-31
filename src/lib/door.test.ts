@@ -26,12 +26,13 @@ function round(place: Place, now: Date, mood: Parameters<typeof another>[2] = nu
 test('something else to try comes round only after all that fits has had its turn', () => {
 	visit('nyc');
 	const seen = round(cafe, NOON), back = seen.pop()!;
-	// Two things people mentioned, two ways to use the mural, and the eleven for a cafe.
-	assert.deepEqual([...seen].sort(), ['thing-cat', 'thing-yard', 'near-1', 'near-2', ...Array.from({ length: 11 }, (_, i) => `cafe-${i + 1}`)].sort());
+	// One thing people mentioned, two ways to use the mural, and the eleven for a cafe. The patio they mentioned waits for spring.
+	assert.deepEqual([...seen].sort(), ['thing-cat', 'near-1', 'near-2', ...Array.from({ length: 11 }, (_, i) => `cafe-${i + 1}`)].sort());
 	assert.notEqual(back, seen.at(-1), 'the one on the screen is not next');
 	// What the place has comes before what any cafe has, as on a deal.
-	assert.deepEqual(seen.slice(1, 3).sort(), ['thing-cat', 'thing-yard']);
-	assert.deepEqual(seen.slice(3, 5).sort(), ['near-1', 'near-2']);
+	assert.equal(seen[1], 'thing-cat');
+	assert.deepEqual(seen.slice(2, 4).sort(), ['near-1', 'near-2']);
+	assert.deepEqual(round(cafe, new Date('2027-04-12T14:00:00-04:00')).slice(1, 3).sort(), ['thing-cat', 'thing-yard']);
 	for (const name of seen) assert.ok(trying(name, cafe), name);
 	// After the last one they start over, and the memory with them.
 	const full = seen.slice(0, -1), last = another(cafe, NOON, null, [...full, seen.at(-1)!], 0.5);
