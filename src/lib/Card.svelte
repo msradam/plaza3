@@ -32,6 +32,8 @@
 		other?: { name: string; href: string };
 		/** How far it is from where deals start, and the walk when it is one. */
 		far?: string;
+		/** What its listed hours say of the later time it was dealt for. It stands where "Open now" would, and then nothing is said of a shut door, which is about now. */
+		opens?: string;
 		/** Deals again from nearer by, or from the whole city again. */
 		reach?: { says: string; go: () => void };
 		/** The place dealt before this one, to go back to. */
@@ -66,7 +68,7 @@
 		again?: string;
 		onshare: () => Promise<boolean>;
 	};
-	let { place, text, label, by, seed, tint, rolled, pocket, town, how, other, far, reach, prior, onprior, planned, on, onpick, got, kept, now, back, card, href, tail = '', onback, onplan, onfinish, onanother, onelse, drew, onspare, again = 'Try another place', onshare }: Props = $props();
+	let { place, text, label, by, seed, tint, rolled, pocket, town, how, other, far, opens, reach, prior, onprior, planned, on, onpick, got, kept, now, back, card, href, tail = '', onback, onplan, onfinish, onanother, onelse, drew, onspare, again = 'Try another place', onshare }: Props = $props();
 	const { paint, drawing } = $derived(look(place.kind, seed, tint));
 	const open = $derived(doors(place, now).open), hours = $derived(hoursOf(place, now));
 	/** Where to look, when the sight close by is what this is about. */
@@ -112,8 +114,9 @@
 		{#if (place.street && !pocket) || far}<p>{[!pocket && place.street, how?.time && !pocket ? far?.replace(/, about \d+ minutes? on foot$/, '') : far].filter(Boolean).join('. ')}</p>{/if}
 		<!-- It was true at the minute of the deal, so a plan taken along does not carry it. It gives the walk each way, so the line above leaves its own walk out. -->
 		{#if how?.time && !pocket}<p>{how.time}</p>{/if}
-		<p>{hours}{#if spare !== 'lone'}{hours.endsWith('.') ? ' ' : '. '}<button class="link door js" onclick={async () => { spare = 'asked'; if (!(await onspare())) spare = 'none'; }}>If the door is shut</button>{/if} <span role="status">{#if spare === 'none'}Nothing close by is open now.{/if}</span></p>
-		{#if fact(place, now)}<p>{fact(place, now)}</p>{/if}
+		<p>{opens || hours}{#if spare !== 'lone' && !opens}{hours.endsWith('.') ? ' ' : '. '}<button class="link door js" onclick={async () => { spare = 'asked'; if (!(await onspare())) spare = 'none'; }}>If the door is shut</button>{/if} <span role="status">{#if spare === 'none'}Nothing close by is open now.{/if}</span></p>
+		<!-- A happy hour or a late night is about today, so a card for a later time leaves the line out. -->
+		{#if !opens && fact(place, now)}<p>{fact(place, now)}</p>{/if}
 		{#if admits(place, heads(place))}<p>{admits(place, heads(place)).replace(/\.$/, '')}</p>{/if}
 		{#if place.has}<p class="told">{mentioned(place, place.has.filter((k) => THINGS[k]?.try === text))}</p>{/if}
 		{#if pocket}

@@ -31,8 +31,8 @@ export const picked = ({ kinds, refused, areas, avoid, borough, near, things, wi
 	['Wants', (has => has.length ? say(has) : '')(wanted({ kinds, things }))], ['Does not want', without.length ? say(without) : '']
 ] as [string, string][]).filter(([, value]) => value);
 
-/** What they asked that we cannot look for. */
-export const sorry = (text: string, asks: Asked): string => [lacks(asks), cannot(text)].filter(Boolean).join(' ');
+/** What they asked that we cannot look for. With `ahead`, a later time is chosen already, so nothing is said of what is open now. */
+export const sorry = (text: string, asks: Asked, ahead = false): string => [lacks(asks), cannot(text, ahead)].filter(Boolean).join(' ');
 /** Said on the card when they named somewhere we do not know. */
 export function astray(text: string, asks: Asked, city: string): string {
 	const name = unknown(text, asks, city);

@@ -52,6 +52,10 @@
 	/** The minutes they said they have: 30, 60 or 90, and 0 for all day, which is no limit. Only the choice is kept, on this device. */
 	let spare = $state(0);
 	const span = (n: number) => (n === 60 ? 'an hour' : n ? `${n} minutes` : 'all day');
+	/** The minute they mean to go, counted from 1970, when that is not now. It is in this page only and kept nowhere. A card's address carries it, so a reload still knows. */
+	let chosen = $state(0);
+	/** The later times on offer. They are fetched once the page is up, since the first paint has no use for them. */
+	let later = $state.raw<typeof import('#lib/later.ts') | null>(null);
 	/** The middle of each neighborhood's places, which is where one they start from is measured from. */
 	const hoods = $derived(areas.length ? middles(places.values()) : new Map<string, [number, number]>());
 	let moods = $state.raw<Moods | null>(null);
@@ -82,6 +86,8 @@
 	let tight = $state.raw<{ spare: number; more: number } | null>(null);
 	/** The borough they named, when nothing in it is open. */
 	let shut = $state('');
+	/** The later time they asked for, in words, when nothing was found for it. */
+	let never = $state('');
 	/** The question about a plan, once it has been answered. */
 	let reply = $state.raw<{ plan: Plan; went: boolean } | null>(null);
 	let picked = $state<string | null>(null);
@@ -145,6 +151,12 @@
 
 	const asked = $derived(all.find((s) => s.id === at.get('story')));
 	const place = $derived(places.get(asked?.place_id ?? at.get('place') ?? at.get('go') ?? ''));
+	/** The minute in a card's address, when it was dealt for a later time, and how an address carries it on. */
+	const set = $derived(parseInt(at.get('at') ?? '', 36) || 0), when = $derived(set ? `&at=${set.toString(36)}` : '');
+	const whens = $derived(later?.laters(now) ?? []);
+	/** The later minute a deal is for, or 0 for now. A choice that is no longer offered counts as now, which is what the page then shows. */
+	const hence = $derived(whens.some((w) => w.at === chosen) ? chosen : 0);
+	$effect(() => { if (!later && (view === 'home' || set)) import('#lib/later.ts').then((m) => { later = m; }, () => {}); });
 	const here = $derived(place ? all.filter((s) => s.place_id === place.id) : []);
 	const story = $derived(asked ?? here[0]);
 	const after = $derived(story ? followers<Story | Mine>(story.id, all) : []);
@@ -174,7 +186,7 @@
 		if (view !== 'card' || !place) return null;
 		if (at.get('go')) {
 			const name = at.get('try') ?? '', text = trying(name, place);
-			return text ? { id: `${name}@${place.id}`, text, label: 'A little thing to try, from plaza³', by: 'A plaza³ suggestion', href: `${ROOT}?go=${place.id}&try=${name}`, story: undefined } : null;
+			return text ? { id: `${name}@${place.id}`, text, label: 'A little thing to try, from plaza³', by: 'A plaza³ suggestion', href: `${ROOT}?go=${place.id}${when}&try=${name}`, story: undefined } : null;
 		}
 		if (!asked || 'waiting' in asked) return null;
 		return { id: asked.id, text: asked.started ?? headline(asked), label: 'What they did', by: asked.example ? 'Made-up example' : 'From a note left here', href: `${ROOT}?story=${asked.id}&do=1`, story: asked.id };
@@ -271,6 +283,8 @@
 	$effect(() => { if (view !== 'home') import('#lib/PlacePage.svelte').catch(() => {}); });
 	let words = $state.raw<typeof import('#lib/how.ts') | null>(null);
 	$effect(() => { if (view === 'card' && !words) import('#lib/how.ts').then((m) => { words = m; }, () => {}); });
+	/** What a card dealt for a later time says of its hours, in the place of "Open now". Empty once the minute has come, or when the listed hours do not bear it out. */
+	const opens = $derived(place && set ? words?.opens(place, set, now) : '');
 	const AWAY = 25;
 	const away = $derived(!!near?.found.length && near.found[0].far > AWAY);
 	const closer = $derived(away && me ? cityAt(me) : undefined);
@@ -356,8 +370,8 @@
 	function take() {
 		if (!card || !place) return;
 		const { name, street, area, hours, at } = place;
-		// Taken again, it is a new plan for today.
-		plans = [...plans.filter((p) => p.id !== card.id), { where: { name, street, area, hours, at }, id: card.id, place: place.id, text: card.text, story: card.story, at: Date.now() }];
+		// Taken again, it is a new plan for today, or for the later time the card was dealt for.
+		plans = [...plans.filter((p) => p.id !== card.id), { where: { name, street, area, hours, at }, id: card.id, place: place.id, text: card.text, story: card.story, at: Date.now(), ...(opens && { on: set * 60_000 }) }];
 		planKept = keepPlans(plans);
 	}
 	function change(plan: Pick<Plan, 'id'>, to: Partial<Plan>) {
@@ -476,26 +490,29 @@
 			if (mine !== turn || where() !== here || (view === 'home' && grave(wish))) return;
 			close = nearby;
 			// A neighborhood they start from is dealt like one they typed: inside it first, then next to it.
-			const from = !near ? null : hood ?? (away ? null : me), wants = { ...asks, mood: felt, order, from, spare: spare || undefined, rough, ...(close && from && { areas: hood ? [[close, ...hood] as Area] : [], borough: undefined }) };
-			// The seed is made afresh for each deal and the clock is read to the minute, so that the same seed, minute and start give the same card anywhere.
-			const seed = crypto.getRandomValues(new Uint32Array(1))[0], minute = Math.floor(Date.now() / 60_000), given = { ...wants, not: dealt, seen: met, tried };
+			const from = !near ? null : hood ?? (away ? null : me), wants = { ...asks, mood: felt, order, from, spare: spare || undefined, ahead: !!hence, rough, ...(close && from && { areas: hood ? [[close, ...hood] as Area] : [], borough: undefined }) };
+			// The seed is made afresh for each deal and the clock is read to the minute, so that the same seed, minute and start give the same card anywhere. A later time is a minute like any other.
+			const seed = crypto.getRandomValues(new Uint32Array(1))[0], minute = hence || Math.floor(Date.now() / 60_000), given = { ...wants, not: dealt, seen: met, tried };
 			const found = deal(places.values(), new Date(minute * 60_000), { ...given, random: seeded(seed) });
-			const lack = reader?.lacks(asks), odd = reader?.sorry(wish, asks);
+			const lack = reader?.lacks(asks), odd = reader?.sorry(wish, asks, wants.ahead);
 			const strange = reader?.astray(wish, asks, CITY.name), other = reader?.elsewhere(wish, asks, CITY.slug), plain = !!reader?.plainly(asks);
 			const scope = named ? 'goes by the place you typed' : `is from ${!me ? `all of ${CITY.name}` : closer ? `anywhere in ${CITY.name}` : 'anywhere there'}`;
 			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this ${scope}.` : `We do not know where you are, so this ${scope}.${named ? '' : ' You can name a neighborhood instead.'}`) : other ? `This page is for ${CITY.name}.` : strange && !(close && from) ? strange : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !felt && !plain && !odd ? 'We could not tell which mood that is, so here is somewhere open.' : from && !hood && rough ? ROUGH : '';
-			const told = found || wants.spare ? await within(3000, telling) : null;
+			const told = found || wants.spare || wants.ahead ? await within(3000, telling) : null;
 			words = told || words;
+			/** The later time in words, as "tomorrow at 10:30 am". */
+			const slot = wants.ahead && told ? told.on(minute, new Date()) : '';
 			if (mine !== turn || where() !== here) return;
-			const why = found && told?.reason(found, { ...wants, city: CITY.name, rough, has: new Set([...places.values()].map((p) => p.kind)) });
-			const says = found ? [lost, odd, order?.length && !found.mood && !plain && !asks.refused.length && `Nothing new that we would guess for that mood is open long enough ${hood ? `near ${the(close)}` : from ? 'near you' : 'right now'}.`, found.missing.length && isHoliday(new Date()) && 'It’s a holiday.', why || (lack && `Here is ${ONE[found.place.kind]}.`)].filter(Boolean).join(' ') : '';
+			const why = found && told?.reason(found, { ...wants, city: CITY.name, rough, slot, has: new Set([...places.values()].map((p) => p.kind)) });
+			const says = found ? [lost, odd, order?.length && !found.mood && !plain && !asks.refused.length && `Nothing new that we would guess for that mood is open long enough ${hood ? `near ${the(close)}` : from ? 'near you' : slot || 'right now'}.`, found.missing.length && !wants.ahead && isHoliday(new Date()) && 'It’s a holiday.', why || (lack && `Here is ${ONE[found.place.kind]}.`)].filter(Boolean).join(' ') : '';
 			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined, other: other && { name: other.name, href: rootOf(other) } } : null;
-			count = found && told && { place: found.place.id, says: told.how(found, CITY.name, wants), guess: found.mood, again: told.again(places.values(), found, { seed, minute, start: hood ? close : '', spare: wants.spare }, given, !!wish.trim()), time: found.time && told.timed(found.time) };
+			count = found && told && { place: found.place.id, says: told.how(found, CITY.name, wants), guess: found.mood, again: told.again(places.values(), found, { seed, minute, start: hood ? close : '', spare: wants.spare, ahead: wants.ahead }, given, !!wish.trim()), time: found.time && told.timed(found.time) };
 			// The word list may have come since, so only the first card says it did not.
 			if (typed.deaf) typed = { ...typed, deaf: false };
 			// Only when something they said no to is what is open.
-			picky = !found && asks.refused.length > 0 && !!deal(places.values(), new Date(), { ...wants, refused: [], kinds: asks.refused });
+			picky = !found && asks.refused.length > 0 && !!deal(places.values(), new Date(minute * 60_000), { ...wants, refused: [], kinds: asks.refused });
 			shut = found ? '' : (asks.borough ? inside(asks.borough.name) : '');
+			never = found ? '' : slot;
 			// More time is the nearest thing that helps. When no amount of it does, the minutes were not what left nothing.
 			const more = found || !wants.spare ? undefined : told?.roomier(places.values(), new Date(minute * 60_000), given);
 			tight = more === undefined ? null : { spare: wants.spare!, more };
@@ -504,7 +521,7 @@
 			replacing = view === 'card' && dealt.includes(at.get('go') ?? '');
 			if (found) {
 				if (newest) passed = [...passed, newest].filter((p) => p.place !== found.place.id).slice(-40);
-				newest = { place: found.place.id, name: found.place.name, href: `${ROOT}?go=${found.place.id}&try=${found.name}`, because, count };
+				newest = { place: found.place.id, name: found.place.name, href: `${ROOT}?go=${found.place.id}${wants.ahead ? `&at=${minute.toString(36)}` : ''}&try=${found.name}`, because, count };
 				dealt = [...dealt, found.place.id].slice(-40); tried = [...tried, found.name].slice(-40);
 				// More than anybody is dealt in a season, and small enough to keep.
 				keepDealt(met = [...met.filter((id) => id !== found.place.id), found.place.id].slice(-3000));
@@ -531,11 +548,11 @@
 	async function swap() {
 		const here = place, was = at.get('try') ?? '';
 		if (!here) return;
-		const id = here.id, to = (await import('#lib/door.ts')).another(here, now, felt, offered.get(id) ?? [was]);
+		const id = here.id, to = (await import('#lib/door.ts')).another(here, opens ? new Date(set * 60_000) : now, felt, offered.get(id) ?? [was]);
 		// A card they were sent stays one step back, as it does when they ask for another place.
 		replacing = dealt.includes(id) || offered.has(id);
 		offered.set(id, to.shown);
-		await goto(`${ROOT}?go=${id}&try=${to.name}`, { replaceState: replacing });
+		await goto(`${ROOT}?go=${id}${when}&try=${to.name}`, { replaceState: replacing });
 	}
 	/** Doors they found shut on this visit, which are never a spare, and what the card of each spare says of itself, by its place. Both are in this page only. */
 	const shutDoors: string[] = [], spares = new Map<string, NonNullable<ReturnType<typeof import('#lib/door.ts').spare>>>();
@@ -626,6 +643,7 @@
 		plans = loadPlans();
 		start = close = loadStart();
 		spare = loadSpare();
+		chosen = set;
 		met = loadDealt();
 		looked = true;
 		draft = loadDraft();
@@ -653,7 +671,7 @@
 			return place && !asked ? { title: place.name, says: `${[about(place), place.street, town()].filter(Boolean).join(', ')}. ${TAGLINE}`, path: `${ROOT}?place=${place.id}`, hide: false } : { ...root, title: place?.name ?? root.title, hide: true };
 		}
 		if (view === 'map') return { ...root, title: moment ? `Places ${MOMENTS[moment].good} in ${CITY.name}` : `Map of ${CITY.name}`, path: `${ROOT}?view=map${moment ? `&moment=${moment}` : ''}` };
-		const name = { tell: left ? 'Thank you' : 'Leave a note for the next person', saved: 'Saved', near: 'Places near me', none: awake ? 'Open again' : 'Nothing open right now', roll: 'Roll together', hop: 'Roll a hop', home: '' }[view];
+		const name = { tell: left ? 'Thank you' : 'Leave a note for the next person', saved: 'Saved', near: 'Places near me', none: never ? 'Nothing open then' : awake ? 'Open again' : 'Nothing open right now', roll: 'Roll together', hop: 'Roll a hop', home: '' }[view];
 		return { ...root, title: name || root.title, hide: view !== 'home' };
 	});
 </script>
@@ -731,7 +749,14 @@
 						{#each [0, ...SPARES] as n (n)}<option value={n}>{span(n)}</option>{/each}
 					</select>
 				</label>
-				<!-- The two choices keep a row to themselves, and the links start the next. -->
+				<!-- Like the two before it: no name and no form. This one is not kept either, so it is in this page alone and starts at "Now" on the next visit. -->
+				<label class="from js">Going
+					<select value={hence} onchange={(e) => (chosen = +e.currentTarget.value)}>
+						<option value={0}>Now</option>
+						{#each whens as w (w.at)}<option value={w.at}>{w.says}</option>{/each}
+					</select>
+				</label>
+				<!-- The choices keep a row to themselves where there is room, and the links start the next. -->
 				<span class="gap js"></span>
 				<a class="link" href="{ROOT}?view=near" data-sveltekit-reset onclick={locate}>List places near me</a>
 				<!-- The link carries the start and nothing else: a neighborhood or the whole city, never where they are and never what they typed. -->
@@ -771,7 +796,7 @@
 		<h1 tabindex="-1" data-focus>Saved</h1>
 	{:else if view === 'none'}
 		<div class="empty lost" role="alert">
-			<h1 tabindex="-1" data-focus>{tight ? `Nothing open fits in your ${tight.spare} minutes, with the walk there and back.` : awake ? `Nothing fit when you asked. Some places are ${isHoliday(now) ? 'usually ' : ''}open now.` : picky ? 'Nothing else is open right now, apart from what you said no to.' : shut && !isHoliday(now) ? `We know of nothing ${shut} that stays open long enough right now.` : isHoliday(now) ? 'It’s a holiday, so we can’t be sure what is open.' : 'We know of nothing that stays open long enough right now.'}</h1>
+			<h1 tabindex="-1" data-focus>{tight ? `Nothing open ${never && `${never} `}fits in your ${tight.spare} minutes, with the walk there and back.` : never ? `We know of nothing with listed hours that is open long enough ${never}.` : awake ? `Nothing fit when you asked. Some places are ${isHoliday(now) ? 'usually ' : ''}open now.` : picky ? 'Nothing else is open right now, apart from what you said no to.' : shut && !isHoliday(now) ? `We know of nothing ${shut} that stays open long enough right now.` : isHoliday(now) ? 'It’s a holiday, so we can’t be sure what is open.' : 'We know of nothing that stays open long enough right now.'}</h1>
 			<p>It’s {clock(cityTime(now).minute)} in {CITY.name}.</p>
 			<div class="row">{#if tight}<button class="pill" onclick={() => { keepSpare((spare = tight!.more)); surprise(); }}>I have {span(tight.more)}</button>{#if close}<button class="pill white" onclick={() => surprise('')}>Anywhere in {CITY.name}</button>{/if}{:else if awake}<a class="pill" href={ROOT}>Start again</a>{/if}<a class={['pill', { white: awake || tight }]} href="{ROOT}?view=map">Browse places anyway</a>{#if shut}<a class="pill white" href="{ROOT}?view=near">Try another area</a>{:else}<Cities />{/if}</div>
 		</div>
@@ -891,7 +916,7 @@
 				how={spared?.count ?? (!card.story && count?.place === place.id ? count : undefined)}
 				tint={!card.story && because?.place === place.id ? because.paint : undefined} rolled={!card.story && !spared} pocket={at.has('card') && (!looked || plans.some((p) => p.id === card.id))} {now} kept={planKept}
 				other={!card.story && because?.place === place.id ? because.other : undefined}
-				far={spared?.far ?? howFar(place)} onspare={nextDoor}
+				far={spared?.far ?? howFar(place)} {opens} onspare={nextDoor}
 				reach={card.story || at.has('card') || shared ? undefined : close && (hoods.has(close) || (me && !away)) ? { says: `Anywhere in ${CITY.name}`, go: () => surprise('') } : hoods.has(start) ? { says: `Somewhere near ${the(start)}`, go: () => surprise(start) } : { says: 'Somewhere closer to me', go: () => surprise('me') }}
 				prior={newest?.place === place.id ? passed.at(-1)?.name : undefined} onprior={revisit}
 				planned={plans.some((p) => p.id === card.id)} on={plans.find((p) => p.id === card.id)?.on} onpick={(on) => { const plan = plans.find((p) => p.id === card.id); if (plan) change(plan, { on }); }} got={plans.some((p) => p.id === card.id && +now - p.at < 5 * 60_000)} town={dealt.includes(place.id) ? '' : town()} back={card.story ? `${ROOT}?story=${card.story}` : ROOT} card={`${card.href}&card=1`} href={card.href} tail={shared ? `#roll=${roll}` : ''}

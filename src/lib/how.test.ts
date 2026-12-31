@@ -47,7 +47,7 @@ test('the script deals the same card as the page', () => {
 test('a card says how to run its draw again, or what else had a part so that nobody can', () => {
 	const seed = 99, draw = { seed, minute: MINUTE, start: '' }, run = (given: Want) => deal(places, AT, { ...given, random: seeded(seed) })!;
 	const plain = again(places, run({}), draw, {}, false);
-	assert.equal(plain, `Anybody can run this draw again and get the same place and the same counts.\nSeed ${seed.toString(36)}.\nMinute 2027-01-11T19:07Z, which was 2:07 pm on January 11, 2027 in New York.\nStarted from all of New York.\nPlaces file with map changes up to ${upTo(places)}.`);
+	assert.equal(plain, `Anybody can run this draw again and get the same place and the same counts.\nSeed ${seed.toString(36)}.\nMinute 2027-01-11T19:07Z, which is 2:07 pm on January 11, 2027 in New York.\nStarted from all of New York.\nPlaces file with map changes up to ${upTo(places)}.`);
 	// What the card says is enough to deal it again.
 	const [, code, minute] = /Seed (\w+)\.\nMinute (\S+),/.exec(plain)!;
 	assert.equal(redeal(places, { seed: parseInt(code, 36), minute: Date.parse(minute) / 60_000, start: '' })!.place.id, run({}).place.id);
@@ -84,7 +84,7 @@ test('everybody with a roll link gets the same card, whenever they press', () =>
 	assert.deepEqual(a, b);
 	assert.match(a.href, /^\/\?go=\w+&try=[a-z]+-\w+#roll=1k8\.\w+\.0\.NoHo$/);
 	assert.equal(a.because.says, 'Rolled together at 2:07 pm. Everybody with the link gets this card.');
-	assert.match(a.count.again, /^Anybody with the link gets the same place and the same counts\.\nSeed 1k8\.\nMinute 2027-01-11T19:07Z, which was 2:07 pm on January 11, 2027 in New York\.\nStarted from NoHo\./);
+	assert.match(a.count.again, /^Anybody with the link gets the same place and the same counts\.\nSeed 1k8\.\nMinute 2027-01-11T19:07Z, which is 2:07 pm on January 11, 2027 in New York\.\nStarted from NoHo\./);
 	// Rolling again from the card's own address is the next card of the first link, on any phone.
 	const next = rolled(places, a.because.roll, 1, now)!, direct = rolled(places, writeRoll({ seed: 2024, minute: MINUTE, start: 'NoHo', rolls: 1 }), 0, now)!;
 	assert.deepEqual(next, direct);

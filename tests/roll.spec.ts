@@ -27,7 +27,7 @@ test('a first deal says how to run it again, and the next says what else had a p
 	await open(page);
 	await page.getByRole('button', { name: 'Surprise me', exact: true }).click();
 	await page.locator('.step summary').click();
-	await expect(page.locator('.again')).toHaveText(/^Anybody can run this draw again and get the same place and the same counts\.\nSeed [0-9a-z]{1,7}\.\nMinute 2027-01-11T19:00Z, which was 2 pm on January 11, 2027 in New York\.\nStarted from all of New York\.\nPlaces file with map changes up to [A-Z][a-z]+ 20\d\d\.$/);
+	await expect(page.locator('.again')).toHaveText(/^Anybody can run this draw again and get the same place and the same counts\.\nSeed [0-9a-z]{1,7}\.\nMinute 2027-01-11T19:00Z, which is 2 pm on January 11, 2027 in New York\.\nStarted from all of New York\.\nPlaces file with map changes up to [A-Z][a-z]+ 20\d\d\.$/);
 	await look(page);
 	const was = page.url();
 	await page.getByRole('button', { name: 'Try another place' }).click();
