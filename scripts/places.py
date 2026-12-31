@@ -124,6 +124,17 @@ def details(t, kind):
     return d
 assert details({"amenity": "pub", "theme": "irish", "cuisine": "irish;burger", "level": "0", "wheelchair": "yes"}, "bar") == {"sort": "Irish pub", "food": ["Irish"], "chair": "yes"}
 assert details({"amenity": "bar", "level": "47"}, "bar") == {"floor": 1} and details({"amenity": "cafe", "level": "-1"}, "cafe") == {"floor": -1}
+def told(t, p):
+    """What the map says in so many words, for a line that needs no guess: the youngest it lets in, the year it opened, its happy hours. Anything written another way is left out.
+    A building's year is when it was built, so an entry that is also a building gives none. The site reads the happy hours as it reads opening hours, and only says them beside hours it can read."""
+    d = {}
+    if t.get("min_age") in ("18", "21"): d["age"] = int(t["min_age"])
+    if (y := re.fullmatch(r"(1[6-9]\d\d|20\d\d)(-\d\d){0,2}", t.get("start_date", ""))) and y[1] <= TODAY[:4] and "building" not in t: d["since"] = int(y[1])
+    if "hours" in p and re.fullmatch(r"[A-Za-z0-9:,; -]*\d:\d\d[A-Za-z0-9:,; -]*", h := t.get("happy_hours", "").strip()): d["happy"] = h
+    return d
+assert told({"min_age": "21", "start_date": "1987", "happy_hours": "Mo-Fr 16:00-19:00"}, {"hours": "Mo-Su 12:00-02:00"}) == {"age": 21, "since": 1987, "happy": "Mo-Fr 16:00-19:00"} and told({"start_date": "2018-10-18", "min_age": "18"}, {}) == {"age": 18, "since": 2018}
+assert not any(told({"start_date": y}, {}) for y in ("~1950", "1887..1889", "March 2019", "05/2018", "C19", "2999", "87")) and not told({"start_date": "1938", "building": "retail"}, {}) and not any(told({"min_age": a}, {}) for a in ("0", "none", "16", "21+"))
+assert not told({"happy_hours": "Mo-Fr 16:00-19:00"}, {}) and not any(told({"happy_hours": h}, {"hours": "24/7"}) for h in ("yes", "after 5", "Mo-Fr 16:00-19:00 \"drafts only\""))
 
 # Something to look for outside, near a place. Nothing indoors, behind a gate or a ticket, sprayed on last week, or put up in memory of somebody.
 SOLEMN = re.compile(r"(?i)\bguns?\b|\bdeath\b|memorial|monument|holocaust|9/11|september 11|victims?|\bwar\b|veterans?|in memory|remembrance|fallen|ghost bike|slave|lynch|massacre|genocide|aids|firefighters?|police|soldiers?|martyr|titanic|cemetery|christ|jesus|virgin|\bour lady|\bsaint\b|\bst\.|confederate|columbus")
@@ -232,7 +243,7 @@ def once(places):
 assert core("Caf\u00e9 Patoro") == core("Cafe Patoro") and core("Books N\u2019 Cup Cafe") == core("Books n' cup") and core("The Bar") != core("Cafe")
 
 def build(slug, name, zone, ids):
-    out, areas, calls = [], {}, {}
+    out, areas, calls, said = [], {}, {}, {}
     raw = fetch(slug, ids)
     spots = [(c["lon"], c["lat"]) for e in raw if not e["tags"].get("place") for c in [e.get("center", e)]]
     # New York has two Chelseas. The one with more around it is the one people mean.
@@ -251,6 +262,7 @@ def build(slug, name, zone, ids):
         if t.get("place") or not label or CHAIN.search(f"{label}\n{t.get('brand', '')}".replace("\u2019", "'")) or "brand:wikidata" in t or pid in LEFT_OUT: continue
         kind = REALLY.get(pid) or kind_of(t)
         if kind in (None, "chess") or not earns(t, kind) or gated((c["lon"], c["lat"])): continue
+        said[pid] = t
         p = {"id": pid, "name": SPELL.get(label, label), "kind": kind, "at": [round(c["lon"], 5), round(c["lat"], 5)]}
         site = (t.get("website") or t.get("contact:website") or "").split(";")[0].strip()
         if re.match(r"https?://", site) and p["id"] not in BLOCKED: p["site"] = site
@@ -266,6 +278,7 @@ def build(slug, name, zone, ids):
         if has := [x for x in THINGS.get(p["id"], []) if (p["kind"], x) not in ODD][:8]: p["has"] = has
         out.append(p)
     out = once(out) + chess(raw)
+    for p in out: p |= told(said.get(p["id"], {}), p)   # after one of two entries for a place is chosen, so that these change no choice
     post = {e["type"][0] + str(e["id"]): e["tags"].get("addr:postcode") for e in raw} if slug == "nyc" else {}
     for p in out:
         far, near = nearest(slug, p["at"], areas)
@@ -285,7 +298,8 @@ def build(slug, name, zone, ids):
     around_here(slug, ids, out, raw)
     xs, ys = sorted(p["at"][0] for p in out), sorted(p["at"][1] for p in out); k = len(out) // 100   # the frame ignores the farthest 1% on each side
     print(f"{slug:8} {len(out):5} places {dict(n)} | {len(areas)} areas, {sum('area' in p for p in out) / len(out):.0%} placed | hours {sum('hours' in p for p in out) / len(out):.0%} | {f.stat().st_size // 1024} KB")
-    return {"slug": slug, "name": name, "zone": zone, "frame": [[xs[k], ys[k]], [xs[-1 - k], ys[-1 - k]]], "places": len(out)}
+    asof = json.loads((ROOT / f"data/osm/{slug}.json").read_text())["osm3s"]["timestamp_osm_base"][:10]   # the day the map answered, as the answer itself says, so that the site can say how old its copy is
+    return {"slug": slug, "name": name, "zone": zone, "frame": [[xs[k], ys[k]], [xs[-1 - k], ys[-1 - k]]], "places": len(out), "asof": asof}
 
 assert earns({"name": "Head Hi"}, "cafe") and earns({"name": "Poets House"}, "library") and earns({"name": "Bagel Pub", "indoor_seating": "yes"}, "cafe")
 assert earns({"name": "Rudy's", "opening_hours": "10:00-04:00"}, "bar") and not earns({"name": "Rudy's"}, "bar") and not earns({"name": "Guitar Center", "opening_hours": "10:00-20:00"}, "music") and not earns({"name": "Brooklyn Children's Museum", "opening_hours": "10:00-17:00"}, "museum")

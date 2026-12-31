@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { ROOT, town } from './city.ts';
 	import type { Place, Story } from './data.ts';
+	import { admits, fact } from './fact.ts';
 	import { hoursOf } from './opening.ts';
 	import { mapped, mentioned } from './things.ts';
 	import { about, around, directions, heads, look, sight, when, type Mine } from './ui.ts';
@@ -36,6 +37,8 @@
 	const paint = $derived(look(place.kind, story?.id ?? place.id).paint);
 	const words = $derived(story ? around(story.body, story.quote) : null);
 	const mine = $derived(!!story && 'waiting' in story);
+	/** One more line from the map's own tags, and what to know before going in with the age the map gives. */
+	const line = $derived(fact(place, now)), head = $derived(admits(place, heads(place)));
 </script>
 
 <article aria-labelledby="place-title">
@@ -52,7 +55,8 @@
 		{#if saved && !kept}<p class="quiet">This browser will forget that you saved it when you leave.</p>{/if}
 		<p class="quiet">{[about(place), place.street, town()].filter(Boolean).join(', ')}</p>
 		<p class="quiet">{place.kind === 'chess' && !place.hours ? 'No hours listed. Bring your own pieces.' : hoursOf(place, now)}</p>
-		{#if heads(place) || mapped(place)}<p class="quiet">{[heads(place), mapped(place)].filter(Boolean).join(' ').replace(/\.$/, '')}</p>{/if}
+		{#if line}<p class="quiet">{line}</p>{/if}
+		{#if head || mapped(place)}<p class="quiet">{[head, mapped(place)].filter(Boolean).join(' ').replace(/\.$/, '')}</p>{/if}
 		{#if site}<a class="link" href={site.href} rel="external noopener nofollow">{site.hostname.replace(/^www\./, '')}</a>{/if}
 
 		{#if place.has}
@@ -93,6 +97,7 @@
 		</div>
 	</div>
 	<div class="rule">
+		{#await import('./Known.svelte') then { default: Known }}<Known {place} {now} {line} {head} />{:catch}<!-- The page says all it has to without it. -->{/await}
 		{#await import('./Ask.svelte') then { default: Ask }}
 			{#if story}{#key story.id}<Ask about="story" id={story.id} waiting={mine} summary="Ask us to remove this" />{/key}{/if}
 			<Ask about="place" id={place.id} summary="Something wrong with this place?">
