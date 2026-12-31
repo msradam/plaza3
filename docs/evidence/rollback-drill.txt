@@ -1,0 +1,26 @@
+# A rollback and a promote on the preview environment, timed. Nothing was built again.
+
+$ date -u
+Thu Dec 31 01:08:13 UTC 2026
+$ time aws amplifygen3 rollback --env preview --id o0rj91gzrw
+✓ Rolled back environment 'preview' from deployment 'o0rj91gzrw' to deployment 'jie5t3zmjm' (created 2026-12-30 18:14 EST), the newest succeeded deployment older than 'o0rj91gzrw'. It is now the active deployment.
+  Visit:  https://preview-pnmn--third-plaza.amplify.app
+The change reaches all visitors in about 5 to 10 seconds.
+aws amplifygen3 rollback --env preview --id o0rj91gzrw  0.64s user 0.10s system 34% cpu 2.109 total
+$ aws amplifygen3 deployment list -e preview | head -4
+DEPLOYMENT ID        ENVIRONMENT  STATUS     CREATED AT            URL
+o0rj91gzrw           preview      SUCCEEDED  2026-12-30 18:20 EST  https://o0rj91gzrw--third-plaza.amplify.app
+jie5t3zmjm (ACTIVE)  preview      SUCCEEDED  2026-12-30 18:14 EST  https://jie5t3zmjm--third-plaza.amplify.app
+7yyttxmmkp           preview      SUCCEEDED  2026-12-30 13:40 EST  https://7yyttxmmkp--third-plaza.amplify.app
+$ curl -s -o /dev/null -w "%{http_code}\n" https://preview-pnmn--third-plaza.amplify.app/robots.txt
+200
+$ time aws amplifygen3 deployment promote --id o0rj91gzrw -e preview
+✓ Promoted deployment 'o0rj91gzrw' in environment 'preview'. It is now the active deployment.
+  Visit:  https://preview-pnmn--third-plaza.amplify.app
+The change reaches all visitors in about 5 to 10 seconds.
+aws amplifygen3 deployment promote --id o0rj91gzrw -e preview  0.61s user 0.08s system 43% cpu 1.586 total
+$ aws amplifygen3 deployment list -e preview | head -4
+DEPLOYMENT ID        ENVIRONMENT  STATUS     CREATED AT            URL
+o0rj91gzrw (ACTIVE)  preview      SUCCEEDED  2026-12-30 18:20 EST  https://o0rj91gzrw--third-plaza.amplify.app
+jie5t3zmjm           preview      SUCCEEDED  2026-12-30 18:14 EST  https://jie5t3zmjm--third-plaza.amplify.app
+7yyttxmmkp           preview      SUCCEEDED  2026-12-30 13:40 EST  https://7yyttxmmkp--third-plaza.amplify.app

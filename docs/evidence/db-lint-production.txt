@@ -1,0 +1,4 @@
+$ aws amplifygen3 db lint --env production
+
+Warning: plpgsql_check extension not installed; skipping plpgsql function checks (catalog and security checks still run)
+(0 rows)

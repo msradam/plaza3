@@ -1,0 +1,4 @@
+$ aws amplifygen3 integration list
+
+NAME        TYPE               UPDATED AT            APPS
+note_check  aws:bedrock:model  2026-12-29 19:20 EST  third-plaza

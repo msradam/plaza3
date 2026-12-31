@@ -1,0 +1,15 @@
+$ node scripts/usage.ts   (December 31, 2026, 01:10 UTC, so the month is all of December)
+
+┌─────────────────────────┬────────────────────────────────────────────────────────┐
+│ (index)                 │ Values                                                 │
+├─────────────────────────┼────────────────────────────────────────────────────────┤
+│ Backend                 │ 'READY'                                                │
+│ Backend last used       │ '0.0 days ago (the free plan pauses it after 7)'       │
+│ Database                │ '7.79 of 100 BCU-hours this month'                     │
+│ Server CPU              │ '0.044 of 5 vCPU-hours this month, builds not counted' │
+│ Server kept warm        │ '13.7 hours'                                           │
+│ Pages the server made   │ 1355                                                   │
+│ Production requests     │ 10337                                                  │
+│ Production 5xx answers  │ 0                                                      │
+│ Blocked by the firewall │ 1                                                      │
+└─────────────────────────┴────────────────────────────────────────────────────────┘

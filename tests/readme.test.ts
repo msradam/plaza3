@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 test('every file that the README points to is there', () => {
@@ -8,4 +8,11 @@ test('every file that the README points to is there', () => {
 	const named = [...table.matchAll(/(?<![\w/(%])(?:src|tests|migrations|classifier|static|docs)\/[\w./[\]=+-]+\.\w+/g)].map((m) => m[0]), linked = [...readme.matchAll(/(?:\]\(|src=")(?!http)([^)"#]+)/g)].map((m) => decodeURIComponent(m[1]));
 	assert.ok(named.length >= 9 && linked.includes('docs/amplify-skill.md'));
 	for (const f of [...named, ...linked]) assert.ok(existsSync(f), f);
+});
+
+test('the evidence folder names no account, resource or address', () => {
+	for (const name of readdirSync('docs/evidence')) {
+		const said = readFileSync(`docs/evidence/${name}`, 'utf8');
+		assert.doesNotMatch(said, /arn:|(?<!\d)\d{12}(?!\d)|[\w.+-]+@[\w-]+\.\w/, name);
+	}
 });

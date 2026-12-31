@@ -38,4 +38,4 @@ aws amplifygen3 deployment list -e production
 aws amplifygen3 rollback --env production
 ```
 
-The second command puts back the deployment before the one that is live. Nothing is built again, so it takes seconds and uses none of the allowance. It does not undo a migration. The next deploy goes live over it, so fix the code before deploying again.
+The second command puts back the deployment before the one that is live. Nothing is built again, so it takes seconds and uses none of the allowance. We ran it on the preview on December 31, 2026: 2.1 seconds back and 1.6 seconds forward ([`docs/evidence/rollback-drill.txt`](evidence/rollback-drill.txt)). It does not undo a migration. The next deploy goes live over it, so fix the code before deploying again.

@@ -75,11 +75,13 @@ The site is SvelteKit on AWS Amplify Gen 3, and uses its hosting, server renderi
 | Secrets | The key that lets a note in never reaches a browser | `src/env.ts`, `src/routes/leave/+server.ts` |
 | Two environments | A preview behind a password with its own database, where every migration runs first, then production | `src/hooks.server.ts` |
 | Managed firewall | On by default. When it stops a note, the form says so in plain words | `REFUSED` in `src/lib/data.ts` |
-| Integration with Amazon Bedrock, and a role of the environment's own | The integration names the one model. The role lets the server call that model, write its logs and reach its backend, and nothing else. There is no key in the code | `src/lib/server/look.ts`, `scripts/score-look.ts` |
-| Metrics in CloudWatch | One command says whether the backend is awake and how much of the free plan is used | `node scripts/usage.ts` |
-| Rollback | A bad deploy is undone without a rebuild | [`docs/judging-weeks.md`](docs/judging-weeks.md) |
+| Integration with Amazon Bedrock, and a role of the environment's own | The integration names the one model. The role lets the server call that model, write its logs and reach its backend, and nothing else. There is no key in the code | `src/lib/server/look.ts`, and the role's whole policy in [`docs/evidence/bedrock.md`](docs/evidence/bedrock.md) |
+| Metrics in CloudWatch | One command says whether the backend is awake and how much of the free plan is used | `node scripts/usage.ts`, and December's output in [`docs/evidence/usage.txt`](docs/evidence/usage.txt) |
+| Rollback | A bad deploy is undone without a rebuild. We ran it on the preview: 2.1 seconds back, 1.6 seconds forward | [`docs/evidence/rollback-drill.txt`](docs/evidence/rollback-drill.txt), [`docs/judging-weeks.md`](docs/judging-weeks.md) |
 
-Left out on purpose: Git deploys, because every build spends the same small allowance as the server, and edge caching of pages, because a note that was taken down has to be gone the next time anybody looks.
+The output behind this table is kept in [`docs/evidence`](docs/evidence/README.md).
+
+Left out on purpose: Git deploys, because a push would build and go live with nobody's yes, and edge caching of pages, because a note that was taken down has to be gone the next time anybody looks.
 
 Places, moods and what is close by are static files, one of each for every city, and a page loads only its own. If the database is asleep or paused, Surprise me, mood matching, search and the map still work, and the site says that notes are unavailable.
 
@@ -150,7 +152,7 @@ The eight moods come from a study by [Langlais and Vaux (2022)](https://doi.org/
 
 Two different things read the moods, and only the first one runs on the site.
 
-1. What you type is read in your browser with a list of 3,000 words and word pairs. It only counts matches, and no neural network is involved.
+1. What you type is read in your browser by a small model we trained: 3,000 words and word pairs, each with a weight for every mood, in 101 KB. [`classifier/words.py`](classifier/words.py) fits the weights to the same scored reviews, and [`src/lib/mood.ts`](src/lib/mood.ts) adds up the weights of the words it finds. It is a linear model, so no neural network runs in the browser.
 2. What suits a place was worked out once, offline. We trained an open 0.8B model ([Intern-Decision-0.8B](https://huggingface.co/internlm/Intern-Decision-0.8B)) on public reviews of New York places, from a collection made in 2021. Gemma 4 31B and Muse Glimmer 1.5 30B, two larger open models, scored 11,125 reviews, and the small model learned from their average. It then read at least ten reviews for each of 2,510 places in the seven cities, and 2,294 places on the site today have moods from it. The site holds only the averages, 100 KB in all.
 
 This table compares each method with the average of the two larger models, on New York places the small model had not seen in training. Nothing here measures it in the other six cities. A 1.00 would be the same ranking.
@@ -163,7 +165,7 @@ This table compares each method with the average of the two larger models, on Ne
 | Larger 4B model, untrained | 0.70 | 0.79 |
 | **Small model, trained** | **0.88** | **0.91** |
 
-The table measures agreement with two other models. Nobody has compared the small model with what people would say. How well short typed wishes are read has not been measured. Review text and model weights are not in this repository.
+The table measures agreement with two other models, and [`docs/evidence/mood-model-table.txt`](docs/evidence/mood-model-table.txt) has the count for each mood. Nobody has compared the small model with what people would say. How well short typed wishes are read has not been measured. Review text and model weights are not in this repository.
 
 ## What people have mentioned
 
