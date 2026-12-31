@@ -1,6 +1,6 @@
 # plaza³
 
-plaza³ ("plaza cubed") picks a real place that is open right now in one of seven US cities, and gives you one small thing to try there.
+plaza³ ("plaza cubed") picks a real place whose listed hours say it is open right now, in one of seven US cities, and gives you one small thing to try there.
 
 - Live: https://third-plaza.amplify.app
 - Video: *link to come*
