@@ -1,7 +1,7 @@
 $ aws amplifygen3 migration list --env preview
 
-Migrations for environment 'preview' of app 'third-plaza': 9 applied, 0 pending
-  Latest migration run: SUCCEEDED (deployment o0rj91gzrw)
+Migrations for environment 'preview' of app 'third-plaza': 11 applied, 0 pending
+  Latest migration run: SUCCEEDED (deployment p7phkfw791)
 
   MIGRATION                       STATUS   APPLIED AT            DEPLOYMENT
   20261226013000_stories          applied
@@ -13,4 +13,6 @@ Migrations for environment 'preview' of app 'third-plaza': 9 applied, 0 pending
   20261226200000_blur_visits      applied
   20261229200000_first_look       applied  2026-12-29 19:21 EST  osaq1rdyj4
   20261230060000_no_waiting       applied  2026-12-30 01:05 EST  navf67bg7n
+  20261231010000_try_the_check    applied  2026-12-30 21:11 EST  xdur2fmzlb
+  20261231020000_which_rules      applied  2026-12-30 23:23 EST  p7phkfw791
   No applied time for 7 migrations: the deployment that applied them is not among the newest 25 deployments of this environment.

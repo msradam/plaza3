@@ -5,8 +5,8 @@ Output we kept from the real app, so the claims in the main README can be checke
 | File | What it shows | When |
 | --- | --- | --- |
 | [`rollback-drill.txt`](rollback-drill.txt) | The preview was rolled back one deployment in 2.1 seconds and put forward again in 1.6 seconds. Nothing was built again | December 31, 2026, 01:08 UTC |
-| [`migrations-production.txt`](migrations-production.txt) | Production has all nine migrations applied and none waiting | December 31, 2026 |
-| [`migrations-preview.txt`](migrations-preview.txt) | The preview has the same nine. Each one ran there first | December 31, 2026 |
+| [`migrations-production.txt`](migrations-production.txt) | Production has all eleven migrations applied and none waiting | December 31, 2026 |
+| [`migrations-preview.txt`](migrations-preview.txt) | The preview has the same eleven. Each one ran there first | December 31, 2026 |
 | [`db-lint-production.txt`](db-lint-production.txt) | Amplify's own check of the production database's tables and access rules found nothing. It skipped the checks of functions, which need an extension that is not installed | December 31, 2026 |
 | [`loosened.txt`](loosened.txt) | Every rule in the database loosened by machine in a throwaway copy: 58 generated, 49 caught, 9 that change nothing a visitor can reach, none missed | December 31, 2026 |
 | [`integrations.txt`](integrations.txt) | The app has one integration, a single Bedrock model | December 31, 2026 |

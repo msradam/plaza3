@@ -1,7 +1,7 @@
 $ aws amplifygen3 migration list --env production
 
-Migrations for environment 'production' of app 'third-plaza': 9 applied, 0 pending
-  Latest migration run: SUCCEEDED (deployment 0ct6e1mdmh)
+Migrations for environment 'production' of app 'third-plaza': 11 applied, 0 pending
+  Latest migration run: SUCCEEDED (deployment 5kkti67ben)
 
   MIGRATION                       STATUS   APPLIED AT            DEPLOYMENT
   20261226013000_stories          applied  2026-12-28 21:46 EST  g8ne93ytk0
@@ -13,3 +13,5 @@ Migrations for environment 'production' of app 'third-plaza': 9 applied, 0 pendi
   20261226200000_blur_visits      applied  2026-12-28 21:46 EST  g8ne93ytk0
   20261229200000_first_look       applied  2026-12-30 01:33 EST  cosfsgj8tx
   20261230060000_no_waiting       applied  2026-12-30 01:33 EST  cosfsgj8tx
+  20261231010000_try_the_check    applied  2026-12-30 23:49 EST  5kkti67ben
+  20261231020000_which_rules      applied  2026-12-30 23:49 EST  5kkti67ben
