@@ -7,7 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import test, { after } from 'node:test';
 import type { PGlite } from '@electric-sql/pglite';
 import { QUESTIONS, verdict, type Got, type Question } from '../src/routes/about/questions.ts';
-import { database, rest } from './db.ts';
+import { database, rest, rpcLeave } from './db.ts';
 import { loosenings } from './loosen.ts';
 
 const KEY = 'gate key for tests', V = ['a'.repeat(64), 'b'.repeat(64)];
@@ -169,20 +169,22 @@ test('every rule in the catalog is loosened by machine, and each loosening is no
 	assert.equal(existsSync('docs/evidence/loosened.txt') && readFileSync('docs/evidence/loosened.txt', 'utf8'), table, 'docs/evidence/loosened.txt is out of date');
 });
 
-test('the four questions on About get the answers the page promises, and a loosened rule is called broken', async () => {
+test('the five questions on About get the answers the page promises, and a loosened rule is called broken', async () => {
 	/** Puts a question the way the page does, to the stand-in for the database's web address in db.ts. */
 	const put = async (db: PGlite, q: Question): Promise<Got> => {
-		const { status, said } = await rest(db, q.method, /^\/rest\/(\w+)/.exec(q.path)![1], new URL(q.path, 'http://x').searchParams, JSON.stringify(q.body));
+		const { status, said } = q.path.startsWith('/rest/rpc/') ? await rpcLeave(db, q.body as Parameters<typeof rpcLeave>[1]) : await rest(db, q.method, /^\/rest\/(\w+)/.exec(q.path)![1], new URL(q.path, 'http://x').searchParams, JSON.stringify(q.body));
 		return Array.isArray(said) ? { status, rows: said.length } : { status, ...(said as { code: string; message: string } | null) };
 	};
 	const read = async (db: PGlite) => Promise.all(QUESTIONS.map(async (q) => verdict(q, await put(db, q)).is));
-	assert.deepEqual(await read(await fresh()), ['kept', 'kept', 'kept', 'kept']);
+	assert.deepEqual(await read(await fresh()), ['kept', 'kept', 'kept', 'kept', 'kept']);
 	// With no note at all, reading is still allowed and still says so.
-	assert.deepEqual(await read(await fresh('delete from public.requests; delete from public.stories')), ['kept', 'kept', 'kept', 'kept']);
-	const [, hidden, add, keepers] = QUESTIONS;
+	assert.deepEqual(await read(await fresh('delete from public.requests; delete from public.stories')), ['kept', 'kept', 'kept', 'kept', 'kept']);
+	const [, hidden, add, keepers, call] = QUESTIONS;
 	for (const [q, sql] of [[hidden, 'create policy oops on public.stories for select to anon using (true)'], [add, 'grant insert on public.stories to anon'],
 		[add, 'grant insert on public.stories to anon; create policy oops on public.stories for insert to anon with check (true)'], [keepers, 'grant select on public.admins to anon'],
-		[keepers, 'grant select on public.admins to anon; create policy oops on public.admins for select to anon using (true)']] as const) {
+		[keepers, 'grant select on public.admins to anon; create policy oops on public.admins for select to anon using (true)'],
+		// The key of nobody is let in, so the function goes on to read the note.
+		[call, "insert into private.gates values (encode(sha256(convert_to('', 'UTF8')), 'hex'))"]] as const) {
 		const db = await fresh(sql);
 		assert.equal(verdict(q, await put(db, q)).is, 'broken', sql);
 		// The row the page sends is never kept, whatever was loosened.

@@ -20,6 +20,8 @@ export type Question = {
 };
 /** A missing grant, in the database's own words. The status is 401 for a visitor and 403 for somebody signed in. */
 const denied = (g: Got) => (g.status === 401 || g.status === 403) && g.code === '42501' && /permission denied/.test(g.message ?? '');
+/** A function that any visitor may call and that says no by itself, in its own words. */
+const turned = (g: Got) => (g.status === 401 || g.status === 403) && g.code === '42501' && g.message === 'Not allowed';
 
 export const QUESTIONS: Question[] = [
 	{
@@ -54,6 +56,15 @@ export const QUESTIONS: Question[] = [
 		rule: 'Only somebody who is signed in may read that table, and the policy admins_see_self would show them their own row and no other. A visitor is not signed in.',
 		sql: 'grant select on public.admins to authenticated;', file: '20261226080000_reviewers.sql',
 		kept: denied
+	},
+	{
+		asks: 'Call the function that keeps a note, without the key our server has',
+		method: 'POST', path: '/rest/rpc/leave_entry', body: { gate: '', visitors: ['', ''], kind: 'story', entry: {} },
+		expect: 'HTTP 401, and the database says 42501: Not allowed.',
+		rule: 'This is the one way a note gets in. Any visitor may call the function, because our server calls it as a visitor too. Its first step checks the key it was given against the one our server holds, and without that key it stops there.',
+		safe: 'What is sent here is an empty note and no key, and the function stops before it reads the note.',
+		sql: "raise exception 'Not allowed' using errcode = '42501';", file: '20261226090000_one_way_in.sql',
+		kept: turned
 	}
 ];
 

@@ -2,7 +2,7 @@
 // POST /tries/199 says how many tries of the note check the day has had, so a test can stand one short of the 200 that try_check allows.
 // GET /rules lists which rules and model each answer was kept with, as answer_about was told, so a test can tell that the receipt and the note agree.
 import http from 'node:http';
-import { database, rest } from './db.ts';
+import { database, rest, rpcLeave } from './db.ts';
 
 const note = (n: number, place: string, body: string, quote: string) => ({ id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, place_id: place, moment: 'playful_mood', body, quote, joins: null, example: true, created_at: '2026-12-20T12:00:00Z', started: 'I asked what everyone was playing.', day: 5, part: 'evening' });
 const NOTES = [note(0, 'n3233791134', 'I asked what everyone was playing. We laughed all night.', 'We laughed all night'),
@@ -45,6 +45,8 @@ http.createServer(async (q, r) => {
 		let body = '';
 		for await (const part of q) body += part;
 		const args = await Promise.try(JSON.parse, body).then((a) => a ?? {}, () => ({}));
+		// A call with no key is not from the site's server. The real function answers it, in the real Postgres.
+		if (rpc === 'leave_entry' && !args.gate) { const { status, said } = await rpcLeave(db, args); r.writeHead(status, free).end(JSON.stringify(said)); return; }
 		if (rpc === 'answer_about') rules.push(args.rules ?? null);
 		if (rpc === 'try_check') { r.writeHead(200, free).end(JSON.stringify(tries >= 200 ? 'full' : (tries++, 'go'))); return; }
 		const kept: Record<string, Record<string, unknown>> = {

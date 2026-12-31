@@ -47,7 +47,18 @@ export async function rest(db: PGlite, method: string, table: string, query: URL
 			return { status: 200, said: (await tx.query<{ said: unknown }>(`select coalesce(json_agg(t), '[]'::json) as said from (${rows}) t`, args)).rows[0].said };
 		});
 	} catch (e) {
-		const { code = 'PGRST102', message } = e as { code?: string; message: string };
-		return { status: code === '42501' ? 401 : 400, said: { code, message, details: null, hint: null } };
+		return refusal(e);
+	}
+}
+const refusal = (e: unknown) => { const { code = 'PGRST102', message } = e as { code?: string; message: string }; return { status: code === '42501' ? 401 : 400, said: { code, message, details: null, hint: null } }; };
+/** Calls leave_entry the way a visitor's browser can, as `anon`, so the function's own check on the key is what answers. */
+export async function rpcLeave(db: PGlite, { gate = '', visitors = [], kind = '', entry = {} }: { gate?: string; visitors?: string[]; kind?: string; entry?: object }): Promise<{ status: number; said: unknown }> {
+	try {
+		return await db.transaction(async (tx) => {
+			await tx.exec('set local role anon');
+			return { status: 200, said: (await tx.query<{ said: string }>('select public.leave_entry($1, $2::text[], $3, $4::jsonb) as said', [gate, visitors, kind, JSON.stringify(entry)])).rows[0].said };
+		});
+	} catch (e) {
+		return refusal(e);
 	}
 }

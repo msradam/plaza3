@@ -8,7 +8,7 @@
 
 	let { data, form }: PageProps = $props();
 	let checking = $state(false);
-	/** What this browser got back for each of the four questions, once somebody asks. */
+	/** What this browser got back for each of the questions, once somebody asks. */
 	let got = $state<Got[]>([]);
 	let asking = $state(false);
 	async function ask() {
@@ -77,7 +77,7 @@
 
 	<h2 id="built">How it is built</h2>
 	<p>plaza³ runs on AWS Amplify. Amplify serves the pages, keeps the notes in its Postgres database, and signs in the person who looks after the site. A safety model on Amazon Bedrock reads each new note. The database itself decides who may read what, and visitors get approved notes and nothing else. The places and their moods are plain files, so Surprise me and the map still work when the database is asleep. How to run it yourself is <a href="https://github.com/msradam/plaza3#run-it">with the code</a>.</p>
-	<p id="ask">You do not have to take our word for that. Here are four things any browser can ask the database with the key that every page of this site carries, and the line of the database’s own rules that answers each. Your browser sends them itself, and they do not pass through our server.</p>
+	<p id="ask">You do not have to take our word for that. Here are five things any browser can ask the database with the key that every page of this site carries, and the line of the database’s own rules that answers each. Your browser sends them itself, and they do not pass through our server.</p>
 	<button class="pill soft ask" aria-disabled={asking} onclick={ask}>{asking ? 'Asking' : 'Ask the database yourself'}</button>
 	<p class="quiet plain">Asking needs JavaScript. Without it, this is what the database answers.</p>
 	<ol class="asked">
