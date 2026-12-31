@@ -76,6 +76,8 @@ test('a later visit does not start with the places of the last one', async ({ pa
 });
 test('the counts of a deal run down where "How this was picked" is, and nothing moves', async ({ page }) => {
 	await open(page);
+	// The counts run for one second from the moment the card is seen, which a busy machine can miss. So they wait to be moved by hand.
+	await page.addStyleTag({ content: '.count, .count * { animation-play-state: paused !important }' });
 	await page.getByRole('button', { name: 'Surprise me', exact: true }).click();
 	const line = page.locator('.count'), shown = () => line.evaluate((el) => [...el.children].filter((c) => getComputedStyle(c).opacity === '1').map((c) => c.textContent));
 	// On a phone the line is under the fold, and the counts wait there until it is seen.
@@ -85,6 +87,8 @@ test('the counts of a deal run down where "How this was picked" is, and nothing 
 	const at = (ms: number) => page.evaluate((ms) => document.getAnimations().filter((a) => (a.effect as KeyframeEffect).target?.closest('.count')).forEach((a) => { a.pause(); a.currentTime = ms; }), ms);
 	const said = (await page.locator('.steps').textContent())!.split('\n'), box = async () => JSON.stringify(await page.locator('.step').boundingBox());
 	expect(said.length).toBeGreaterThan(2);
+	// The card itself slides in, so it is measured once everything but the held counts has come to rest.
+	await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
 	const before = await box();
 	for (const [i, says] of said.entries()) {
 		await at(((i + 0.5) * 1000) / said.length);

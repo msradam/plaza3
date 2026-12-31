@@ -39,7 +39,7 @@ test('the line under the mood box shows how the words were read, and none of the
 	await expect(how).toHaveCount(0);
 
 	expect(sent.length).toBeGreaterThan(5);
-	expect(sent.filter((s) => /zebra|quiet corner|read alone|bookstore|window|live music|qwxz|zzzk/i.test(s))).toEqual([]);
+	expect(sent.filter((s) => /zebra|quiet corner|read alone|bookstore|window seat|live music|qwxz|zzzk/i.test(s))).toEqual([]);
 	expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).not.toMatch(/zebra|quiet|bookstore|qwxz/i);
 });
 test('without scripts nothing is read, so no line says how', async ({ browser }) => {

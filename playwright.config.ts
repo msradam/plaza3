@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const env = { AMPLIFY_BACKEND_URL: 'http://127.0.0.1:9099', AMPLIFY_BACKEND_PUBLISHABLE_KEY: 'x', STORY_SECRET: 'only for tests, and long enough to be taken', PREVIEW_PASSWORD: '' };
 /** The server as Amplify runs it. The preview below runs other code, and once passed while a deployed page did not. The model it asks is the stand-in. */
-const bundled = { ...env, BEDROCK_REGION: 'us-east-2', BEDROCK_MODEL_ID: 'a-model', AWS_ENDPOINT_URL_BEDROCK_MANTLE: 'http://127.0.0.1:9097', AWS_ACCESS_KEY_ID: 'x', AWS_SECRET_ACCESS_KEY: 'x' };
+const bundled = { ...env, TRY_CHECK: 'on', BEDROCK_REGION: 'us-east-2', BEDROCK_MODEL_ID: 'a-model', AWS_ENDPOINT_URL_BEDROCK_MANTLE: 'http://127.0.0.1:9097', AWS_ACCESS_KEY_ID: 'x', AWS_SECRET_ACCESS_KEY: 'x' };
 const gl = { launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } };
 const phone = { viewport: { width: 390, height: 844 } };
 /** Browser tests against a production build, with a stand-in for the database. Nothing here reaches the real one. */
@@ -16,13 +16,14 @@ export default defineConfig({
 	timeout: 40_000,
 	use: { baseURL: 'http://localhost:4317', trace: 'retain-on-failure' },
 	projects: [
-		{ name: 'chromium', testMatch: ['app.spec.ts', 'axe.spec.ts', 'offline.spec.ts', 'same.spec.ts', 'show.spec.ts', 'when.spec.ts'], use: { ...devices['Desktop Chrome'], ...gl } },
-		{ name: 'chromium phone', testMatch: ['app.spec.ts', 'axe.spec.ts', 'show.spec.ts', 'when.spec.ts'], use: { ...devices['Desktop Chrome'], ...gl, ...phone } },
+		{ name: 'chromium', testMatch: ['app.spec.ts', 'axe.spec.ts', 'map3d.spec.ts', 'near.spec.ts', 'offline.spec.ts', 'same.spec.ts', 'show.spec.ts', 'when.spec.ts', 'words.spec.ts'], use: { ...devices['Desktop Chrome'], ...gl } },
+		{ name: 'chromium phone', testMatch: ['app.spec.ts', 'axe.spec.ts', 'map3d.spec.ts', 'near.spec.ts', 'show.spec.ts', 'when.spec.ts', 'words.spec.ts'], use: { ...devices['Desktop Chrome'], ...gl, ...phone } },
 		{ name: 'webkit phone', testMatch: ['app.spec.ts', 'offline.spec.ts', 'show.spec.ts', 'when.spec.ts'], use: { ...devices['Desktop Safari'], ...phone } },
 		{ name: 'bundle', testMatch: 'bundle.spec.ts' },
+		{ name: 'receipt', testMatch: 'receipt.spec.ts', use: { ...devices['Desktop Chrome'], ...gl } },
 		{ name: 'firefox', testMatch: 'app.spec.ts', use: devices['Desktop Firefox'] },
 		// These change how the stand-in behaves for everybody, so they wait until nobody else is using it.
-		{ name: 'outage', testMatch: 'outage.spec.ts', dependencies: ['chromium', 'chromium phone', 'webkit phone', 'firefox', 'bundle'], use: { ...devices['Desktop Chrome'], ...gl, ...phone } }
+		{ name: 'outage', testMatch: 'outage.spec.ts', dependencies: ['chromium', 'chromium phone', 'webkit phone', 'firefox', 'bundle', 'receipt'], use: { ...devices['Desktop Chrome'], ...gl, ...phone } }
 	],
 	webServer: [
 		{ command: 'node tests/backend.ts', url: 'http://127.0.0.1:9099/mode/up' },

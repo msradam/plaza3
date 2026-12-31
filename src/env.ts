@@ -14,6 +14,10 @@ export const variables = defineEnvVars({
 		description: 'Comes from the Bedrock integration too: the one model the server may call.',
 		schema: (value) => value ?? ''
 	},
+	TRY_CHECK: {
+		description: 'Set to `on` to show the box on About that lets anybody try the note check. Each try is one paid call to the model, so it is off unless set.',
+		schema: (value) => value ?? ''
+	},
 	PREVIEW_PASSWORD: {
 		description: 'Set only on preview: visitors must type it. Leave it out of production.',
 		schema: (value) => value ?? ''

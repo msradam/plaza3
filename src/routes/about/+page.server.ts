@@ -1,7 +1,7 @@
 import { PostgrestClient } from '@aws-amplifygen3/postgrest-js';
 import { error, fail } from '@sveltejs/kit';
 import { dev } from '$app/env';
-import { BEDROCK_MODEL_ID, BEDROCK_REGION, STORY_SECRET } from '$app/env/private';
+import { BEDROCK_MODEL_ID, BEDROCK_REGION, STORY_SECRET, TRY_CHECK } from '$app/env/private';
 import { tried } from '#lib/checked.ts';
 import { worrying } from '#lib/hints.ts';
 import { person } from '#lib/person.ts';
@@ -12,7 +12,7 @@ import { hasContact } from '#lib/ui.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 /** The owner turns the box on for each environment, by setting TRY_CHECK to `on`. Anything else is off: no box on the page, and no answer to a post. */
-const on = () => process.env.TRY_CHECK === 'on';
+const on = () => TRY_CHECK === 'on';
 export const load: PageServerLoad = () => ({ tryIt: on() });
 
 export const actions: Actions = {
