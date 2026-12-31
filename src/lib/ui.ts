@@ -1,6 +1,6 @@
 import type { Asked } from './ask.ts';
 import { within, type Area, type Kind, type Part, type Place, type Story } from './data.ts';
-import { ROOT } from './city.ts';
+import { CITY, ROOT } from './city.ts';
 import type { Eight } from './moments.ts';
 import { cityTime, dated, doors, openFor, openLikely, openNow, LONG } from './opening.ts';
 import { holds } from './things.ts';
@@ -147,6 +147,12 @@ export function miles(a: [number, number], b: [number, number]): number {
 	const x = (b[0] - a[0]) * Math.cos(((a[1] + b[1]) * Math.PI) / 360);
 	return Math.hypot(x, b[1] - a[1]) * 69.1;
 }
+/** The middle of the places in each neighborhood, by name in the order of the alphabet. A neighborhood somebody starts from is measured from there. */
+export function middles(places: Iterable<Place>): Map<string, [number, number]> {
+	const sums = new Map<string, [number, number, number]>();
+	for (const { area, at } of places) if (area) { const s = sums.get(area) ?? [0, 0, 0]; sums.set(area, [s[0] + at[0], s[1] + at[1], s[2] + 1]); }
+	return new Map([...sums].sort(([a], [b]) => a.localeCompare(b)).map(([name, [x, y, n]]) => [name, [x / n, y / n]]));
+}
 /** Open places, nearest first, going by the usual hours on a holiday. When none is, `sure` is false and only places known to be closed are left out. */
 export function nearest(places: Iterable<Place>, from: [number, number], now: Date): { sure: boolean; found: { place: Place; far: number }[] } {
 	const all = [...places].map((place) => ({ place, far: miles(from, place.at), left: openLikely(place, now) })).sort((a, b) => a.far - b.far);
@@ -239,6 +245,9 @@ export function loadMine(): Mine[] {
 	if (left.length < all.length) keepMine(left);
 	return left;
 }
+/** Where deals start from: "me", or a neighborhood of the city it was chosen in. Only the choice is kept, never where they are. */
+export function loadStart(): string { const [from, city] = load<string>('third-plaza:from'); return typeof from === 'string' && (from === 'me' || city === CITY.slug) ? from : ''; }
+export const keepStart = (from: string) => keep('third-plaza:from', from ? [from, CITY.slug] : []);
 export const loadSaved = () => load<string>('third-plaza:saved');
 export const keepSaved = (ids: string[]) => keep('third-plaza:saved', ids);
 

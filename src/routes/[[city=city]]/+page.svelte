@@ -12,7 +12,7 @@
 	import { holds } from '#lib/things.ts';
 	import { pickTry, trying } from '#lib/tries.ts';
 	import {
-		about, access, arrive, beginning, blank, deal, due, daily, few, followers, LEFT, headline, inside, keepDraft, keepMine, keepPlans, keepSaved, loadDraft, loadMine, loadPlans, loadSaved, look, MOOD_LOOK, miles, moodless, nearest, ONE, openFirst, pairs, planHref, shuffled, titled, together,
+		about, access, arrive, beginning, blank, deal, due, daily, few, followers, LEFT, headline, inside, keepDraft, keepMine, keepPlans, keepSaved, keepStart, loadDraft, loadMine, loadPlans, loadSaved, loadStart, look, middles, MOOD_LOOK, miles, moodless, nearest, ONE, openFirst, pairs, planHref, shuffled, the, titled, together,
 		type Draft, type Mine, type Plan
 	} from '#lib/ui.ts';
 	import Art from '#lib/Art.svelte';
@@ -49,6 +49,10 @@
 	/** Whether the device only knows it to within a kilometer or worse, as phones do when told to keep it vague. */
 	let rough = $state(false);
 	let finding = $state<'' | 'looking' | 'refused' | 'failed'>('');
+	/** Where deals start from, as they chose on the front page: nothing for all of the city, "me", or a neighborhood. It is kept on this device and goes nowhere else. */
+	let start = $state('');
+	/** The middle of each neighborhood's places, which is where one they start from is measured from. */
+	const hoods = $derived(areas.length ? middles(places.values()) : new Map<string, [number, number]>());
 	let moods = $state.raw<Moods | null>(null);
 	/** What somebody typed, how it leans, and the mood it was read as. All of it stays in this page. */
 	let wish = $state('');
@@ -67,7 +71,7 @@
 	snapshot({
 		id: 'wish',
 		capture: () => ({ wish, typed, dealt, tried, because, count, close, chip, newest, passed }),
-		restore: (was) => { chip = was.chip; if (!wish && !dealt.length) ({ wish, typed, dealt, tried = [], because, count = null, close = false, newest = null, passed = [] } = was); }
+		restore: (was) => { chip = was.chip; if (!wish && !dealt.length) ({ wish, typed, dealt, tried = [], because, count = null, close = '', newest = null, passed = [] } = was); }
 	});
 	/** True when nothing was left after what they said no to. */
 	let picky = $state(false);
@@ -244,8 +248,18 @@
 	}));
 	const first = $derived((at.get('leave') === 'joined' || at.get('leave') === 'same') && asked && !('waiting' in asked) ? asked : null);
 	const lost = $derived((at.get('leave') === 'joined' || at.get('leave') === 'same') && !first);
-	/** What a card says of the way there. A phone that keeps its place vague gets a round number. */
-	const howFar = (far: number) => (rough ? (far < 2 ? 'Near you' : `About ${Math.round(far)} miles from you`) : far < 0.1 ? 'Right by you' : `${far.toFixed(1)} miles from you`);
+	/** What a card says of the way there, from where deals start: the neighborhood they chose, or where they are while the device's answer is fresh. A phone that keeps its place vague gets a round number. What the card's first line said already is not said twice. */
+	const howFar = (p: Place) => {
+		const hood = close === 'me' ? undefined : hoods.get(start);
+		if (!words) return;
+		if (hood) return words.farFrom(miles(hood, p.at), `the middle of ${the(start)}`);
+		if (!me || away || +now - since >= 5 * 60_000) return;
+		const far = miles(me, p.at), told = because?.place === p.id && /(?:by|from|near) you\b/.test(because.says);
+		return rough ? (told ? undefined : far < 2 ? 'Near you' : `About ${Math.round(far)} miles from you`) : told ? words.onFoot(far).replace(/^a/, 'A') : words.farFrom(far);
+	};
+	/** The words for a card's distance and for how it was picked. They come with the first card, since the first page has no use for them. */
+	let words = $state.raw<typeof import('#lib/how.ts') | null>(null);
+	$effect(() => { if (view === 'card' && !words) import('#lib/how.ts').then((m) => { words = m; }, () => {}); });
 	const AWAY = 25;
 	const away = $derived(!!near?.found.length && near.found[0].far > AWAY);
 	const closer = $derived(away && me ? cityAt(me) : undefined);
@@ -397,16 +411,22 @@
 		if (first && on && on !== first && on.textContent !== first.textContent) { e.preventDefault(); e.stopPropagation(); }
 		last = { t: e.timeStamp, x: e.clientX, y: e.clientY, on: first ?? on };
 	}
-	/** True after "Nearby", so "Try another place" stays near them too. */
-	let close = $state(false);
+	/** What the last deal started from, so "Try another place" starts there too: "me" after "Nearby", a neighborhood they chose, or nothing for the whole city. */
+	let close = $state('');
+	/** Sets where deals start. This is the one time the device is asked without a press on a button that deals. */
+	function begin(to: string) {
+		start = close = to;
+		keepStart(to);
+		if (to === 'me') locate();
+	}
 	/** When the device last said where they are. A distance from where they were a while ago would not be true. */
 	let since = $state(0);
 	let turn = 0, pending = '';
-	/** Deals a place that is surely open, and something small to try there. Nothing about it is sent anywhere. */
-	async function surprise(choice?: boolean) {
+	/** Deals a place that is surely open, and something small to try there. Nothing about it is sent anywhere. `choice` is where to start from, and `soft` says it is only the start they keep, which gives way to a place they typed. */
+	async function surprise(choice?: string, soft = false) {
 		// A mood chosen while they wait changes the address, and they are still on the same page.
 		const where = () => { const u = new URL(page.url.href); u.searchParams.delete('moment'); return u.href; };
-		const here = where(), nearby = choice ?? close;
+		const here = where();
 		if (dealing && pending === here) return;
 		const mine = ++turn;
 		pending = here;
@@ -425,25 +445,29 @@
 				document.querySelector('.trouble')?.scrollIntoView({ block: 'center' });
 				return;
 			}
-			// The device is asked where it is only when they pressed Nearby, or wrote that they want somewhere near.
-			const near = nearby || (asks.near && !asks.areas.length && !asks.borough);
+			// A neighborhood kept from another city is no start here.
+			const named = asks.areas.length > 0 || !!asks.borough, pick = choice ?? close, nearby = (soft && (named || asks.near)) || (pick !== 'me' && !hoods.has(pick)) ? '' : pick, hood = hoods.get(nearby);
+			// The device is asked where it is only when they pressed Nearby, chose to start from where they are, or wrote that they want somewhere near.
+			const near = !!nearby || (asks.near && !named);
 			// They may have walked on since. "Try another place" does not ask again after no answer, which would hold it up each time.
-			if (near && (choice !== undefined || (!finding && (!me || Date.now() - since > 5 * 60_000)))) await locate();
+			if (near && !hood && (choice !== undefined || (!finding && (!me || Date.now() - since > 5 * 60_000)))) await locate();
 			// They may have chosen a mood while the device was looking.
 			if (want && !moods) await needMoods();
 			// Whoever has gone to another page meanwhile is left there.
 			if (mine !== turn || where() !== here || (view === 'home' && grave(wish))) return;
 			close = nearby;
-			const from = !near || away ? null : me, wants = { ...asks, mood: felt, order, from, ...(close && from && { areas: [], borough: undefined }) };
+			// A neighborhood they start from is dealt like one they typed: inside it first, then next to it.
+			const from = !near ? null : hood ?? (away ? null : me), wants = { ...asks, mood: felt, order, from, ...(close && from && { areas: hood ? [[close, ...hood] as Area] : [], borough: undefined }) };
 			const found = deal(places.values(), new Date(), { ...wants, not: dealt, tried });
 			const lack = reader?.lacks(asks), odd = reader?.sorry(wish, asks);
 			const strange = reader?.astray(wish, asks, CITY.name), other = reader?.elsewhere(wish, asks, CITY.slug), plain = !!reader?.plainly(asks);
-			const scope = asks.areas.length || asks.borough ? 'goes by the place you typed' : `is from ${!me ? `all of ${CITY.name}` : closer ? `anywhere in ${CITY.name}` : 'anywhere there'}`;
-			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this ${scope}.` : `We do not know where you are, so this ${scope}.${asks.areas.length || asks.borough ? '' : ' You can name a neighborhood instead.'}`) : other ? `This page is for ${CITY.name}.` : strange && !(close && from) ? strange : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !felt && !plain && !odd ? 'We could not tell which mood that is, so here is somewhere open.' : from && rough ? ROUGH : '';
+			const scope = named ? 'goes by the place you typed' : `is from ${!me ? `all of ${CITY.name}` : closer ? `anywhere in ${CITY.name}` : 'anywhere there'}`;
+			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this ${scope}.` : `We do not know where you are, so this ${scope}.${named ? '' : ' You can name a neighborhood instead.'}`) : other ? `This page is for ${CITY.name}.` : strange && !(close && from) ? strange : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !felt && !plain && !odd ? 'We could not tell which mood that is, so here is somewhere open.' : from && !hood && rough ? ROUGH : '';
 			const told = found && (await within(3000, telling));
+			words = told || words;
 			if (mine !== turn || where() !== here) return;
 			const why = found && told?.reason(found, { ...wants, city: CITY.name, rough, has: new Set([...places.values()].map((p) => p.kind)) });
-			const says = found ? [lost, odd, order?.length && !found.mood && !plain && !asks.refused.length && `Nothing new that we would guess for that mood is open long enough ${from ? 'near you' : 'right now'}.`, found.missing.length && isHoliday(new Date()) && 'It’s a holiday.', why || (lack && `Here is ${ONE[found.place.kind]}.`)].filter(Boolean).join(' ') : '';
+			const says = found ? [lost, odd, order?.length && !found.mood && !plain && !asks.refused.length && `Nothing new that we would guess for that mood is open long enough ${hood ? `near ${the(close)}` : from ? 'near you' : 'right now'}.`, found.missing.length && isHoliday(new Date()) && 'It’s a holiday.', why || (lack && `Here is ${ONE[found.place.kind]}.`)].filter(Boolean).join(' ') : '';
 			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined, other: other && { name: other.name, href: rootOf(other) } } : null;
 			count = found && told && { place: found.place.id, says: told.how(found, CITY.name, wants), guess: found.mood };
 			// The word list may have come since, so only the first card says it did not.
@@ -534,6 +558,7 @@
 		saved = loadSaved();
 		mine = loadMine();
 		plans = loadPlans();
+		start = close = loadStart();
 		looked = true;
 		draft = loadDraft();
 		load();
@@ -622,8 +647,16 @@
 				<h1 tabindex="-1" data-focus><span>A little thing</span> <span>to try.</span> <span>A real place</span> <span>to try it.</span></h1>
 				<div class="line"><span>No big plan required. {KINDS} around{' '}</span><Cities inline /></div>
 			</div>
-			<Wish bind:text={wish} areas={known} {mood} {called} busy={dealing} onread={(want, mood, deaf) => (typed = { want, mood, deaf })} onsurprise={surprise} />
+			<Wish bind:text={wish} areas={known} {mood} {called} busy={dealing} onread={(want, mood, deaf) => (typed = { want, mood, deaf })} onsurprise={(near) => (near ? surprise('me') : surprise(start, true))} />
 			<div class="also">
+				<!-- It has no name and is in no form, so the choice is never sent. The device is asked only when they choose "Where I am". -->
+				<label class="from js">Start from
+					<select value={start === 'me' || hoods.has(start) ? start : ''} onchange={(e) => begin(e.currentTarget.value)}>
+						<option value="">All of {CITY.name}</option>
+						<option value="me">Where I am</option>
+						<optgroup label="A neighborhood">{#each hoods.keys() as name (name)}<option>{name}</option>{/each}</optgroup>
+					</select>
+				</label>
 				<a class="link" href="{ROOT}?view=near" data-sveltekit-reset onclick={locate}>List places near me</a>
 			</div>
 		</div>
@@ -728,7 +761,7 @@
 				<a class={['pill', { soft: closer }]} href="{ROOT}?view=map">Explore {CITY.name}</a>
 			{:else}
 				{#if nearRows.length && near!.sure}
-					<button class="pill" aria-disabled={dealing} onclick={() => surprise(true)}>Surprise me nearby</button>
+					<button class="pill" aria-disabled={dealing} onclick={() => surprise('me')}>Surprise me nearby</button>
 					<Rows rows={nearRows} />
 					{#if near!.found.length > limit}<button class="pill soft" onclick={() => (limit += 20)}>Show more</button>{/if}
 				{:else}
@@ -773,8 +806,8 @@
 				how={!card.story && count?.place === place.id ? count : undefined}
 				tint={!card.story && because?.place === place.id ? because.paint : undefined} rolled={!card.story} pocket={at.has('card') && (!looked || plans.some((p) => p.id === card.id))} {now} kept={planKept}
 				other={!card.story && because?.place === place.id ? because.other : undefined}
-				far={me && !away && +now - since < 5 * 60_000 && !(because?.place === place.id && /(?:by|from|near) you\b/.test(because.says)) ? howFar(miles(me, place.at)) : undefined}
-				reach={card.story || at.has('card') ? undefined : close && me && !away ? { says: `Anywhere in ${CITY.name}`, go: () => surprise(false) } : { says: 'Somewhere closer to me', go: () => surprise(true) }}
+				far={howFar(place)}
+				reach={card.story || at.has('card') ? undefined : close && (hoods.has(close) || (me && !away)) ? { says: `Anywhere in ${CITY.name}`, go: () => surprise('') } : hoods.has(start) ? { says: `Somewhere near ${the(start)}`, go: () => surprise(start) } : { says: 'Somewhere closer to me', go: () => surprise('me') }}
 				prior={newest?.place === place.id ? passed.at(-1)?.name : undefined} onprior={revisit}
 				planned={plans.some((p) => p.id === card.id)} on={plans.find((p) => p.id === card.id)?.on} onpick={(on) => { const plan = plans.find((p) => p.id === card.id); if (plan) change(plan, { on }); }} got={plans.some((p) => p.id === card.id && +now - p.at < 5 * 60_000)} town={dealt.includes(place.id) ? '' : town()} back={card.story ? `${ROOT}?story=${card.story}` : ROOT} card={`${card.href}&card=1`} href={card.href}
 				onback={back} onplan={take} onfinish={() => finish(card.id)} onanother={() => surprise()} onshare={() => share(card.href, `${card.text} ${place.name}`, place)}
@@ -830,6 +863,12 @@
 	.line, .quiet { text-wrap: pretty; }
 	.line { max-width: 25em; font-size: 21px; line-height: 1.3; }
 	.also { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+	/* As quiet as the link beside it: the words in grey, and the choice underlined like a link. */
+	.from { display: inline-flex; align-items: center; gap: 6px; color: var(--quiet); font-weight: 600; }
+	.from select { appearance: none; field-sizing: content; min-height: 44px; max-width: 14em; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-overflow: ellipsis; cursor: pointer; }
+	.from select:hover { text-decoration-thickness: 2.5px; }
+	/* The same mark as beside the city's name, smaller. */
+	.from::after { content: ''; width: 7px; height: 7px; margin: -4px 0 0 2px; border: solid var(--quiet); border-width: 0 2px 2px 0; rotate: 45deg; pointer-events: none; }
 	.other { margin-top: 28px; }
 	.quiet { color: var(--quiet); }
 	.quiet a { display: inline-block; padding: 10px 0; margin: -10px 0; }

@@ -8,8 +8,8 @@ import { asking } from './asks.ts';
 import { pickTry, TRIES, trying } from './tries.ts';
 import { cityAt, visit } from './city.ts';
 import { openNow } from './opening.ts';
-import { reason } from './how.ts';
-import { beginning, deal, due, daily, few, findAreas, findMarks, followers, miles, nearest, oneOff, pairs, planHref, sentences, together, when, type Plan } from './ui.ts';
+import { farFrom, onFoot, reason } from './how.ts';
+import { beginning, deal, due, daily, few, findAreas, findMarks, followers, keepStart, loadStart, middles, miles, nearest, oneOff, pairs, planHref, sentences, together, when, type Plan } from './ui.ts';
 import { around, arrive, blank, findPlaces, hasContact, headline, KINDS, look, MOOD_LOOK, openFirst, recent, string, titled, type Mine } from './ui.ts';
 
 test('around finds the phrase, or leaves the words whole', () => {
@@ -344,4 +344,36 @@ test('a mood and a bar gives any bar, not the only one that has moods', () => {
 	const say = (want: Parameters<typeof deal>[2]) => reason(deal(some, now, want)!, { ...want, city: 'New York', has: new Set(['bar']) });
 	assert.equal(say({ ...want, things: ['brew'] }), 'A brewery.');
 	assert.equal(say({ ...want, things: ['pool'] }), 'We found no bars with a pool table open right now. A bar.');
+});
+
+test('a card says how far it is from where deals start, and the walk when it is one', () => {
+	assert.equal(farFrom(0.4), '0.4 miles from you, about 8 minutes on foot');
+	assert.equal(farFrom(0.04), 'Right by you');
+	assert.equal(farFrom(1.5), '1.5 miles from you, about 30 minutes on foot');
+	assert.equal(farFrom(1.56), '1.6 miles from you', 'past half an hour only the miles are said');
+	assert.equal(farFrom(0.3, 'the middle of NoHo'), '0.3 miles from the middle of NoHo, about 6 minutes on foot');
+	assert.equal(farFrom(0.02, 'the middle of NoHo'), 'Right in the middle of NoHo');
+	assert.deepEqual([onFoot(0.04), onFoot(1), onFoot(3)], ['', 'about 20 minutes on foot', '']);
+});
+test('a neighborhood is measured from the middle of its places', () => {
+	const at = (area: string | undefined, x: number, y: number) => ({ area, at: [x, y] }) as Place;
+	assert.deepEqual([...middles([at('NoHo', 0, 0), at('Astoria', 2, 2), at('Astoria', 4, 0), at(undefined, 9, 9)])], [['Astoria', [3, 1]], ['NoHo', [0, 0]]]);
+});
+test('where deals start is kept for the city it was chosen in, and never as a place on the map', () => {
+	const kept = new Map<string, string>();
+	Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) } });
+	try {
+		visit(undefined);
+		assert.equal(loadStart(), '');
+		keepStart('NoHo');
+		assert.equal(loadStart(), 'NoHo');
+		visit('chicago');
+		assert.equal(loadStart(), '', 'NoHo is not in Chicago');
+		keepStart('me');
+		assert.deepEqual([...kept.values()], ['["me","chicago"]'], 'only that they chose it');
+		visit(undefined);
+		assert.equal(loadStart(), 'me');
+		keepStart('');
+		assert.equal(loadStart(), '');
+	} finally { visit(undefined); Reflect.deleteProperty(globalThis, 'localStorage'); }
 });

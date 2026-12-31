@@ -15,6 +15,17 @@ export function how({ steps }: Pick<Dealt, 'steps'>, city: string, { mood, areas
 	};
 	return `${steps.map(({ what, n, as }) => `${n.toLocaleString('en-US')} ${says[what](as as never, n)}`).join('.\n')}.\nOne drawn.`;
 }
+/** A straight line is walked at about 20 minutes a mile. Past a mile and a half, which is half an hour, few would call it a walk, so only the miles are said. */
+const PACE = 20, STROLL = 1.5;
+/** How far a card's place is from where deals start, with the walk when it is one: "0.4 miles from you, about 8 minutes on foot". `from` is "you", or "the middle of NoHo". */
+export function farFrom(far: number, from = 'you'): string {
+	return far < 0.05 ? `Right ${from === 'you' ? 'by you' : `in ${from}`}` : [`${far.toFixed(1)} miles from ${from}`, onFoot(far)].filter(Boolean).join(', ');
+}
+/** The walk alone, going by the miles as the card says them. Empty when it is no walk, or no distance. */
+export function onFoot(far: number): string {
+	const n = Number(far.toFixed(1));
+	return n >= 0.1 && n <= STROLL ? `about ${Math.round(n * PACE)} minutes on foot` : '';
+}
 /** Sights so large that a mile from the middle can still be inside them. */
 const BIG = new Set(['Central Park', 'Prospect Park', 'Griffith Park', 'Golden Gate Park', 'Discovery Park', 'FDR Park', 'Venice Beach', 'The Walk of Fame', 'The Magnificent Mile', 'Navy Pier']);
 /** Why this place, naming only what had a part in choosing it. Empty when nothing they said did. */

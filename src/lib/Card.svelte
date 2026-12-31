@@ -29,7 +29,7 @@
 		how?: { says: string; guess: boolean };
 		/** Another of our cities, when they named one. */
 		other?: { name: string; href: string };
-		/** How far it is from them, once the device has said where they are. */
+		/** How far it is from where deals start, and the walk when it is one. */
 		far?: string;
 		/** Deals again from nearer by, or from the whole city again. */
 		reach?: { says: string; go: () => void };
@@ -84,8 +84,9 @@
 	<div class="step">
 		<h2><a href="{ROOT}?place={place.id}">{place.name}</a></h2>
 		<p>{[pocket ? address || about(place) : about(place), town].filter(Boolean).join(', ')}</p>
+		<!-- A neighborhood's name helps only those who know the city. One line for the street and the way there keeps the buttons on a phone's screen. -->
+		{#if (place.street && !pocket) || far}<p>{[!pocket && place.street, far].filter(Boolean).join('. ')}</p>{/if}
 		<p>{hoursOf(place, now)}</p>
-		{#if far}<p>{far}</p>{/if}
 		{#if heads(place)}<p>{heads(place).replace(/\.$/, '')}</p>{/if}
 		{#if place.has}<p class="told">{mentioned(place, place.has.filter((k) => THINGS[k]?.try === text))}</p>{/if}
 		{#if pocket}
