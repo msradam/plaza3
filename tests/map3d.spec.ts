@@ -18,7 +18,8 @@ test('the 3D map button says when it is on, and can be told from the map', async
 	await expect(deep).toHaveAttribute('aria-pressed', 'true');
 	// The mouse is still on it, and pointing at a pill changes its colour.
 	await page.mouse.move(0, 0);
-	await expect(deep).toHaveCSS('background-color', INK);
+	// What is on has a deeper fill inside its ink edge. Solid ink is for the main button.
+	await expect(deep).toHaveCSS('background-color', 'rgb(226, 218, 238)');
 	// Turn does one thing each time, so it is never on or off, and keeps its edge after a press.
 	await turn.click();
 	await expect(turn).not.toHaveAttribute('aria-pressed');

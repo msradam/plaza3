@@ -4,7 +4,7 @@
 	import { cityTime, clock } from './opening.ts';
 	import Art from './Art.svelte';
 	import { FRESH, freshRoll, over, readRoll, rolled } from './how.ts';
-	import { the } from './ui.ts';
+	import { PAINT, the } from './ui.ts';
 
 	type Props = { /** What follows "#roll=" in the address. No browser sends that part anywhere. */ code: string; places: Map<string, Place>; now: Date; onroll: () => void; /** True when the link went on the clipboard. */ onshare: () => Promise<boolean> };
 	let { code, places, now, onroll, onshare }: Props = $props();
@@ -12,9 +12,11 @@
 	const at = (minute: number) => clock(cityTime(new Date(minute * 60_000)).minute);
 	const stage = $derived(!draw || (draw.start && ![...places.values()].some((p) => p.area === draw.start)) ? 'broken' : over(draw, +now) ? 'over' : rolled(places.values(), code, 0, +now) ? 'ready' : 'shut');
 	let copied = $state('');
+	/** A roll that can be rolled has a paint of its own, by its code, as a cover has. Not coral, which the dice are partly made of, and not pink, which is for a roll that is over or broken. */
+	const paint = $derived.by(() => { const fit = PAINT.filter((p) => !['#ff6a45', '#ffb8d2'].includes(p)); return fit[[...code].reduce((h, c) => h + c.charCodeAt(0), 0) % fit.length]; });
 </script>
 
-<div class="roll">
+<div class="roll" style:background={draw && stage === 'ready' ? paint : undefined}>
 	{#if draw && stage === 'ready'}
 		<div>
 			<h1 tabindex="-1" data-focus {@attach (h) => { if (document.activeElement === document.body) h.focus(); }}>One roll. The same card for everybody.</h1>
@@ -39,7 +41,7 @@
 </div>
 
 <style>
-	/* The box an empty page has, since this is a question too. */
+	/* The box an empty page has. Pink when the roll is over or broken, and a paint of its own when it is ready. */
 	.roll { display: grid; grid-template-columns: 1fr minmax(0, 400px); justify-items: start; align-content: space-between; gap: 18px 24px; min-height: 320px; margin: 18px var(--edge) 48px; padding: 26px; border-radius: var(--box); background: var(--pink); }
 	.roll > * { grid-column: 1; }
 	.art { position: relative; grid-area: 1 / 2 / span 4; justify-self: stretch; align-self: stretch; min-height: 200px; }

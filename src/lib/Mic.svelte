@@ -60,7 +60,5 @@
 <style>
 	/* Beside the question, without making its row any taller. */
 	button { grid-area: 1 / 1; justify-self: end; margin-block: -11px; }
-	/* Ink while it listens, also under the pointer. */
-	button[aria-pressed='true']:is(*, :hover, :active) { background: var(--ink); color: #fff; }
 	@media (max-width: 599px) { button.pill { padding-inline: 12px; } }
 </style>

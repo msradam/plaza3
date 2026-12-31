@@ -1068,7 +1068,8 @@
 	@media (min-width: 900px) and (max-width: 1249px) { nav { max-width: 640px; } }
 	nav a { display: inline-flex; align-items: center; min-height: 48px; padding: 12px 13px; border-radius: 99px; background: var(--soft); font-weight: 700; line-height: 1.2; text-decoration: none; white-space: nowrap; }
 	nav a:is(:hover, :active) { background: var(--soft-hover); }
-	nav a[aria-current] { background: var(--ink); color: #fff; }
+	/* The mood that is chosen has the ring every chosen thing has. Ink is for "Surprise me". */
+	nav a[aria-current] { background: var(--soft-hover); box-shadow: inset 0 0 0 2.5px var(--ink); }
 	.bare { padding: 18px var(--edge); font-weight: 600; }
 	.bare a { display: inline-block; padding: 10px 0; }
 	.blanks { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 22px; }

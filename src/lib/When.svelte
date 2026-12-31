@@ -24,12 +24,12 @@
 	<div class="when js" role="group" aria-labelledby="when">
 		<p id="when">When?</p>
 		<div class="row">
-			<button class={['pill', { soft: open || ahead }]} aria-pressed={!open && !ahead} onclick={() => { open = null; made = ''; onpick(undefined); }}>{doors(place, now).open === false ? 'No time yet' : 'Now'}</button>
+			<button class="pill soft" aria-pressed={!open && !ahead} onclick={() => { open = null; made = ''; onpick(undefined); }}>{doors(place, now).open === false ? 'No time yet' : 'Now'}</button>
 			{#if today.length}<button class={['pill', { soft: open !== 'today' }]} aria-expanded={open === 'today'} onclick={() => { open = open === 'today' ? null : 'today'; }}>Later today</button>{/if}
 			{#if later.length}<button class={['pill', { soft: open !== 'later' }]} aria-expanded={open === 'later'} onclick={() => { open = open === 'later' ? null : 'later'; }}>Another day</button>{/if}
 		</div>
 		{#if list.length}
-			<div class="row times">{#each list as t (t.at)}<button class={['pill', { soft: t.at !== ahead }]} aria-pressed={t.at === ahead} onclick={() => pick(t.at)}>{t.says}</button>{/each}</div>
+			<div class="row times">{#each list as t (t.at)}<button class="pill soft" aria-pressed={t.at === ahead} onclick={() => pick(t.at)}>{t.says}</button>{/each}</div>
 			{#if !made}<p class="hint">{open === 'later' && closed.length ? `${closed.join(' and ')} ${closed.length > 1 ? 'are holidays, so the' : 'is a holiday, so its'} hours may differ. ` : ''}Picking one saves a calendar file with a reminder.</p>{/if}
 		{/if}
 		<div role="status">{#if ahead}<p>{made ? `${made}. Open the calendar file to add it.` : `You picked ${named(ahead, now)}.`} Hours may change, so check before you go.</p>{/if}</div>

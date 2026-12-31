@@ -408,10 +408,8 @@
 	/* On a phone the search box lies across the top. */
 	@media (max-width: 699px) { .views { top: 213px; } }
 	.still .views { top: 12px; right: 12px; }
-	/* The land is the colour a white pill turns when pointed at, and on a phone it stays that colour after a press. An edge keeps it a pill, and one that is on is ink. */
-	.views .pill { border: 2.5px solid var(--ink); padding-block: 8px; }
-	.views .pill:is(:active, [aria-pressed='true']) { background: var(--ink); color: #fff; }
-	.views [aria-pressed='true']:hover { background: var(--ink-hover); }
+	/* The land is the colour a white pill turns when pointed at, and on a phone it stays that colour after a press. An edge keeps it a pill, and is the ring of one that is on. */
+	.views .pill { border: 2.5px solid var(--ink); padding-block: 8px; box-shadow: none; }
 	.failed { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; }
 	/* Most of the time the map is here before anybody would read this. */
 	.coming { font-weight: 600; animation: show 0s 2s both; }
