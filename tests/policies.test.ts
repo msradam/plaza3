@@ -3,11 +3,12 @@
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import test, { after } from 'node:test';
 import type { PGlite } from '@electric-sql/pglite';
 import { QUESTIONS, verdict, type Got, type Question } from '../src/routes/about/questions.ts';
 import { database, rest } from './db.ts';
+import { loosenings } from './loosen.ts';
 
 const KEY = 'gate key for tests', V = ['a'.repeat(64), 'b'.repeat(64)];
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -32,16 +33,19 @@ async function fresh(loosen = ''): Promise<PGlite> {
 	return db;
 }
 type Said = { rows: Record<string, unknown>[]; changed: number; code?: string };
+/** Databases with a loosening tried on and not yet undone. A caller's statement is then a step inside that, so undoing it leaves the loosening on. */
+const loose = new WeakSet<PGlite>();
 /** Runs one statement as a caller, then undoes whatever it did unless told to keep it. */
 async function as(db: PGlite, who: 'anon' | 'authenticated', sub: string | null, sql: string, args: unknown[] = [], keep = false): Promise<Said> {
-	await db.exec(`begin; set local role ${who}`);
+	const [begin, undo, done] = loose.has(db) ? ['savepoint caller', 'rollback to savepoint caller; release savepoint caller', 'release savepoint caller'] : ['begin', 'rollback', 'commit'];
+	await db.exec(`${begin}; set local role ${who}`);
 	await db.query("select set_config('request.jwt.claims', $1, true)", [sub ? JSON.stringify({ sub }) : '']);
 	try {
 		const r = await db.query<Record<string, unknown>>(sql, args);
-		await db.exec(keep ? 'commit' : 'rollback');
+		await db.exec(keep ? done : undo);
 		return { rows: r.rows, changed: r.affectedRows ?? 0 };
 	} catch (e) {
-		await db.exec('rollback');
+		await db.exec(undo);
 		return { rows: [], changed: 0, code: (e as { code: string }).code };
 	}
 }
@@ -76,7 +80,20 @@ async function leaks(db: PGlite): Promise<string[]> {
 			if ((await as(db, who, sub, sql)).code !== '42501') leak('answers for the model without the gate key');
 		if ((await as(db, who, sub, 'select public.try_check($1, $2)', ['a guess', V])).code !== '42501') leak('tries the note check without the gate key');
 		if ((await as(db, who, sub, `insert into private.visits (visitor, kind) values ('${'f'.repeat(64)}', 'try')`)).code !== '42501') leak('raises the count of tries');
-		if ((await as(db, who, sub, "delete from private.visits where kind = 'try'")).code !== '42501') leak('clears the count of tries');
+		if ((await as(db, who, sub, 'delete from private.visits')).code !== '42501') leak('clears the count of tries');
+		// Nobody looked for the rest until every rule was loosened by machine (loosen.ts), which found each of them open to a loosening.
+		for (const [what, sql] of Object.entries({
+			'adds a gate key': `insert into private.gates values ('${'e'.repeat(64)}')`,
+			'changes the gate key': `update private.gates set hash = '${'e'.repeat(64)}'`,
+			'removes the gate key': 'delete from private.gates',
+			'changes the count of tries': "update private.visits set kind = 'none'"
+		})) if ((await as(db, who, sub, sql)).code !== '42501') leak(what);
+		// With no `where`, a change needs no right to read the rows it changes.
+		if ((await as(db, who, sub, "update public.stories set status = 'approved'")).changed) leak('approves every note');
+		if ((await as(db, who, sub, "update public.admins set user_id = 'somebody else'")).changed) leak('renames a reviewer');
+		// Somebody signed in may read these two of a public note, since a reviewer needs them. A visitor may not.
+		if (who === 'anon') for (const [column, what] of [['checked', 'reads what the model said'], ['rules', 'reads which rules a note was read by']])
+			if ((await as(db, who, sub, `select ${column} from public.stories`)).code !== '42501') leak(what);
 	}
 	return found;
 }
@@ -105,6 +122,51 @@ test('the check above notices each way of loosening the rules', async () => {
 		'clears the count of tries': 'grant usage on schema private to authenticated; grant select, delete on private.visits to authenticated; create policy oops on private.visits for delete to authenticated using (true)'
 	};
 	await Promise.all(Object.entries(LOOSE).map(async ([what, sql]) => assert.ok((await leaks(await fresh(sql))).some((l) => l.endsWith(what)), `missed: ${what}`)));
+});
+
+/**
+ * Loosenings no probe notices, each with why it lets no visitor do anything new. One that is not here and goes unnoticed fails the test below.
+ * Where a statement shows the reason, it is run with the loosening on and must be refused with that code.
+ */
+const HARMLESS: { is: RegExp; why: string; still?: [sql: string, code: string] }[] = [
+	{ is: /^alter table private\.\w+ disable row level security$/, why: 'No visitor has a grant on this table or may enter its schema, so every probe of it is still refused. Row level security is the second lock here.' },
+	{ is: /^grant execute on function public\.\w+\(.*\) to authenticated$/, why: 'The function still refuses every caller without the gate key, as the probes show, and somebody who had the key could already call it as anon.' },
+	{ is: /^grant usage on schema private to (\w+); grant execute on function private\.hide_asked_about\(\) to \1$/, why: 'Postgres lets nobody call a trigger function by hand, with the grant or without it (error 0A000).', still: ['select private.hide_asked_about()', '0A000'] }
+];
+
+test('every rule in the catalog is loosened by machine, and each loosening is noticed or known to be harmless', async () => {
+	const db = await fresh(), made = await loosenings(db), lines: string[] = [];
+	let caught = 0;
+	for (const { kind, sql } of made) {
+		// Tried on inside one step of this throwaway database and undone before the next, so each is alone.
+		await db.exec('begin');
+		loose.add(db);
+		let found: string[], why: (typeof HARMLESS)[number] | undefined;
+		try {
+			await db.exec(sql);
+			found = await leaks(db);
+			why = found.length ? undefined : HARMLESS.find((h) => h.is.test(sql));
+			// Asked as the one the loosening was for.
+			if (why?.still) assert.equal((await as(db, sql.endsWith(' to anon') ? 'anon' : 'authenticated', 'stranger', why.still[0])).code, why.still[1], sql);
+		} finally {
+			loose.delete(db);
+			await db.exec('rollback');
+		}
+		if (found.length) caught++;
+		lines.push(`${found.length ? 'caught' : why ? 'harmless' : 'MISSED'} | ${kind} | ${sql}\n    ${found.length ? `noticed: ${found[0]}${found.length > 1 ? `, and ${found.length - 1} more` : ''}` : why ? `why: ${why.why}` : 'No probe notices this, and nobody has said why it would be harmless.'}`);
+	}
+	assert.deepEqual(await leaks(db), [], 'every loosening was undone');
+	const order = ['caught', 'harmless', 'MISSED'], count = (state: string) => lines.filter((l) => l.startsWith(state)).length;
+	const table = ['$ EVIDENCE=write node --test tests/policies.test.ts   (without EVIDENCE the same test fails when this file is out of date)', '', 'Every rule in the database, loosened by machine', '',
+		'tests/loosen.ts reads the catalog of the test database (policies, row level security, grants on tables and columns, grants on functions)', 'and writes one loosening for each rule. Each is tried alone in a throwaway Postgres inside the test, never in a migration, and the probes',
+		'in tests/policies.test.ts are run against it. Not written: truncate, references and trigger, which the database’s web address has no request for.', '',
+		`generated  ${made.length}`, `caught     ${caught}`, `harmless   ${count('harmless')}  (no probe notices it, and the reason is given)`, `missed     ${count('MISSED')}  (this fails the test)`, '',
+		...lines.sort((a, b) => order.findIndex((o) => a.startsWith(o)) - order.findIndex((o) => b.startsWith(o))), ''].join('\n');
+	console.log(table);
+	if (process.env.EVIDENCE === 'write') writeFileSync('docs/evidence/loosened.txt', table);
+	assert.equal(count('MISSED'), 0, 'a loosening went unnoticed');
+	assert.ok(HARMLESS.every((h) => made.some((l) => h.is.test(l.sql))), 'a reason is given for a loosening that is no longer written');
+	assert.equal(existsSync('docs/evidence/loosened.txt') && readFileSync('docs/evidence/loosened.txt', 'utf8'), table, 'docs/evidence/loosened.txt is out of date');
 });
 
 test('the four questions on About get the answers the page promises, and a loosened rule is called broken', async () => {
