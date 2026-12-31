@@ -12,7 +12,7 @@
 	import { holds } from '#lib/things.ts';
 	import { pickTry, trying } from '#lib/tries.ts';
 	import {
-		about, access, arrive, beginning, blank, deal, due, daily, few, followers, LEFT, headline, inside, keepDealt, keepDraft, keepMine, keepPlans, keepSaved, keepStart, loadDealt, loadDraft, loadMine, loadPlans, loadSaved, loadStart, look, middles, MOOD_LOOK, miles, moodless, nearest, ONE, openFirst, pairs, planHref, seeded, shuffled, the, titled, together,
+		about, access, arrive, beginning, blank, deal, due, daily, few, followers, LEFT, headline, inside, keepDealt, keepDraft, keepMine, keepPlans, keepSaved, keepSpare, keepStart, loadDealt, loadDraft, loadMine, loadPlans, loadSaved, loadSpare, loadStart, look, middles, MOOD_LOOK, miles, moodless, nearest, ONE, openFirst, pairs, planHref, seeded, shuffled, SPARES, the, titled, together,
 		type Draft, type Mine, type Plan
 	} from '#lib/ui.ts';
 	import Art from '#lib/Art.svelte';
@@ -50,6 +50,9 @@
 	let finding = $state<'' | 'looking' | 'refused' | 'failed'>('');
 	/** Where deals start from, as they chose on the front page: nothing for all of the city, "me", or a neighborhood. It is kept on this device and goes nowhere else. */
 	let start = $state('');
+	/** The minutes they said they have: 30, 60 or 90, and 0 for all day, which is no limit. Only the choice is kept, on this device. */
+	let spare = $state(0);
+	const span = (n: number) => (n === 60 ? 'an hour' : n ? `${n} minutes` : 'all day');
 	/** The middle of each neighborhood's places, which is where one they start from is measured from. */
 	const hoods = $derived(areas.length ? middles(places.values()) : new Map<string, [number, number]>());
 	let moods = $state.raw<Moods | null>(null);
@@ -64,7 +67,7 @@
 	/** Why the last place was dealt, when what they asked for had a part in it. */
 	let because = $state.raw<{ place: string; says: string; paint?: string; other?: { name: string; href: string }; /** The roll it came from, when it was rolled together. */ roll?: string } | null>(null);
 	/** How it was picked, in counts, and what it takes to run the draw again. */
-	let count = $state.raw<{ place: string; says: string; guess: boolean; again?: string } | null>(null);
+	let count = $state.raw<{ place: string; says: string; guess: boolean; again?: string; /** The walk and the stay, when they said how long they have. */ time?: string } | null>(null);
 	/** The last card dealt, and those they passed on, so that a quick tap loses nothing. */
 	type Past = { place: string; name: string; href: string; because: typeof because; count: typeof count };
 	let newest = $state.raw<Past | null>(null), passed = $state.raw<Past[]>([]);
@@ -76,6 +79,8 @@
 	});
 	/** True when nothing was left after what they said no to. */
 	let picky = $state(false);
+	/** Set when the minutes they have are what left nothing: those minutes, and the least that finds a place, where 0 is no limit. */
+	let tight = $state.raw<{ spare: number; more: number } | null>(null);
 	/** The borough they named, when nothing in it is open. */
 	let shut = $state('');
 	/** The question about a plan, once it has been answered. */
@@ -468,7 +473,7 @@
 			if (mine !== turn || where() !== here || (view === 'home' && grave(wish))) return;
 			close = nearby;
 			// A neighborhood they start from is dealt like one they typed: inside it first, then next to it.
-			const from = !near ? null : hood ?? (away ? null : me), wants = { ...asks, mood: felt, order, from, ...(close && from && { areas: hood ? [[close, ...hood] as Area] : [], borough: undefined }) };
+			const from = !near ? null : hood ?? (away ? null : me), wants = { ...asks, mood: felt, order, from, spare: spare || undefined, rough, ...(close && from && { areas: hood ? [[close, ...hood] as Area] : [], borough: undefined }) };
 			// The seed is made afresh for each deal and the clock is read to the minute, so that the same seed, minute and start give the same card anywhere.
 			const seed = crypto.getRandomValues(new Uint32Array(1))[0], minute = Math.floor(Date.now() / 60_000), given = { ...wants, not: dealt, seen: met, tried };
 			const found = deal(places.values(), new Date(minute * 60_000), { ...given, random: seeded(seed) });
@@ -476,18 +481,21 @@
 			const strange = reader?.astray(wish, asks, CITY.name), other = reader?.elsewhere(wish, asks, CITY.slug), plain = !!reader?.plainly(asks);
 			const scope = named ? 'goes by the place you typed' : `is from ${!me ? `all of ${CITY.name}` : closer ? `anywhere in ${CITY.name}` : 'anywhere there'}`;
 			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this ${scope}.` : `We do not know where you are, so this ${scope}.${named ? '' : ' You can name a neighborhood instead.'}`) : other ? `This page is for ${CITY.name}.` : strange && !(close && from) ? strange : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !felt && !plain && !odd ? 'We could not tell which mood that is, so here is somewhere open.' : from && !hood && rough ? ROUGH : '';
-			const told = found && (await within(3000, telling));
+			const told = found || wants.spare ? await within(3000, telling) : null;
 			words = told || words;
 			if (mine !== turn || where() !== here) return;
 			const why = found && told?.reason(found, { ...wants, city: CITY.name, rough, has: new Set([...places.values()].map((p) => p.kind)) });
 			const says = found ? [lost, odd, order?.length && !found.mood && !plain && !asks.refused.length && `Nothing new that we would guess for that mood is open long enough ${hood ? `near ${the(close)}` : from ? 'near you' : 'right now'}.`, found.missing.length && isHoliday(new Date()) && 'It’s a holiday.', why || (lack && `Here is ${ONE[found.place.kind]}.`)].filter(Boolean).join(' ') : '';
 			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined, other: other && { name: other.name, href: rootOf(other) } } : null;
-			count = found && told && { place: found.place.id, says: told.how(found, CITY.name, wants), guess: found.mood, again: told.again(places.values(), found, { seed, minute, start: hood ? close : '' }, given, !!wish.trim()) };
+			count = found && told && { place: found.place.id, says: told.how(found, CITY.name, wants), guess: found.mood, again: told.again(places.values(), found, { seed, minute, start: hood ? close : '', spare: wants.spare }, given, !!wish.trim()), time: found.time && told.timed(found.time) };
 			// The word list may have come since, so only the first card says it did not.
 			if (typed.deaf) typed = { ...typed, deaf: false };
 			// Only when something they said no to is what is open.
 			picky = !found && asks.refused.length > 0 && !!deal(places.values(), new Date(), { ...wants, refused: [], kinds: asks.refused });
 			shut = found ? '' : (asks.borough ? inside(asks.borough.name) : '');
+			// More time is the nearest thing that helps. When no amount of it does, the minutes were not what left nothing.
+			const more = found || !wants.spare ? undefined : told?.roomier(places.values(), new Date(minute * 60_000), given);
+			tight = more === undefined ? null : { spare: wants.spare!, more };
 			reply = null;
 			// A card they were sent stays one step back. One they were dealt here does not.
 			replacing = view === 'card' && dealt.includes(at.get('go') ?? '');
@@ -585,6 +593,7 @@
 		mine = loadMine();
 		plans = loadPlans();
 		start = close = loadStart();
+		spare = loadSpare();
 		met = loadDealt();
 		looked = true;
 		draft = loadDraft();
@@ -684,6 +693,12 @@
 						<optgroup label="A neighborhood">{#each hoods.keys() as name (name)}<option>{name}</option>{/each}</optgroup>
 					</select>
 				</label>
+				<!-- Like the start: no name, no form, and only the choice is kept on this device. -->
+				<label class="from js">I have
+					<select value={spare} onchange={(e) => keepSpare((spare = +e.currentTarget.value))}>
+						{#each [0, ...SPARES] as n (n)}<option value={n}>{span(n)}</option>{/each}
+					</select>
+				</label>
 				<a class="link" href="{ROOT}?view=near" data-sveltekit-reset onclick={locate}>List places near me</a>
 				<!-- The link carries the start and nothing else: a neighborhood or the whole city, never where they are and never what they typed. -->
 				<button class="link js" onclick={async () => { location.hash = `roll=${(await import('#lib/how.ts')).freshRoll(hoods.has(start) ? start : '')}`; }}>Roll together</button>
@@ -720,9 +735,9 @@
 		<h1 tabindex="-1" data-focus>Saved</h1>
 	{:else if view === 'none'}
 		<div class="empty lost" role="alert">
-			<h1 tabindex="-1" data-focus>{awake ? `Nothing fit when you asked. Some places are ${isHoliday(now) ? 'usually ' : ''}open now.` : picky ? 'Nothing else is open right now, apart from what you said no to.' : shut && !isHoliday(now) ? `We know of nothing ${shut} that stays open long enough right now.` : isHoliday(now) ? 'It’s a holiday, so we can’t be sure what is open.' : 'We know of nothing that stays open long enough right now.'}</h1>
+			<h1 tabindex="-1" data-focus>{tight ? `Nothing open fits in your ${tight.spare} minutes, with the walk there and back.` : awake ? `Nothing fit when you asked. Some places are ${isHoliday(now) ? 'usually ' : ''}open now.` : picky ? 'Nothing else is open right now, apart from what you said no to.' : shut && !isHoliday(now) ? `We know of nothing ${shut} that stays open long enough right now.` : isHoliday(now) ? 'It’s a holiday, so we can’t be sure what is open.' : 'We know of nothing that stays open long enough right now.'}</h1>
 			<p>It’s {clock(cityTime(now).minute)} in {CITY.name}.</p>
-			<div class="row">{#if awake}<a class="pill" href={ROOT}>Start again</a>{/if}<a class={['pill', { white: awake }]} href="{ROOT}?view=map">Browse places anyway</a>{#if shut}<a class="pill white" href="{ROOT}?view=near">Try another area</a>{:else}<Cities />{/if}</div>
+			<div class="row">{#if tight}<button class="pill" onclick={() => { keepSpare((spare = tight!.more)); surprise(); }}>I have {span(tight.more)}</button>{#if close}<button class="pill white" onclick={() => surprise('')}>Anywhere in {CITY.name}</button>{/if}{:else if awake}<a class="pill" href={ROOT}>Start again</a>{/if}<a class={['pill', { white: awake || tight }]} href="{ROOT}?view=map">Browse places anyway</a>{#if shut}<a class="pill white" href="{ROOT}?view=near">Try another area</a>{:else}<Cities />{/if}</div>
 		</div>
 	{:else if view === 'map'}
 		<h1 class="sr" tabindex="-1" data-focus>Map</h1>
@@ -886,7 +901,8 @@
 	.home, .saved, .near:is(main) { padding: 18px var(--edge) 40px; }
 	.hero { display: grid; grid-template: 1fr auto / 1.15fr 1fr; gap: 22px 40px; }
 	.hero > :global(.wish) { grid-area: 1 / 2 / 3; }
-	.hero > .also { align-self: start; padding-bottom: 40px; }
+	/* One row has 40px of room under it. A second row, on a screen too narrow for both choices and both links, takes that room and does not push the moods down. */
+	.hero > .also { align-self: start; align-content: start; min-height: 84px; }
 	.hello { display: grid; align-content: end; justify-items: start; gap: 22px; }
 	/* Each sentence breaks at the same place, so the second reads as an answer to the first. */
 	.hello h1 { font-size: clamp(52px, 6.4vw, 104px); line-height: 0.98; letter-spacing: -0.04em; }
@@ -984,7 +1000,7 @@
 	footer .link { color: var(--ink); }
 	/* Tall enough for a finger, without moving the line. */
 	footer p a { display: inline-block; padding: 10px 0; margin: -10px 0; }
-	@media (max-width: 899px) { .hero { grid-template: none / minmax(0, 1fr); gap: 24px; } .hero > :global(.wish) { grid-area: auto; } .hero > .also { padding-bottom: 0; } }
+	@media (max-width: 899px) { .hero { grid-template: none / minmax(0, 1fr); gap: 24px; } .hero > :global(.wish) { grid-area: auto; } .hero > .also { min-height: 0; } }
 	/* Too narrow for the words, the button and the drawing side by side. */
 	@media (max-width: 799px) {
 		.empty:has(.art) { grid-template: none / minmax(0, 1fr); gap: 14px; }
