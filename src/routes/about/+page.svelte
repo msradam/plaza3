@@ -158,7 +158,8 @@
 	main { max-width: calc(68ch + 2 * var(--edge)); padding: 18px var(--edge) 64px; }
 	h1 { font-size: clamp(49px, 5.6vw, 78px); line-height: 0.95; letter-spacing: -0.04em; margin-bottom: 24px; }
 	.big { font-size: 24px; font-weight: 600; line-height: 1.25; }
-	h2 { margin-top: 36px; }
+	/* At this size a heading's first line sits on the same line as the text beside it. */
+	h2 { margin-top: 36px; font-size: 26px; }
 	nav { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 14px; font-size: 15px; }
 	/* A heading that was jumped to keeps a little air above it. */
 	[id] { scroll-margin-top: 18px; }
