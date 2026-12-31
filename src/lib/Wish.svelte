@@ -152,8 +152,8 @@
 <style>
 	.wish { display: grid; grid-template-rows: auto auto minmax(150px, 1fr) auto; min-height: 480px; padding: 24px 24px 20px; border-radius: var(--box); overflow: hidden; transition: background-color 220ms; }
 	/* No bright cover and no drawing beside the number. */
-	.heavy { background: var(--soft) !important; }
-	.heavy .art { visibility: hidden; }
+	.wish.heavy { grid-template-rows: auto auto auto auto; background: var(--soft) !important; }
+	.heavy .art { display: none; }
 	/* It shares its place with the button for speaking, which sits at the end of the row. */
 	label { grid-area: 1 / 1; font-weight: 700; }
 	/* On a narrow phone the question takes a second line sooner than run under the button. */
@@ -189,7 +189,8 @@
 	@media (scripting: none) { .go { grid-template-columns: 1fr; } [data-near] { display: none; } }
 	#wish-note, .plain { text-wrap: balance; font-size: 15px; font-weight: 550; text-align: center; }
 	@media (max-width: 599px) {
-		.wish { min-height: 372px; padding: 18px 18px 14px; }
+		/* The drawing gives up room here, so the button is on the first screen under a phone browser's own bars. */
+		.wish { grid-template-rows: auto auto minmax(100px, 1fr) auto; min-height: 322px; padding: 18px 18px 14px; }
 		textarea { width: calc(100% + 20px); margin-inline: -10px; padding-inline: 10px; }
 	}
 	@media (max-width: 374px) { .go .pill { padding-inline: 14px; } }

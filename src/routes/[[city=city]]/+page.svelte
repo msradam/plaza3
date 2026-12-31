@@ -772,6 +772,8 @@
 					</select>
 				</label>
 				</div>
+				<!-- "Where I am" asks the device, and this is where it was asked, so the answer is said here. -->
+				<div role="status">{#if start === 'me' && (finding === 'refused' || finding === 'failed')}<p class="quiet">{finding === 'refused' ? 'That is fine, you do not have to share it.' : 'We could not find where you are.'}</p>{/if}</div>
 				<div class="ways">
 				<a class="link" href="{ROOT}?view=near" data-sveltekit-reset onclick={locate}>List places near me</a>
 				<!-- The link carries the start and nothing else: a neighborhood or the whole city, never where they are and never what they typed. -->
@@ -787,7 +789,7 @@
 		{#if bare}{@render failure()}{/if}
 		<nav aria-label="Moods" data-sveltekit-reset="false" {@attach (row) => { row.scrollLeft = (row.querySelector<HTMLElement>('[aria-current]')?.offsetLeft ?? 0) - 99; }}>
 			<a href={ROOT} aria-current={mood ? undefined : 'true'} onclick={() => (wish = '')}>Anything</a>
-			{#each MOMENT_KEYS as m (m)}<a href="{ROOT}?moment={m}" aria-current={moment === m && !wish.trim() ? 'true' : undefined} onclick={() => (wish = '')}>{MOMENTS[m].wants}</a>{/each}
+			{#each MOMENT_KEYS as m (m)}<a href="{ROOT}?moment={m}" aria-current={mood === m ? 'true' : undefined} onclick={() => (wish = '')}>{MOMENTS[m].wants}</a>{/each}
 		</nav>
 		{#if fits.length}
 			<section class="fits" aria-labelledby="fits">
@@ -1002,8 +1004,11 @@
 	.hello h1 span { display: block; }
 	.saved > h1, .near > h1 { font-size: clamp(49px, 5.6vw, 78px); line-height: 0.95; letter-spacing: -0.04em; margin-bottom: 30px; }
 	.line, .quiet { text-wrap: pretty; }
-	.line { max-width: 25em; font-size: 21px; line-height: 1.3; }
+	/* On a phone the list of cities opens under the whole sentence, from its left edge, and not from the middle of a line. */
+	.line { position: relative; max-width: 25em; font-size: 21px; line-height: 1.3; }
 	.also { display: grid; gap: 6px; }
+	/* It stays in the page while it is empty, so that a screen reader hears it fill, and takes no room. */
+	.also [role='status']:empty { margin-top: -6px; }
 	.picks, .ways { display: flex; flex-wrap: wrap; align-items: center; }
 	.picks { gap: 8px; }
 	.ways { gap: 0 18px; }
@@ -1014,7 +1019,8 @@
 	.from select { appearance: none; field-sizing: content; justify-self: stretch; min-width: 0; max-width: calc(14em + 46px); margin: -26px -34px -7px -12px; padding: 26px 34px 7px 10px; text-indent: 2px; border: 0; border-radius: inherit; background: none; color: var(--ink); font-size: 17px; font-weight: 600; line-height: 22px; text-overflow: ellipsis; cursor: pointer; }
 	/* The same mark as beside the city's name, smaller. */
 	.from::after { content: ''; position: absolute; right: 14px; top: 50%; width: 7px; height: 7px; margin-top: -6px; border: solid var(--quiet); border-width: 0 2px 2px 0; rotate: 45deg; pointer-events: none; }
-	.other { margin-top: 28px; }
+	/* Under Saved: a line and the list of cities beside it. */
+	.other { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 28px; }
 	.quiet { color: var(--quiet); }
 	.quiet a { display: inline-block; padding: 10px 0; margin: -10px 0; }
 	.intro + .quiet { margin-bottom: 18px; }
@@ -1100,7 +1106,7 @@
 	footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; padding: 0 var(--edge) 28px; color: var(--quiet); }
 	footer .link { color: var(--ink); }
 	/* Tall enough for a finger, without moving the line. */
-	footer p a { display: inline-block; padding: 10px 0; margin: -10px 0; }
+	footer p a { display: inline-block; padding: 11px 0; margin: -11px 0; }
 	@media (max-width: 899px) { .hero { grid-template: none / minmax(0, 1fr); gap: 24px; } .hero > :global(.wish) { grid-area: auto; } .hero > .also { min-height: 0; } }
 	/* Too narrow for the words, the button and the drawing side by side. */
 	@media (max-width: 799px) {
@@ -1113,8 +1119,11 @@
 		.find, .strings { width: calc(100% - 32px); }
 		.hello { display: contents; }
 		.hello h1 { font-size: clamp(36px, 11.4vw, 52px); }
-		/* The choices fill the row between them, so it has no ragged end. */
-		.from { flex: 1 1 auto; }
+		/* The choices fill the row between them, so it has no ragged end. A little less room in each keeps the three on one row. */
+		.picks { gap: 6px; }
+		.from { flex: 1 1 auto; padding: 7px 28px 7px 10px; }
+		.from select { margin: -26px -28px -7px -10px; padding: 26px 28px 7px 8px; }
+		.from::after { right: 11px; }
 		.line { font-size: 17px; }
 		.hero { gap: 14px; }
 		.strings:not(:has(h2)) .link { font-size: 15px; }

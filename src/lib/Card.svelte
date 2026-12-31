@@ -185,7 +185,8 @@
 	/* It grows when they pick a time, and what they are about to press stays where it is. */
 	.pocket .step { align-self: start; }
 	h2 { margin-bottom: 6px; }
-	h2 a { text-decoration-thickness: 2px; text-underline-offset: 4px; }
+	/* Tall enough for a finger, without moving the name. */
+	h2 a { display: inline-block; padding: 7px 0; margin: -7px 0; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 	.step .pill { width: 100%; margin-top: 10px; }
 	h2 ~ a.pill:first-of-type { margin-top: 20px; }
 	/* The last card may have had "Try another place" right here, under a finger that is still tapping. */
@@ -199,7 +200,7 @@
 	.reach { margin-inline-end: 20px; }
 	.other { display: flex; width: fit-content; margin: 8px 0 6px; }
 	/* Tall enough for a finger, without moving the line. */
-	.door { display: inline-block; min-height: 0; padding: 10px 0; margin: -10px 0; }
+	.door { display: inline-block; min-height: 0; padding: 11px 0; margin: -11px 0; }
 	/* Three levels under the name: the line that says whether it is open, then where and what it is, then small print. */
 	.step > p { color: var(--quiet); }
 	.step > .open { margin-top: 4px; color: var(--ink); font-weight: 600; }
@@ -231,7 +232,7 @@
 	@media (max-width: 599px) {
 		.card { min-height: 100svh; margin: 0; padding: 16px 12px 12px; border-radius: 0; grid-template-rows: auto 1fr auto; }
 		/* "Try another place" stays on the screen under a long line. */
-		.say { grid-template-rows: auto auto auto minmax(110px, 1fr); }
+		.say { grid-template-rows: auto auto auto minmax(84px, 1fr); }
 		.step { padding: 20px; }
 		/* Each is a row of its own here, so nothing more is put between them. */
 		.prior, .reach { margin-top: 0; }

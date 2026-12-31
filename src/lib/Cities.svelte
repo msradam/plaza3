@@ -43,6 +43,13 @@
 	.inline[open] summary::after { margin-bottom: -2px; }
 	ul { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; width: max-content; max-width: calc(100vw - 16px); padding: 8px; border-radius: var(--inner); background: #fff; box-shadow: 0 6px 28px #1c143033; }
 	a { display: flex; align-items: center; min-height: 44px; padding: 4px 16px; border-radius: 99px; font-weight: 700; text-decoration: none; }
+	/* In a sentence on a phone the list hangs from the sentence, which starts at the edge of the screen. From the word itself it ran off the side of a narrow one. */
+	@media (max-width: 599px) {
+		.cities.inline { position: static; }
+		/* Two across and as wide as the page, so the open list ends above the main button and covers none of it. */
+		.inline ul { display: grid; grid-template-columns: 1fr 1fr; width: calc(100vw - 2 * var(--edge)); }
+		.inline a { padding-inline: 12px; text-wrap: balance; }
+	}
 	/* The button is on the right there, near the end of the screen, so the list opens up and to the left. */
 	@media (max-width: 599px) { .cities:not(.inline, :has(.map)) ul { inset: auto 0 calc(100% + 6px) auto; } }
 	/* On the narrowest ones it has wrapped to the left. */
