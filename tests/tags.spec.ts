@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { CITIES } from '../src/lib/city.ts';
 import { expect, fits, test } from './page.ts';
 
 /** A place's own page at a time of its own in New York, and the quiet lines under its name. The usual clock is a Monday afternoon, when no happy hour is on. */
@@ -38,4 +39,35 @@ test('the year a place opened, and an age that is not our guess', async ({ page 
 	const said = await lines(page, DJANGO, '2027-01-11T19:00');
 	await expect(said.nth(2)).toHaveText('18 and over');
 	await expect(page.getByText('May be 21')).toHaveCount(0);
+});
+test('a place says how we know it, and links to its own entry on the map', async ({ page }) => {
+	const fetched = new Date(`${CITIES[0].asof}T00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' });
+	// A node, a way and a relation, on a Thursday afternoon.
+	for (const [id, type, map, ours] of [
+		[WINNIES, 'node', 'its name, what kind of place it is, its street address, its hours, its happy hours, the youngest age it lets in, whether a wheelchair can get in, and its website.', 'such as “Open now”, is how we read the hours on the map.'],
+		['w284634190', 'way', 'its hours, whether a wheelchair can get in, wifi, and its website.', '“Tonight is its late night” is worked out from those hours'],
+		['r3606825', 'relation', 'that entry costs money', '“People have mentioned” is from those reviews too.']
+	]) {
+		await lines(page, id, '2027-01-14T14:00');
+		const line = page.getByText('How we know this place');
+		// By keyboard alone.
+		await line.focus();
+		await page.keyboard.press('Enter');
+		const panel = page.locator('details', { has: line });
+		for (const name of ['its entry on OpenStreetMap', 'correct the entry on OpenStreetMap']) await expect(panel.getByRole('link', { name })).toHaveAttribute('href', `https://www.openstreetmap.org/${type}/${id.slice(1)}`);
+		await expect(panel).toContainText(`We fetched our copy on ${fetched}.`);
+		await expect(panel).toContainText(map);
+		await expect(panel).toContainText(ours);
+		await expect(panel).toContainText('We cannot say when a correction would show here.');
+		await expect(panel).not.toContainText('May be 21');
+		expect(await fits(page)).toBe(true);
+	}
+});
+test('a guess on the page is called a guess, and old hours are called old', async ({ page }) => {
+	// Nobody has touched this bar's entry since 2019, and it gives no age.
+	await lines(page, 'n6709864873', '2027-01-12T17:00');
+	await page.getByText('How we know this place').click();
+	const panel = page.locator('details', { has: page.getByText('How we know this place') });
+	await expect(panel).toContainText('The map shows no check of those hours in two years, so we say how old they are and “probably”.');
+	await expect(panel).toContainText('“May be 21 and over” is a guess, because the map does not say.');
 });

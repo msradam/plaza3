@@ -1,6 +1,6 @@
 import cities from './cities.json' with { type: 'json' };
 
-export type City = { slug: string; name: string; zone: string; frame: [[number, number], [number, number]]; places: number };
+export type City = { slug: string; name: string; zone: string; frame: [[number, number], [number, number]]; places: number; /** The day our copy of the map was fetched, as the map's answer dates itself: "2026-12-26". */ asof: string };
 /** Written by scripts/places.py. The first one is at `/`, and the others at `/la` and so on. */
 export const CITIES = cities as unknown as City[];
 export const rootOf = (c: City): string => (c === CITIES[0] ? '/' : `/${c.slug}`);

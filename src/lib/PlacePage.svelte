@@ -97,6 +97,7 @@
 		</div>
 	</div>
 	<div class="rule">
+		{#await import('./Known.svelte') then { default: Known }}<Known {place} {now} {line} {head} />{:catch}<!-- The page says all it has to without it. -->{/await}
 		{#await import('./Ask.svelte') then { default: Ask }}
 			{#if story}{#key story.id}<Ask about="story" id={story.id} waiting={mine} summary="Ask us to remove this" />{/key}{/if}
 			<Ask about="place" id={place.id} summary="Something wrong with this place?">
