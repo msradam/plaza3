@@ -353,10 +353,18 @@
 		plans = [...plans.filter((p) => p.id !== card.id), { where: { name, street, area, hours, at }, id: card.id, place: place.id, text: card.text, story: card.story, at: Date.now() }];
 		planKept = keepPlans(plans);
 	}
-	function change(plan: Plan, to: Partial<Plan>) {
+	function change(plan: Pick<Plan, 'id'>, to: Partial<Plan>) {
 		plans = plans.map((p) => (p.id === plan.id ? { ...p, ...to } : p));
 		keepPlans(plans);
 	}
+	// A plan that came over from a wider screen by its QR code. Only its time is in the address, after the #, which is never sent. The words are this card's own.
+	$effect(() => {
+		const on = /^#plan=(\w*)/.exec(page.url.hash)?.[1];
+		if (!looked || on === undefined || !card || !place) return;
+		untrack(() => { take(); change(card, { on: parseInt(on, 36) * 60_000 || undefined }); });
+		replacing = true;
+		goto(`${card.href}&card=1`, { replaceState: true });
+	});
 	/** Another tab, or another city before Back, may have changed what is kept. */
 	const recall = () => { plans = loadPlans(); saved = loadSaved(); mine = loadMine(); met = loadDealt(); };
 	const GONE = 'That plan is gone';
@@ -833,7 +841,7 @@
 				far={howFar(place)}
 				reach={card.story || at.has('card') || shared ? undefined : close && (hoods.has(close) || (me && !away)) ? { says: `Anywhere in ${CITY.name}`, go: () => surprise('') } : hoods.has(start) ? { says: `Somewhere near ${the(start)}`, go: () => surprise(start) } : { says: 'Somewhere closer to me', go: () => surprise('me') }}
 				prior={newest?.place === place.id ? passed.at(-1)?.name : undefined} onprior={revisit}
-				planned={plans.some((p) => p.id === card.id)} on={plans.find((p) => p.id === card.id)?.on} onpick={(on) => { const plan = plans.find((p) => p.id === card.id); if (plan) change(plan, { on }); }} got={plans.some((p) => p.id === card.id && +now - p.at < 5 * 60_000)} town={dealt.includes(place.id) ? '' : town()} back={card.story ? `${ROOT}?story=${card.story}` : ROOT} card={`${card.href}&card=1`} href={card.href}
+				planned={plans.some((p) => p.id === card.id)} on={plans.find((p) => p.id === card.id)?.on} onpick={(on) => { const plan = plans.find((p) => p.id === card.id); if (plan) change(plan, { on }); }} got={plans.some((p) => p.id === card.id && +now - p.at < 5 * 60_000)} town={dealt.includes(place.id) ? '' : town()} back={card.story ? `${ROOT}?story=${card.story}` : ROOT} card={`${card.href}&card=1`} href={card.href} tail={shared ? `#roll=${roll}` : ''}
 				onback={back} onplan={take} onfinish={() => finish(card.id)} again={shared ? 'Roll again' : undefined} onanother={() => (shared ? rollOn(1) : surprise())} onshare={() => share(card.href + (shared ? `#roll=${roll}` : ''), `${card.text} ${place.name}`, place.name)}
 			/>
 		{/key}

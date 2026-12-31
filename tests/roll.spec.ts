@@ -1,5 +1,6 @@
 import type { Browser, Page } from '@playwright/test';
 import { AFTERNOON, expect, look, open, test } from './page.ts';
+import { unqr } from './unqr.ts';
 
 /** Another device: its own storage, and a clock that reads some minutes later. */
 async function other(browser: Browser, minutes: number, sent: string[] = []): Promise<Page> {
@@ -15,6 +16,12 @@ async function card(page: Page): Promise<string> {
 	return [await page.locator('.step h2').innerText(), await page.locator('main h1').innerText(), ...(await page.locator('.steps, .again').allTextContents())].join('\n');
 }
 const roll = (page: Page) => page.getByRole('button', { name: 'Roll', exact: true });
+/** What the QR code on the page says, read from the squares it is drawn with and not from a picture of them. */
+async function scan(page: Page): Promise<string> {
+	const svg = page.locator('.qr svg'), n = Number((await svg.getAttribute('viewBox'))!.split(' ')[2]) - 8, m = Array.from({ length: n }, () => Array<boolean>(n).fill(false));
+	for (const [, x, y] of (await svg.locator('path').getAttribute('d'))!.matchAll(/M(\d+) (\d+)h1v1h-1z/g)) m[+y - 4][+x - 4] = true;
+	return unqr(m);
+}
 
 test('a first deal says how to run it again, and the next says what else had a part', async ({ page }) => {
 	await open(page);
@@ -105,4 +112,69 @@ test('a roll link is over after half an hour, and a fresh one takes its place', 
 	await expect(page).toHaveURL(/#roll=[0-9a-z]+\.[0-9a-z]+\.0\.$/);
 	await expect(page.locator('div.roll')).toContainText('It starts from all of New York');
 	await late.context().close();
+});
+test('a card on a wide screen opens on a phone from its QR code, with the plan made there and the time picked', async ({ page, browser }) => {
+	const sent: string[] = [];
+	page.on('request', (r) => sent.push(r.url()));
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await open(page);
+	await page.getByRole('button', { name: 'Surprise me', exact: true }).click();
+	const phone = page.locator('.phone button'), name = await page.locator('.step h2').innerText(), text = await page.locator('main h1').innerText();
+	// Nothing that draws the code is fetched until it is asked for.
+	await look(page);
+	const before = sent.length;
+	// By keyboard: it is the next stop after Back, Enter opens it, and Escape shuts it and stays on the card.
+	await page.locator('.top a').first().focus();
+	await page.keyboard.press('Tab');
+	await expect(phone).toBeFocused();
+	await expect(phone).toHaveText('Open on your phone');
+	await expect(phone).toHaveAttribute('aria-expanded', 'false');
+	await page.keyboard.press('Enter');
+	await expect(page.locator('.qr svg')).toHaveAccessibleName('QR code for the link below');
+	expect(sent.slice(before).filter((u) => u.endsWith('.js')).length).toBeGreaterThan(0);
+	const link = await scan(page);
+	expect(link).toBe(page.url());
+	// The same link in words, for anybody who cannot point a camera at it.
+	await expect(page.locator('.qr a')).toHaveText(link);
+	await expect(page.locator('.qr a')).toHaveAttribute('href', link);
+	await page.keyboard.press('Escape');
+	await expect(page.locator('.qr')).toHaveCount(0);
+	await expect(phone).toHaveAttribute('aria-expanded', 'false');
+	await expect(phone).toBeFocused();
+	expect(page.url()).toBe(link);
+
+	// A phone that has never been here opens what the code says.
+	const theirs = await other(browser, 1, sent);
+	await theirs.goto(link);
+	await expect(theirs.locator('.step h2')).toHaveText(name);
+	await expect(theirs.locator('main h1')).toHaveText(text);
+	// A phone is the phone already, so it is offered no code and fetches none.
+	await expect(theirs.locator('.phone')).toBeHidden();
+	await page.setViewportSize({ width: 899, height: 720 });
+	await expect(phone).toBeHidden();
+	await page.setViewportSize({ width: 1280, height: 720 });
+
+	// With a plan and a time, the code carries the time after the #, and the phone has the same plan.
+	await page.getByRole('link', { name: 'Take this with me' }).click();
+	await expect(page).toHaveURL(/card=1$/);
+	await page.getByRole('button', { name: 'Another day' }).click();
+	const coming = page.waitForEvent('download'), said = page.locator('.when [role=status]'), day = /^[A-Z][^.]*\d [ap]m/;
+	await page.locator('.times button').first().click();
+	await coming;
+	await expect(said).toHaveText(day);
+	const picked = day.exec(await said.innerText())![0], plans = () => JSON.parse(localStorage.getItem('third-plaza:plans')!).map((p: { at: number }) => ({ ...p, at: 0 }));
+	await phone.click();
+	const planned = await scan(page);
+	expect(planned).toMatch(new RegExp(`^${link.replace(/[?]/g, '\\?')}#plan=[0-9a-z]+$`));
+	const mark = sent.length;
+	await theirs.goto(planned);
+	await expect(theirs).toHaveURL(/&card=1$/);
+	await expect(theirs.locator('.plan')).toHaveText('Got it. Your little plan');
+	await expect(theirs.locator('main h1')).toHaveText(text);
+	await expect(theirs.locator('.when [role=status]')).toContainText(`You picked ${picked}.`);
+	// All of it but when it was taken, which is each device's own.
+	expect(await theirs.evaluate(plans)).toEqual(await page.evaluate(plans));
+	// The time went to no server, and the # is gone from the address once it is read.
+	expect(sent.slice(mark).filter((u) => u.includes('plan=') || u.includes(planned.split('=').pop()!))).toEqual([]);
+	await theirs.context().close();
 });
