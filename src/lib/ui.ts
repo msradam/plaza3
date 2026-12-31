@@ -326,6 +326,8 @@ export type Dealt = {
 	rested?: Kind; unmet?: number;
 };
 
+/** Numbers from 0 up to 1 that are the same every time for the same seed (this one is called mulberry32), so that a draw can be run again. */
+export const seeded = (seed: number) => (): number => { let t = (seed = (seed + 0x6d2b79f5) | 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };
 /** One place that is surely open for a while, and something to try there. Null when no place is. What they refused is never dealt. */
 export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused = [], areas = [], avoid = [], borough, things = [], without = [], mood, order, from, not = [], seen = [], tried = [], random = Math.random }: Want = {}): Dealt | null {
 	const centers = areas.length ? areas.map(([name, lng, lat]) => ({ name, at: [lng, lat] as [number, number] })) : from ? [{ name: undefined, at: from }] : [];

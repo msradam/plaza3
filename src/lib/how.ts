@@ -1,8 +1,10 @@
 // Loaded with the first card, since the first page has no use for it.
-import type { Kind } from './data.ts';
+import { CITY, ROOT } from './city.ts';
+import type { Area, Kind, Place } from './data.ts';
 import { MOMENTS } from './moments.ts';
+import { cityTime, clock } from './opening.ts';
 import { called } from './things.ts';
-import { either, inside, MANY, ONE, the, type Dealt, type Step, type Want, moodless } from './ui.ts';
+import { deal, either, inside, MANY, middles, ONE, seeded, the, type Dealt, type Step, type Want, moodless } from './ui.ts';
 
 /** How a place was picked, in counts, one step to a line: "1,680 places in New York. 912 open long enough. One drawn." */
 export function how({ steps, rested, unmet }: Pick<Dealt, 'steps' | 'rested' | 'unmet'>, city: string, { mood, areas = [] }: Pick<Want, 'mood' | 'areas'> = {}): string {
@@ -50,4 +52,69 @@ export function reason({ place, kind, mood, area, far, missing, spent, things, l
 	const seen = things.map((k) => (k === 'yard' && !place.out && !place.has?.includes(k) ? 'roof' : k)).filter((k) => place.has?.includes(k)), onMap = things.filter((k) => k !== 'games' && k !== 'comics' && k !== 'brew' && !(k === 'free' && place.fee !== 'no') && !place.has?.includes(k) && !(k === 'yard' && !place.out));
 	const there = [things.includes('free') && place.kind === 'library' && 'Anybody can walk into a library for free.', seen.length && `People have mentioned ${called(seen)}.`, onMap.length && `The map lists ${called(onMap.map((k) => (k === 'yard' ? 'out' : k)))}.`];
 	return [...sorry, main && `${main[0].toUpperCase()}${main.slice(1)}${missing.length ? ' instead' : ''}.`, ...there, guess, dark].filter(Boolean).join(' ');
+}
+
+/** What it takes to deal a card again anywhere: a seed, the minute it was dealt at, counted from 1970, and where it starts, which is nothing for the whole city or the name of a neighborhood. `rolls` is how many times it was rolled on from the first card. */
+export type Draw = { seed: number; minute: number; start: string; rolls?: number };
+/** A neighborhood to start from, measured from the middle of its places as the front page does. */
+export const hood = (list: Place[], start: string): Area[] => { const at = middles(list).get(start); return at ? [[start, ...at]] : []; };
+/** The rolls so far from the last link, so that rolling on deals one card and not all of them again. */
+let chain: { key: string; seed: number; cards: (Dealt | null)[] } | undefined;
+/** The same card for the same draw, wherever it is run. Each roll after the first gets its seed from the one before and leaves out what those dealt, so phones that roll on stay in step without a word to each other. */
+export function redeal(places: Iterable<Place>, { seed, minute, start, rolls = 0 }: Draw): Dealt | null {
+	const list = [...places], areas = hood(list, start), key = `${seed} ${minute} ${start} ${list.length}`;
+	if (chain?.key !== key) chain = { key, seed, cards: [] };
+	const { cards } = chain;
+	while (cards.length <= rolls && cards.at(-1) !== null) {
+		cards.push(deal(list, new Date(minute * 60_000), { areas, not: cards.map((c) => c!.place.id), tried: cards.map((c) => c!.name), random: seeded(chain.seed) }));
+		chain.seed = (seeded(chain.seed)() * 2 ** 32) >>> 0;
+	}
+	return cards[rolls] ?? null;
+}
+/** The newest month in which the map entry of any place was changed or checked: "December 2026". The file has no date of its own, and this is the latest thing in it. */
+export function upTo(places: Iterable<Place>): string {
+	let m = '';
+	for (const { edited = '', checked = '' } of places) m = [m, edited, checked].sort()[2];
+	return m && new Date(`${m}-15`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+}
+/** What anybody needs to deal the same card, in words. scripts/redeal.ts takes the seed, the minute and the start. */
+function proof(list: Place[], { seed, minute, start, rolls }: Draw): string {
+	const at = new Date(minute * 60_000), { date, minute: m } = cityTime(at);
+	return `Seed ${seed.toString(36)}${rolls ? `, rolled on ${rolls} ${rolls === 1 ? 'time' : 'times'}` : ''}.\nMinute ${at.toISOString().slice(0, 16)}Z, which was ${clock(m)} on ${new Date(date).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' })} in ${CITY.name}.\nStarted from ${start ? the(start) : `all of ${CITY.name}`}.\nPlaces file with map changes up to ${upTo(list)}.`;
+}
+/** The end of "How this was picked": what it takes to run the draw again, or what else had a part in it, so that nobody can. `given` is all the deal was given, and `typed` says that there were words in the box. Whether it can be run again is found by running it. */
+export function again(places: Iterable<Place>, found: Dealt, draw: Draw, given: Want, typed: boolean): string {
+	const list = [...places], like = (to: Dealt | null) => !!to && to.place.id === found.place.id && to.name === found.name && how(to, '') === how(found, '');
+	if (like(redeal(list, draw))) return `Anybody can run this draw again and get the same place and the same counts.\n${proof(list, draw)}`;
+	const { kinds = [], refused = [], avoid = [], things = [], without = [], borough, areas = [], mood, from } = given;
+	const asked = kinds.length + refused.length + avoid.length + things.length + without.length > 0 || !!borough || (areas.length > 0 && areas[0][0] !== draw.start);
+	const kept = [from && !areas.length && 'where you are', typed && (asked || mood) && 'the words you typed', !typed && mood && 'the mood you chose', !like(deal(list, new Date(draw.minute * 60_000), { ...given, not: [], seen: [], tried: [], random: seeded(draw.seed) })) && 'the places this device was dealt before'].filter(Boolean);
+	return kept.length ? `Nobody else can run this draw again. It also went by ${kept.join(', ').replace(/, ([^,]*)$/, ' and $1')}. We leave ${kept.length > 1 ? 'those' : 'that'} out of any code, so this draw has none.` : '';
+}
+
+/** A roll link is good for this many minutes. A place is dealt only with 45 minutes or more left at the link's minute, so one from a link this old is still open for a quarter of an hour. Forty rolls is as far as one link goes. */
+export const FRESH = 30, MOST = 40;
+/** What follows "#roll=" in a link: the seed and the minute it was made, both in base 36, the rolls so far, and the start. Null when it is not whole. */
+export function readRoll(code: string): Required<Draw> | null {
+	const [, seed, minute, rolls, start] = /^([0-9a-z]{1,7})\.([0-9a-z]{1,6})\.(\d\d?)\.(.*)$/.exec(code) ?? [];
+	try { return seed && parseInt(seed, 36) < 2 ** 32 ? { seed: parseInt(seed, 36), minute: parseInt(minute, 36), rolls: +rolls, start: decodeURIComponent(start) } : null; } catch { return null; }
+}
+export const writeRoll = ({ seed, minute, start, rolls = 0 }: Draw): string => `${seed.toString(36)}.${minute.toString(36)}.${rolls}.${encodeURIComponent(start)}`;
+/** A new roll from a start, for a link to send. The seed is made here and nowhere else. */
+export const freshRoll = (start: string, now = Date.now()): string => writeRoll({ seed: crypto.getRandomValues(new Uint32Array(1))[0], minute: Math.floor(now / 60_000), start });
+/** Whether a roll is too old to deal from, or has been rolled as far as it goes. A clock may be a few minutes off, so a link from a little ahead is fine. */
+export const over = ({ minute, rolls = 0 }: Draw, now: number): boolean => { const age = now / 60_000 - minute; return age > FRESH || age < -10 || rolls >= MOST; };
+/** The card of a roll link, the same on every phone, or the one `more` rolls after it: its address, what it says of itself and how it was picked. The deal goes by the minute in the link and not by this phone's clock, so pressing a few minutes apart changes nothing. Null when the link is not whole, is over, or finds nothing open. */
+export function rolled(places: Iterable<Place>, code: string, more = 0, now = Date.now()) {
+	const list = [...places], was = readRoll(code), draw = was && { ...was, rolls: was.rolls + more };
+	// The fortieth roll is still a card. Only the one after it is over.
+	if (!draw || over({ ...draw, rolls: draw.rolls - 1 }, now) || (draw.start && !hood(list, draw.start).length)) return null;
+	const found = redeal(list, draw);
+	if (!found) return null;
+	const roll = writeRoll(draw), place = found.place.id;
+	return {
+		href: `${ROOT}?go=${place}&try=${found.name}#roll=${roll}`,
+		because: { place, says: `Rolled together at ${clock(cityTime(new Date(draw.minute * 60_000)).minute)}. Everybody with the link gets this card.`, roll },
+		count: { place, says: how(found, CITY.name, { areas: hood(list, draw.start) }), guess: false, again: `Anybody with the link gets the same place and the same counts.\n${proof(list, draw)}` }
+	};
 }
