@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { admits, fact } from './fact.ts';
 	import { ROOT } from './city.ts';
-	import type { Place } from './data.ts';
+	import { within, type Place } from './data.ts';
 	import { doors, hoursOf } from './opening.ts';
 	import Art from './Art.svelte';
 	import Die from './Die.svelte';
@@ -60,13 +60,15 @@
 		onelse?: () => void;
 		/** What the draw gave to try, when that has been swapped since. */
 		drew?: string;
+		/** Goes to the nearest open place, for when this door is shut, and says whether there was one. With `true` it only says. */
+		onspare: (ask?: boolean) => Promise<boolean>;
 		/** What the button for another card says, when it is not "Try another place". */
 		again?: string;
 		onshare: () => Promise<boolean>;
 	};
-	let { place, text, label, by, seed, tint, rolled, pocket, town, how, other, far, reach, prior, onprior, planned, on, onpick, got, kept, now, back, card, href, tail = '', onback, onplan, onfinish, onanother, onelse, drew, again = 'Try another place', onshare }: Props = $props();
+	let { place, text, label, by, seed, tint, rolled, pocket, town, how, other, far, reach, prior, onprior, planned, on, onpick, got, kept, now, back, card, href, tail = '', onback, onplan, onfinish, onanother, onelse, drew, onspare, again = 'Try another place', onshare }: Props = $props();
 	const { paint, drawing } = $derived(look(place.kind, seed, tint));
-	const open = $derived(doors(place, now).open);
+	const open = $derived(doors(place, now).open), hours = $derived(hoursOf(place, now));
 	/** Where to look, when the sight close by is what this is about. */
 	const spot = $derived(seed.startsWith('near-') ? way(place) : null);
 	const address = $derived([place.street, place.area].filter(Boolean).join(', '));
@@ -76,6 +78,10 @@
 	/** True while "Open on your phone" is open. The code that draws it is fetched the first time. */
 	let phone = $state(false);
 	/** How many places were left after each step of this deal, and the one drawn, as "How this was picked" says them. */
+	/** What is known of a spare. "lone" once nothing close by is open and nobody has pressed, so the link is not offered. "asked" once they press, and "none" when nothing was open: then the link stays under their finger, with the answer beside it. */
+	let spare = $state('');
+	// Asked again when the places arrive, since the answer goes by them. Known too late, the link would go from under a finger. Then it stays, and answers when pressed.
+	$effect(() => { within(700, onspare(true)).then((any) => { if (any === false) spare ||= 'lone'; }); });
 	const counts = $derived(how?.says.match(/^(?:[\d,]+|One drawn)/gm) ?? []);
 </script>
 
@@ -104,7 +110,7 @@
 		<p>{[pocket ? address || about(place) : about(place), town].filter(Boolean).join(', ')}</p>
 		<!-- A neighborhood's name helps only those who know the city. One line for the street and the way there keeps the buttons on a phone's screen. -->
 		{#if (place.street && !pocket) || far}<p>{[!pocket && place.street, far].filter(Boolean).join('. ')}</p>{/if}
-		<p>{hoursOf(place, now)}</p>
+		<p>{hours}{#if spare !== 'lone'}{hours.endsWith('.') ? ' ' : '. '}<button class="link door js" onclick={async () => { spare = 'asked'; if (!(await onspare())) spare = 'none'; }}>If the door is shut</button>{/if} <span role="status">{#if spare === 'none'}Nothing close by is open now.{/if}</span></p>
 		{#if fact(place, now)}<p>{fact(place, now)}</p>{/if}
 		{#if admits(place, heads(place))}<p>{admits(place, heads(place)).replace(/\.$/, '')}</p>{/if}
 		{#if place.has}<p class="told">{mentioned(place, place.has.filter((k) => THINGS[k]?.try === text))}</p>{/if}
@@ -178,6 +184,8 @@
 	/* Two links side by side read as one without room between them. */
 	.reach { margin-inline-end: 20px; }
 	.other { display: flex; width: fit-content; margin: 8px 0 6px; }
+	/* Tall enough for a finger, without moving the line. */
+	.door { display: inline-block; min-height: 0; padding: 10px 0; margin: -10px 0; }
 	.told { margin-top: 10px; }
 	.easy { margin-top: 16px; font-weight: 600; }
 	details { margin-top: 8px; }
