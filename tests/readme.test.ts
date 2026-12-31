@@ -16,3 +16,8 @@ test('the evidence folder names no account, resource or address', () => {
 		assert.doesNotMatch(said, /arn:|(?<!\d)\d{12}(?!\d)|[\w.+-]+@[\w-]+\.\w/, name);
 	}
 });
+
+test('the README counts the loosened rules as the evidence does', () => {
+	const made = /^generated\s+(\d+)/m.exec(readFileSync('docs/evidence/loosened.txt', 'utf8'))![1];
+	assert.match(readFileSync('README.md', 'utf8'), new RegExp(`\\(${made} ways\\)`));
+});

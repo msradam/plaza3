@@ -16,11 +16,11 @@ export default defineConfig({
 	timeout: 40_000,
 	use: { baseURL: 'http://localhost:4317', trace: 'retain-on-failure' },
 	projects: [
-		{ name: 'chromium', testMatch: ['app.spec.ts', 'axe.spec.ts', 'map3d.spec.ts', 'near.spec.ts', 'offline.spec.ts', 'same.spec.ts', 'show.spec.ts', 'when.spec.ts', 'words.spec.ts'], use: { ...devices['Desktop Chrome'], ...gl } },
-		{ name: 'chromium phone', testMatch: ['app.spec.ts', 'axe.spec.ts', 'map3d.spec.ts', 'near.spec.ts', 'show.spec.ts', 'when.spec.ts', 'words.spec.ts'], use: { ...devices['Desktop Chrome'], ...gl, ...phone } },
+		{ name: 'chromium', testMatch: ['app.spec.ts', 'axe.spec.ts', 'map3d.spec.ts', 'hear.spec.ts', 'near.spec.ts', 'offline.spec.ts', 'roll.spec.ts', 'same.spec.ts', 'show.spec.ts', 'tags.spec.ts', 'when.spec.ts', 'words.spec.ts'], use: { ...devices['Desktop Chrome'], ...gl } },
+		{ name: 'chromium phone', testMatch: ['app.spec.ts', 'axe.spec.ts', 'map3d.spec.ts', 'hear.spec.ts', 'near.spec.ts', 'roll.spec.ts', 'show.spec.ts', 'tags.spec.ts', 'when.spec.ts', 'words.spec.ts'], use: { ...devices['Desktop Chrome'], ...gl, ...phone } },
 		{ name: 'webkit phone', testMatch: ['app.spec.ts', 'offline.spec.ts', 'show.spec.ts', 'when.spec.ts'], use: { ...devices['Desktop Safari'], ...phone } },
 		{ name: 'bundle', testMatch: 'bundle.spec.ts' },
-		{ name: 'receipt', testMatch: 'receipt.spec.ts', use: { ...devices['Desktop Chrome'], ...gl } },
+		{ name: 'receipt', testMatch: ['proof.spec.ts', 'receipt.spec.ts'], use: { ...devices['Desktop Chrome'], ...gl } },
 		{ name: 'firefox', testMatch: 'app.spec.ts', use: devices['Desktop Firefox'] },
 		// These change how the stand-in behaves for everybody, so they wait until nobody else is using it.
 		{ name: 'outage', testMatch: 'outage.spec.ts', dependencies: ['chromium', 'chromium phone', 'webkit phone', 'firefox', 'bundle', 'receipt'], use: { ...devices['Desktop Chrome'], ...gl, ...phone } }

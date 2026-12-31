@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { admits, fact } from './fact.ts';
 	import { ROOT } from './city.ts';
 	import type { Place } from './data.ts';
 	import { doors, hoursOf } from './opening.ts';
@@ -100,7 +101,8 @@
 		<!-- A neighborhood's name helps only those who know the city. One line for the street and the way there keeps the buttons on a phone's screen. -->
 		{#if (place.street && !pocket) || far}<p>{[!pocket && place.street, far].filter(Boolean).join('. ')}</p>{/if}
 		<p>{hoursOf(place, now)}</p>
-		{#if heads(place)}<p>{heads(place).replace(/\.$/, '')}</p>{/if}
+		{#if fact(place, now)}<p>{fact(place, now)}</p>{/if}
+		{#if admits(place, heads(place))}<p>{admits(place, heads(place)).replace(/\.$/, '')}</p>{/if}
 		{#if place.has}<p class="told">{mentioned(place, place.has.filter((k) => THINGS[k]?.try === text))}</p>{/if}
 		{#if pocket}
 			<a class={['pill', { soft: open === false }]} href={directions(place)} target="_blank" rel="noopener" onclick={() => { if (!planned) onplan(); }}>Get directions</a>

@@ -28,13 +28,15 @@ test('without the mood files a place is still dealt, and no mood is claimed', as
 	await open(page);
 	expect(await wish(page, 'laughing with friends')).toBe('The moods did not load, so this is a guess in the dark.');
 });
+/** The script that holds the word model, told by the name of one of its parts, however the build writes it down. */
+const LIST = /"spread"|spread:\[|\bas spread\b/;
 test('without the word list a place is still dealt', async ({ page }) => {
-	await page.route(/immutable.*\.js/, async (r) => { const got = await r.fetch(); return (await got.text()).includes('"spread"') || (await got.text()).includes('spread:[') ? r.abort() : r.fulfill({ response: got }); });
+	await page.route(/immutable.*\.js/, async (r) => { const got = await r.fetch(); return LIST.test(await got.text()) ? r.abort() : r.fulfill({ response: got }); });
 	await open(page);
 	expect(await wish(page, 'coffee in Harlem')).toBe('A cafe in Harlem.');
 });
 test('a word list that never comes does not hold the button', async ({ page }) => {
-	await page.route(/immutable.*\.js/, async (r) => { const got = await r.fetch(), text = await got.text(); if (!/"spread"|spread:\[/.test(text)) await r.fulfill({ response: got, body: text }); });
+	await page.route(/immutable.*\.js/, async (r) => { const got = await r.fetch(), text = await got.text(); if (!LIST.test(text)) await r.fulfill({ response: got, body: text }); });
 	await open(page);
 	await page.getByLabel(BOX).fill('I want to laugh');
 	await page.locator('form.wish button.pill:not(.white)').click();

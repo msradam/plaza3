@@ -8,6 +8,7 @@ Output we kept from the real app, so the claims in the main README can be checke
 | [`migrations-production.txt`](migrations-production.txt) | Production has all nine migrations applied and none waiting | December 31, 2026 |
 | [`migrations-preview.txt`](migrations-preview.txt) | The preview has the same nine. Each one ran there first | December 31, 2026 |
 | [`db-lint-production.txt`](db-lint-production.txt) | Amplify's own check of the production database's tables and access rules found nothing. It skipped the checks of functions, which need an extension that is not installed | December 31, 2026 |
+| [`loosened.txt`](loosened.txt) | Every rule in the database loosened by machine in a throwaway copy: 58 generated, 49 caught, 9 that change nothing a visitor can reach, none missed | December 31, 2026 |
 | [`integrations.txt`](integrations.txt) | The app has one integration, a single Bedrock model | December 31, 2026 |
 | [`usage.txt`](usage.txt) | December's use of the free plan: 7.79 of 100 database hours, 0.044 of 5 server CPU hours, 1,355 pages made, no server errors | December 31, 2026 |
 | [`mood-model-table.txt`](mood-model-table.txt) | The mood model table in the README, recounted for each of the eight moods. The last line of each block is the number in the README | December 31, 2026 |

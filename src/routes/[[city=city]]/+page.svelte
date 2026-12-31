@@ -22,7 +22,6 @@
 	import PlacePage from '#lib/PlacePage.svelte';
 	import PlaceSearch from '#lib/PlaceSearch.svelte';
 	import Rows, { type Row } from '#lib/Rows.svelte';
-	import Tell from '#lib/Tell.svelte';
 	import Wish from '#lib/Wish.svelte';
 	import type { PageProps } from './$types';
 
@@ -828,7 +827,8 @@
 		{#await import('#lib/Roll.svelte') then { default: Roll }}<Roll code={roll} {places} {now} onroll={() => rollOn()} onshare={() => share(`${ROOT}#roll=${roll}`, 'Roll with me. We get the same place.', 'plaza³')} />{/await}
 	{:else if view === 'tell' && (left || !lost)}
 		{#key `${first?.id} ${at.get('leave')}`}
-			<Tell {first} {areas} {places} was={was ? places.get(was)?.name : undefined} bind:draft none={storiesDone && !faults.includes(NO_NOTES) && around.every((s) => s.example)} {left} {kept} {now} storyHref={hrefOf} onback={back} {onleft} {onheld} out={approved.some((s) => s.id === left?.id)} />
+			<!-- The form came with the page's data. A change of address that loaded nothing fetches it here. -->
+			{#await data.Tell ?? import('#lib/Tell.svelte').then((m) => m.default) then Tell}<Tell {first} {areas} {places} was={was ? places.get(was)?.name : undefined} bind:draft none={storiesDone && !faults.includes(NO_NOTES) && around.every((s) => s.example)} {left} {kept} {now} storyHref={hrefOf} onback={back} {onleft} {onheld} out={approved.some((s) => s.id === left?.id)} />{/await}
 		{/key}
 	{:else if view === 'card' && place && card}
 		<!-- A translator puts its own words in place of ours, and those stay until the whole card is drawn again. -->
