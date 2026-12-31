@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import raw from './words.json' with { type: 'json' };
+import list from './neighbors.json' with { type: 'json' };
 import { ask, lean, picked, reading, strongest } from './read.ts';
 import { CALM, only, settle, suited, type Lean, type Words } from './mood.ts';
 import { grave } from './grave.ts';
@@ -38,6 +39,33 @@ test('the words that moved a reading most come first, each with its mood', () =>
 	assert.deepEqual(says('lonely'), ['lonely to relationship_initiation']);
 	// A kind of place is not a mood, and neither is a word nobody knows: `lean` is null for both, so nothing moved it.
 	for (const text of ['coffee', 'qwxz zzz', '']) assert.deepEqual([lean(text, words), says(text)], [null, []], text);
+});
+test('a word the model never learned is read as its neighbor, and says so', () => {
+	const w: Words = { keys: ['equalizer', 'playful_mood'], spread: [0.1, 0.2], words: { quiet: [10, 0], 'very quiet': [0, 50] }, near: { hushed: 'quiet', gone: 'absent' } };
+	// The weight is the neighbor's, also after a "no".
+	assert.deepEqual(lean('hushed', w), lean('quiet', w));
+	assert.deepEqual(strongest('hushed', w), [{ word: 'hushed', mood: 'equalizer', toward: true, as: 'quiet' }]);
+	assert.deepEqual(strongest('no hushed', w), [{ word: 'hushed', mood: 'equalizer', toward: false, as: 'quiet' }]);
+	// It joins no pair: "very quiet" was learned from sentences that said "quiet".
+	assert.deepEqual(lean('very hushed', w), lean('quiet', w));
+	assert.notDeepEqual(lean('very quiet', w), lean('quiet', w));
+	// When the listed word is there too it is counted once, under its own name.
+	assert.deepEqual(strongest('quiet hushed', w), strongest('quiet', w));
+	// A word outside both is still ignored. So is one whose neighbor the list does not hold, and every one without the table.
+	for (const [text, list] of [['zzzqx', w], ['gone', w], ['hushed', { ...w, near: undefined }]] as const) assert.deepEqual([lean(text, list), strongest(text, list)], [null, []], text);
+});
+test('the neighbors that ship are single words outside the list, each read as a listed one', () => {
+	const { near } = list, all = { ...words, near };
+	let read = 0;
+	for (const [word, to] of Object.entries(near)) {
+		assert.match(word, /^[a-z]{3,}$/);
+		assert.ok(!Object.hasOwn(words.words, word) && Object.hasOwn(words.words, to), word);
+		// Some never get this far: a plain ask or a mended spelling takes the word first.
+		const pulls = strongest(word, all).filter((p) => p.as);
+		if (pulls.length) { read++; assert.deepEqual(pulls, [{ ...strongest(to, { ...words, words: { [to]: words.words[to] } })[0], word, as: to }], word); }
+	}
+	console.log(`${read} of ${Object.keys(near).length} neighbors are read as a mood word`);
+	assert.ok(read > Object.keys(near).length / 2);
 });
 test('the plain asks are named one by one', () => {
 	assert.deepEqual(picked(ask('a bookstore with a window seat, no live music')), [['Kind', 'a bookstore'], ['Wants', 'window seats or big windows'], ['Does not want', 'live music']]);
