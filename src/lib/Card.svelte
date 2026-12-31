@@ -109,8 +109,8 @@
 		<h2><a href="{ROOT}?place={place.id}">{place.name}</a></h2>
 		<p>{[pocket ? address || about(place) : about(place), town].filter(Boolean).join(', ')}</p>
 		<!-- A neighborhood's name helps only those who know the city. One line for the street and the way there keeps the buttons on a phone's screen. -->
-		{#if (place.street && !pocket) || far}<p>{[!pocket && place.street, far].filter(Boolean).join('. ')}</p>{/if}
-		<!-- It was true at the minute of the deal, so a plan taken along does not carry it. -->
+		{#if (place.street && !pocket) || far}<p>{[!pocket && place.street, how?.time && !pocket ? far?.replace(/, about \d+ minutes? on foot$/, '') : far].filter(Boolean).join('. ')}</p>{/if}
+		<!-- It was true at the minute of the deal, so a plan taken along does not carry it. It gives the walk each way, so the line above leaves its own walk out. -->
 		{#if how?.time && !pocket}<p>{how.time}</p>{/if}
 		<p>{hours}{#if spare !== 'lone'}{hours.endsWith('.') ? ' ' : '. '}<button class="link door js" onclick={async () => { spare = 'asked'; if (!(await onspare())) spare = 'none'; }}>If the door is shut</button>{/if} <span role="status">{#if spare === 'none'}Nothing close by is open now.{/if}</span></p>
 		{#if fact(place, now)}<p>{fact(place, now)}</p>{/if}
