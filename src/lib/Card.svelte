@@ -2,7 +2,7 @@
 	import { admits, fact } from './fact.ts';
 	import { ROOT } from './city.ts';
 	import { within, type Place } from './data.ts';
-	import type { Run } from './how.ts';
+	import { tally, type Run } from './how.ts';
 	import { doors, hoursOf } from './opening.ts';
 	import Art from './Art.svelte';
 	import Die from './Die.svelte';
@@ -90,8 +90,6 @@
 	// Asked again when the places arrive, since the answer goes by them. Known too late, the link would go from under a finger. Then it stays, and answers when pressed.
 	$effect(() => { within(700, onspare(true)).then((any) => { if (any === false) spare ||= 'lone'; }); });
 	const counts = $derived(how?.says.match(/^(?:[\d,]+|One drawn)/gm) ?? []);
-	/** Each line of the count as its number and the rest, so the numbers stand in a column of their own. A line with no number has none. */
-	const tally = $derived((how?.says ?? '').split('\n').map((line) => /^([\d,]+|One)( .*)$/.exec(line)?.slice(1) ?? ['', line]));
 	/** What is good to know and decides nothing, as one small line. A happy hour or a late night is about today, so a card for a later time leaves that out. */
 	const more = $derived([!opens && fact(place, now), admits(place, heads(place))].filter(Boolean).map((says) => String(says).replace(/\.$/, '')).join('. '));
 </script>
@@ -154,7 +152,7 @@
 						</span>
 					</summary>
 					<!-- The line breaks stay in the text, for whoever copies it. A grid does not draw them. -->
-					<p class="steps">{#each tally as [n, rest], i (i)}{i ? '\n' : ''}<b>{n}</b><span>{rest}</span>{/each}</p>
+					<p class="steps">{#each tally(how.says) as [n, rest], i (i)}{i ? '\n' : ''}<b>{n}</b><span>{rest}</span>{/each}</p>
 					<!-- The draw still gives the same place. What it gave to try is said, since that is no longer on the card. -->
 					{#if how.again}<div class="again">{how.again}{#if drew && how.again.startsWith('Anybody')}{`\nWhat to try was swapped afterwards. The draw gave “${drew}”`}{/if}</div>{/if}
 					<!-- The proof without a copy of the code: the same seed, minute and start are dealt again in this page, and it says what came out. -->
@@ -235,6 +233,9 @@
 		/* "Try another place" stays on the screen under a long line. */
 		.say { grid-template-rows: auto auto auto minmax(110px, 1fr); }
 		.step { padding: 20px; }
+		/* Each is a row of its own here, so nothing more is put between them. */
+		.prior, .reach { margin-top: 0; }
+		.reach + .reach, .reach + .prior { margin-top: -6px; }
 		h1 { margin-top: 14px; font-size: clamp(38px, 12.4vw, 56px); }
 	}
 	@media (prefers-reduced-motion: no-preference) {

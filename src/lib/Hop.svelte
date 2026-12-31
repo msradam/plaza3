@@ -9,7 +9,7 @@
 	import { CITY, cityAt, ROOT } from './city.ts';
 	import type { Place } from './data.ts';
 	import { again, also, BETWEEN, fresh, hop, route, STAY } from './hop.ts';
-	import { FRESH, hood, onFoot, over, readRoll } from './how.ts';
+	import { FRESH, hood, onFoot, over, readRoll, tally } from './how.ts';
 	import { check, cityTime, clock, doors } from './opening.ts';
 	import { trying } from './tries.ts';
 	import { about, feet, keepDealt, keepPlans, loadDealt, loadPlans, look, the, type Pair } from './ui.ts';
@@ -123,16 +123,19 @@
 			{#if !by.length}<button class="pill soft" onclick={async () => { const it = code; copied = (await share(`${ROOT}#hop=${it}`, `A hop of ${stops.length === 1 ? 'one place' : `${stops.length} places`}. Open it and you get the same.`, 'plaza³')) ? it : ''; }}>{copied === code ? 'Link copied' : 'Share'}</button>{/if}
 		</div>
 		<div role="status">{#if took?.code === code}<p>{took.kept ? `Got it. Your hop of ${stops.length} is under Saved, on this device.` : 'This browser cannot keep plans after you leave.'} <a href="{ROOT}?view=saved">See {took.kept ? 'it' : 'them'}</a></p>{/if}</div>
+		<!-- Right under the buttons, where "Share" is or would be: how long the link holds, or why there is none. What to check before going is said here too, since it changes what somebody does. How the rest works is under "How this was picked". -->
+		<p class="note">{by.includes('the mood you chose') ? `This hop went by ${own ? 'where you are and ' : ''}the mood you chose, so there is no link to send.` : own ? 'This hop went by where you are, which is in no link, so there is none to send.' : `The link is good until ${at(draw.minute + FRESH)}, and everybody who opens it gets the same hop.`}{stops.some((s) => doors(s.found.place, new Date(s.minute * 60_000)).guess) ? ` ${check(new Date(draw.minute * 60_000))}` : ''}</p>
 		{#if stops.length > 1}
-			<p class="quiet">Times are a guess: {STAY} minutes at each stop and about {BETWEEN} to get to the next. Each walk is half a mile or less in a straight line, not a route.{stops.some((s) => doors(s.found.place, new Date(s.minute * 60_000)).guess) ? ` ${check(new Date(draw.minute * 60_000))}` : ''}</p>
 			<!-- The map is asked for by name, as the page's own map is, so the first page carries nothing more for it. -->
 			<div class="map">{#await import('./Map.svelte') then { default: Small }}<Small places={new Map(spots.map((p) => [p.id, p]))} stories={[]} focus={spots} show={spots.map((p) => p.at)} pairs={legs} />{:catch}<!-- Every stop is in the list beside it. -->{/await}</div>
 		{/if}
-		<p class="quiet">{by.includes('the mood you chose') ? `This hop went by ${own ? 'where you are and ' : ''}the mood you chose, so there is no link to send.` : own ? 'This hop went by where you are, which is in no link, so there is none to send.' : `The link is good until ${at(draw.minute + FRESH)}, and everybody who opens it gets the same hop. What follows the # stays in the browser, so plaza³ never sees it.`}</p>
 		<details class="how">
 			<summary>How this was picked</summary>
-			{#each stops as s, i (s.found.place.id)}<p class="steps"><b>Stop {i + 1}, {s.found.place.name}</b>{`\n${s.says}`}</p>{/each}
+			{#if stops.length > 1}<p>Times are a guess: {STAY} minutes at each stop and about {BETWEEN} to get to the next. Each walk is half a mile or less in a straight line, not a route.</p>{/if}
+			<!-- The line breaks stay in the text, for whoever copies it. A grid does not draw them. -->
+			{#each stops as s, i (s.found.place.id)}<p class="steps count"><b class="stop">Stop {i + 1}, {s.found.place.name}</b>{#each tally(s.says) as [n, rest], j (j)}{'\n'}<b>{n}</b><span>{rest}</span>{/each}</p>{/each}
 			<p class="steps">{again(list, stops, { ...draw, start: own ? '' : draw.start }, more, by)}</p>
+			{#if !by.includes('the mood you chose') && !own}<p>What follows the # stays in the browser, so plaza³ never sees it.</p>{/if}
 		</details>
 		<a class="link" href={ROOT}>Back to plaza³</a>
 	</div>
@@ -171,19 +174,32 @@
 	.where { margin-top: 4px; font-weight: 600; }
 	/* The walk stands between two stops, on the line that joins them. */
 	.walk { margin: 0 0 4px 40px; padding: 6px 0 6px 18px; border-left: 2.5px solid var(--ink); font-size: 15px; font-weight: 600; }
-	.quiet { color: var(--quiet); }
+	.quiet, .note { color: var(--quiet); }
+	.note { margin-top: -8px; font-size: 15px; }
 	.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 	[role='status'] p { font-weight: 600; }
 	/* It stays in the page while it is empty, so that a screen reader hears it fill, and takes no room. */
 	[role='status']:empty { margin-top: -18px; }
-	.map { grid-area: 1 / 2 / span 8; justify-self: stretch; position: sticky; top: 18px; height: min(560px, calc(100svh - 150px)); border-radius: var(--box); overflow: hidden; }
+	.map { grid-area: 1 / 2 / span 7; justify-self: stretch; position: sticky; top: 18px; height: min(560px, calc(100svh - 150px)); border-radius: var(--box); overflow: hidden; }
 	summary { display: flex; align-items: center; width: fit-content; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-	.steps { margin-top: 14px; white-space: pre-line; }
-	/* The name of a stop is the first line of its counts. */
-	.steps b { display: inline; }
+	/* Small print, as on a card: how it works is there for whoever asks. */
+	.how { color: var(--quiet); }
+	.how summary { color: var(--ink); }
+	.how p { margin-top: 12px; font-size: 15px; }
+	.steps { white-space: pre-line; }
+	/* The name of a stop, then its counts in a column of their own, so they can be followed getting smaller. */
+	.count { display: grid; grid-template-columns: max-content 1fr; gap: 2px 8px; white-space: normal; }
+	.count span { display: inline; }
+	.count b { display: block; color: var(--ink); font-size: 15px; font-weight: 650; letter-spacing: 0; line-height: inherit; text-align: end; text-wrap: wrap; font-variant-numeric: tabular-nums; }
+	.count .stop { grid-column: 1 / -1; text-align: start; }
 	@media (max-width: 899px) {
 		.hop { grid-template-columns: minmax(0, 1fr); }
 		.map { grid-area: auto; position: static; height: 260px; }
 	}
-	@media (max-width: 599px) { .hop { margin: 8px var(--edge) 32px; } .ask { padding: 20px; } h1 { font-size: 36px; } .lead { font-size: 17px; } .row .pill { flex: 1 1 auto; } }
+	@media (max-width: 599px) { .hop { margin: 8px var(--edge) 32px; } .ask { padding: 20px; } h1 { font-size: 36px; } .lead { font-size: 17px; }
+		/* The main button has a row to itself, and the others share the next in equal parts. */
+		.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); width: 100%; }
+		.row .pill { padding-inline: 10px; }
+		.row .pill:first-child { grid-column: 1 / -1; }
+	}
 </style>
