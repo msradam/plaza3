@@ -24,6 +24,8 @@ test('a hop from the front page is rolled once, and two devices with its link se
 	sends(page, sent);
 	await open(page);
 	await expect(page.locator('.also')).toContainText('Roll a hop, three places in a row');
+	// Each of the two says in a few words what it is.
+	await expect(page.locator('.also')).toContainText('Roll together, the same card for friends');
 	// What is typed in the box has no part in a hop, and goes nowhere.
 	await page.getByLabel(BOX).fill('zanzibar');
 	await page.getByLabel('Start from').selectOption('NoHo');

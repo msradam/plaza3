@@ -775,7 +775,7 @@
 				<div class="ways">
 				<a class="link" href="{ROOT}?view=near" data-sveltekit-reset onclick={locate}>List places near me</a>
 				<!-- The link carries the start and nothing else: a neighborhood or the whole city, never where they are and never what they typed. -->
-				<button class="link js" onclick={async () => { location.hash = `roll=${(await import('#lib/how.ts')).freshRoll(hoods.has(start) ? start : '')}`; }}>Roll together</button>
+				<span class="js"><button class="link" onclick={async () => { location.hash = `roll=${(await import('#lib/how.ts')).freshRoll(hoods.has(start) ? start : '')}`; }}>Roll together</button><span class="quiet">, the same card for friends</span></span>
 				<!-- The same start rides along, or only the word "me". Where they are is asked for by this press, and stays in the page. -->
 				<span class="js"><a class="link" href="#hop={encodeURIComponent(start)}" onclick={() => { if (start === 'me') locate(); }}>Roll a hop</a><span class="quiet">, three places in a row</span></span>
 				<!-- A later time is for one card. Said here, so that nobody rolls for Saturday and is dealt tonight. -->
