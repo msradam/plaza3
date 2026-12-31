@@ -19,8 +19,6 @@
 	import Card from '#lib/Card.svelte';
 	import Feed, { type Item } from '#lib/Feed.svelte';
 	import MapView from '#lib/MapView.svelte';
-	import PlacePage from '#lib/PlacePage.svelte';
-	import PlaceSearch from '#lib/PlaceSearch.svelte';
 	import Rows, { type Row } from '#lib/Rows.svelte';
 	import Wish from '#lib/Wish.svelte';
 	import type { PageProps } from './$types';
@@ -839,7 +837,7 @@
 					{#if near!.found.length > limit}<button class="pill soft" onclick={() => (limit += 20)}>Show more</button>{/if}
 				{:else}
 					{#if near}<a class="pill" href="{ROOT}?view=map">Browse places anyway</a>{/if}
-					<PlaceSearch {places} {areas} {marks} label={near ? 'Try another area' : 'Find a place or neighborhood'} onpick={(id) => id && goto(`${ROOT}?place=${id}`)} onarea={area} />
+					{#await data.PlaceSearch ?? import('#lib/PlaceSearch.svelte').then((m) => m.default) then PlaceSearch}<PlaceSearch {places} {areas} {marks} label={near ? 'Try another area' : 'Find a place or neighborhood'} onpick={(id) => id && goto(`${ROOT}?place=${id}`)} onarea={area} />{/await}
 					{#if !near && finding !== 'looking'}<button class="pill soft" onclick={() => { locate(); refocus('main [data-focus]'); }}>{finding ? 'Try again' : 'Use my location'}</button>{/if}
 				{/if}
 				<p class="quiet">Your location stays on this device, and is forgotten when you leave.</p>
@@ -847,7 +845,7 @@
 		</div>
 	{:else if view === 'map'}
 		<div class="find">
-			<PlaceSearch {places} {areas} {marks} label="Find a place or neighborhood" onpick={(id) => id && goto(`${ROOT}?place=${id}`)} onarea={area} />
+			{#await data.PlaceSearch ?? import('#lib/PlaceSearch.svelte').then((m) => m.default) then PlaceSearch}<PlaceSearch {places} {areas} {marks} label="Find a place or neighborhood" onpick={(id) => id && goto(`${ROOT}?place=${id}`)} onarea={area} />{/await}
 			{#if !mood || !fits.length}<Cities view="map" />{/if}
 			{#if mood && fits.length}<p class="lit"><i style:background={MOOD_LOOK[mood].paint}></i>{listed(fits, now).open}, {MOMENTS[mood].good} <a href="{ROOT}?view=map" aria-label="Clear the mood" onclick={() => (wish = '')}>Clear</a></p>{/if}
 		</div>
@@ -891,6 +889,8 @@
 		{/key}
 	{:else if place && !lost}
 		{#key place.id}
+			<!-- A place's page came with the data when the address asked for one. A change of address that loaded nothing fetches it here. -->
+			{#await data.PlacePage ?? import('#lib/PlacePage.svelte').then((m) => m.default) then PlacePage}
 			<PlacePage
 				{place} {story} {chain} {before} {now}
 				others={items(here.filter((s) => s.id !== story?.id && !after.includes(s)))}
@@ -901,6 +901,7 @@
 				ontry={() => goto(`${ROOT}?go=${place.id}&try=${pickTry(place, Math.random())}`)}
 				onback={back}
 			/>
+			{/await}
 		{/key}
 	{:else if view !== 'none' && !trouble.length}
 		<div class="empty lost"><div><h1 tabindex="-1" data-focus>{at.get('story') || lost ? 'That note is not here.' : 'That place is not here.'}</h1>{#if at.get('story')}<p>It may have been taken down.</p>{/if}</div><div class="art"><Art drawing="globe" /></div><a class="pill" href={ROOT}>Back to plaza³</a></div>
