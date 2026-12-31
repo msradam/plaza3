@@ -25,7 +25,7 @@ The commands need Node 24 and `pnpm install` first.
 
 ## What it does
 
-- Surprise me only picks places whose opening hours we can read and that stay open for at least 45 minutes more, or 90 when there is a choice. Places with unclear hours are never picked. On a public holiday it goes by the usual hours, leaves out libraries and places that say they close, and tells you to check first.
+- Surprise me only picks places whose opening hours we can read and that stay open for at least 45 minutes more, or 90 when there is a choice (or the time limit, when that is shorter). Places with unclear hours are never picked. On a public holiday it goes by the usual hours, leaves out libraries and places that say they close, and tells you to check first.
 - Nearby does the same from where you are standing, usually within a mile. The device is asked where it is only when you press it, or ask for something "near me", and the answer stays in the page.
 - "Start from" on the front page sets where Surprise me deals from: the whole city, where you are, or a neighborhood. Only the choice is remembered, on the device, and never where you were. Every card names the street. With a starting point it also says how far the place is, and the minutes on foot when it is within a mile and a half.
 - "I have" beside it sets how long you have: 30 minutes, an hour, 90 minutes, or all day. With a starting point, a place is dealt only when the walk there and back leaves 20 minutes or more there before it closes, and the card says the sum. Only the choice is remembered, on the device.
