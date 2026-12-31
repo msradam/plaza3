@@ -95,6 +95,9 @@ The site is SvelteKit on AWS Amplify Gen 3, and uses its hosting, server renderi
 | A Bedrock integration that names the model, and the environment's own role | The integration records the one model and its region for the environment. The server signs each call itself with the environment's role, which may call that model, write its logs and reach its backend, and nothing else. There is no key in the code | `src/lib/server/look.ts`, and the role's whole policy in [`docs/evidence/bedrock.md`](docs/evidence/bedrock.md) |
 | Metrics in CloudWatch | One command says whether the backend is awake and how much of the free plan is used | `node scripts/usage.ts`, and December's output in [`docs/evidence/usage.txt`](docs/evidence/usage.txt) |
 | Rollback | A bad deploy is undone without a rebuild. We ran it on the preview: 2.1 seconds back, 1.6 seconds forward | [`docs/evidence/rollback-drill.txt`](docs/evidence/rollback-drill.txt), [`docs/judging-weeks.md`](docs/judging-weeks.md) |
+| Skew protection | A page somebody has open keeps getting the scripts of the deployment that made it, so a deploy does not break it. Most of this site's code loads only when it is needed, which is the case this covers. Amplify does it with one cookie, on by default | [`docs/evidence/on-by-default.txt`](docs/evidence/on-by-default.txt), `node scripts/cookies.ts` |
+| Amplify's cache | A card's share picture is drawn once, then served from the cache for a day. Pages are not cached | `src/routes/card.png/+server.ts`, the same evidence file |
+| Continuous backups | Production's notes can be restored to any minute of a window that Amplify keeps. We have read the window and have not run a restore | The same evidence file |
 
 The output behind this table is kept in [`docs/evidence`](docs/evidence/README.md).
 
@@ -157,6 +160,7 @@ Real phones and screen readers have not been tested yet, and WebKit is close to 
 
 - The words you type in the mood box and your location never leave the page. The map asks OpenFreeMap for the streets on screen, so that service can see roughly which area you are looking at.
 - Plans, saved places and unfinished notes are kept in your browser only.
+- Opening the site sets one cookie, `__odpl`. Amplify sets it so that an open page keeps working through a deploy. It names the deployment, is the same for every visitor, cannot be read by scripts, and is gone after a day. `node scripts/cookies.ts` prints it for the live site.
 - Visitors can read approved notes and nothing else. Row level security enforces that in the database.
 - A note comes in through one server route. It refuses links, emails and phone numbers, and limits how much one connection can send, using a code that changes daily in place of the internet address.
 - A new note's words go to Amazon Bedrock once, and nothing goes with them. The place, the time and the sender's internet address are not sent. The model's rules are in `POLICY` in `src/lib/server/look.ts`, and our own word lists are asked first.

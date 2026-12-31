@@ -12,6 +12,7 @@ Output we kept from the real app, so the claims in the main README can be checke
 | [`integrations.txt`](integrations.txt) | The app has one integration, a single Bedrock model | December 31, 2026 |
 | [`usage.txt`](usage.txt) | December's use of the free plan: 7.79 of 100 database hours, 0.044 of 5 server CPU hours, 1,355 pages made, no server errors | December 31, 2026 |
 | [`mood-model-table.txt`](mood-model-table.txt) | The mood model table in the README, recounted for each of the eight moods. The last line of each block is the number in the README | December 31, 2026 |
+| [`on-by-default.txt`](on-by-default.txt) | Three things Amplify does for production without being asked: skew protection is on, and its one cookie is the same for two separate browsers. A share picture comes from Amplify's cache the second time. The database has a window it can be restored to | December 31, 2026 |
 | [`bedrock.md`](bedrock.md) | How the note check reaches Amazon Bedrock, what the server's role may do, and what the live site answered | December 30, 2026 |
 
 `tests/readme.test.ts` fails if any file here holds an account number, a resource name or an email address.

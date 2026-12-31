@@ -1,0 +1,28 @@
+$ aws amplifygen3 env get --env production --output json   (the part about skew protection)
+"SkewProtectionConfig": {
+            "Status": "ENABLED",
+            "CookieMaxAgeSeconds": 86400
+        }
+
+$ node scripts/cookies.ts
+https://third-plaza.amplify.app set 1 cookie on a visit to / and /about.
+__odpl: 36 characters, HttpOnly, Secure, SameSite Strict, gone after 24 hours.
+A second, separate browser got the same value, so it does not tell visitors apart.
+
+$ curl -s -D - -o /dev/null 'https://third-plaza.amplify.app/card.png?go=n1853451181&try=cafe-2'   (twice, two seconds apart; the headers that matter)
+HTTP/2 200 
+content-type: image/png
+x-amplify-cache: Miss
+cache-control: public, max-age=86400
+age: 0
+
+HTTP/2 200 
+content-type: image/png
+cache-control: public, max-age=86400
+x-amplify-cache: Hit
+age: 2
+
+$ aws amplifygen3 backend restore-window
+Restore window for the production branch of app 'third-plaza':
+  Earliest: 2026-12-29 22:37 EST
+  Latest:   2026-12-31 15:57 EST
