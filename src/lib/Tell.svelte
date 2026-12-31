@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { CITY, ROOT } from './city.ts';
 	import { tick, untrack } from 'svelte';
-	import { Held, leave, within, type Area, type Part, type Place, type Story } from './data.ts';
+	import { leaveNote, line, type Step } from './checked.ts';
+	import { Held, within, type Area, type Part, type Place, type Story } from './data.ts';
 	import { worrying } from './hints.ts';
 	import { CALM, listen, loadReader, loadWords, settle } from './mood.ts';
 	import type { Moment } from './moments.ts';
@@ -39,6 +40,9 @@
 	let tried = $state(false);
 	let saving = $state(false);
 	let failed = $state('');
+	/** What the server did with the note that was just sent, as it says so. Shown open while it happens. */
+	let steps = $state<Step[]>([]);
+	let shown = $state(true);
 	let form = $state<HTMLFormElement>();
 	let more = $state(untrack(() => !!draft.started || draft.day !== null || draft.part !== null));
 	// The id is made early, so the cover being written is the cover that gets left.
@@ -84,6 +88,7 @@
 		if (saving) return;
 		tried = true;
 		failed = '';
+		steps = [];
 		if (startWrong) more = true;
 		await tick();
 		if (whereWrong || bodyWrong || startWrong) {
@@ -100,7 +105,7 @@
 			const { moment: _, ...said } = story, of = JSON.stringify(said);
 			draft.sent = { id: draft.sent && (draft.sent.of ?? of) === of ? draft.sent.id : crypto.randomUUID(), of };
 			const id = draft.sent.id;
-			const open = await leave('story', { ...story, id }).catch((err) => {
+			const open = await leaveNote({ ...story, id }, (step) => steps.push(step)).catch((err) => {
 				if (err instanceof Held) {
 					// Nobody looked at that one, so the same words go again as a new note. A note that was refused keeps its id, and its answer.
 					if (err.why === 'unchecked' && draft.sent?.id === id) draft.sent = { id: crypto.randomUUID(), of: null };
@@ -117,11 +122,21 @@
 	}
 </script>
 
+{#snippet receipt()}
+	{#if steps.length}
+		<details class="checked" bind:open={shown}>
+			<summary>How this was checked</summary>
+			<ol aria-live="polite">{#each steps as step, i (i)}<li>{line(step)}</li>{/each}</ol>
+		</details>
+	{/if}
+{/snippet}
+
 {#if left}
 	<div class="done">
 		<a class="pill white back" href={ROOT} onclick={onback}>Back</a>
 		<h1 id="tell-title" tabindex="-1" data-focus>Thank you</h1>
 		<p>{#if out}Your note is public now.{joined ? ' A string joins the two on the map.' : ''}{:else}Your note appears after a quick check. {kept ? 'Until then, only this browser shows it.' : 'This browser could not keep a copy for you.'}{joined ? ' Then a string joins the two on the map.' : ''}{/if}</p>
+		{@render receipt()}
 		<Feed items={covers} {now} href={storyHref} />
 		<div class="map"><MapView {places} {areas} stories={covers.map((c) => c.story!)} focus={covers.map((c) => c.place)} /></div>
 	</div>
@@ -138,7 +153,7 @@
 				<div class="art"><Art drawing={first ? 'two cups' : 'cup and notebook'} /></div>
 			{/if}
 		</div>
-		<form aria-labelledby="tell-title" bind:this={form} onsubmit={submit} oninput={() => (failed = '')} novalidate>
+		<form aria-labelledby="tell-title" bind:this={form} onsubmit={submit} oninput={() => { failed = ''; steps = []; }} novalidate>
 			<div>
 				<PlaceSearch {places} label="Where around {CITY.name} did you go?" value={place ? draft.placeId : null} invalid={!!whereWrong} describedby="where-wrong" onpick={(id) => { draft.placeId = id; failed = ''; }} />
 				{#if was && place}<p>You started this one about {was}. It is for {place.name} now.</p>{/if}
@@ -181,6 +196,7 @@
 				{#if heavy}<p class="kind">If things are hard right now, you do not have to be alone with it. <a href="tel:988">Call</a> or <a href="sms:988">text</a> 988 at any hour in the US. It is free. You can still leave your note.</p>{/if}
 			</div>
 			<p class="wrong" role="alert" hidden={!failed}>{failed}</p>
+			{@render receipt()}
 			<button class="pill" aria-disabled={saving}>{saving ? 'Saving' : 'Leave a note'}</button>
 			<p class="quiet">Each note is checked before it is public. No name, no account.</p>
 		</form>
@@ -204,6 +220,9 @@
 	/* Safari gives a menu its own height until it is told not to. */
 	select { min-width: 0; appearance: none; padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%231d1433' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; background-size: 12px; }
 	details .label { margin-top: 10px; }
+	.checked ol { margin: 0 0 4px; padding-left: 1.4em; color: var(--quiet); font-size: 15px; font-weight: 550; }
+	.checked li + li { margin-top: 4px; }
+	.done .checked { margin: -12px 0 20px; }
 	summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 	/* A white edge, since one of the covers is as pink as the page. */
 	.preview { width: 100%; margin-top: 20px; align-self: end; border: 6px solid #fff; border-radius: var(--box); background: #fff; }
