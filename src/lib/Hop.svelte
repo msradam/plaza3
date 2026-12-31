@@ -1,13 +1,14 @@
 <script lang="ts" module>
-	/** A hop from where somebody is, by its code: where that was, and what this device had been dealt by then. Both stay in this page and are in no link, so such a hop lasts as long as the page does. */
-	let stood: { code: string; from: [number, number]; seen: string[] } | undefined;
+	import type { Eight } from './moments.ts';
+	/** A hop that went by more than its code, by that code: where somebody was and what this device had been dealt by then, and the mood they chose with the places in the order they suit it. All of it stays in this page and is in no link, so such a hop lasts as long as the page does. */
+	let stood: { code: string; from?: [number, number]; seen?: string[]; mood: Eight | null; order?: string[] } | undefined;
 </script>
 
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { CITY, cityAt, ROOT } from './city.ts';
 	import type { Place } from './data.ts';
-	import { again, BETWEEN, fresh, hop, STAY } from './hop.ts';
+	import { again, also, BETWEEN, fresh, hop, STAY } from './hop.ts';
 	import { FRESH, hood, onFoot, over, readRoll } from './how.ts';
 	import { check, cityTime, clock, doors } from './opening.ts';
 	import { trying } from './tries.ts';
@@ -24,23 +25,30 @@
 		me: [number, number] | null;
 		finding: string;
 		locate: () => unknown;
+		/** The mood chosen on the page, if one is, and the places in the order they suit it, once that is known. Every stop is dealt by them. */
+		mood: Eight | null;
+		order?: string[];
 		/** True when the link went on the clipboard. */
 		share: (path: string, text: string, title: string) => Promise<boolean>;
 		/** Plans and dealt places were written on this device, so the page reads them again. */
 		onkept: () => void;
 	};
-	let { code, places, now, me, finding, locate, share, onkept }: Props = $props();
+	let { code, places, now, me, finding, locate, mood, order, share, onkept }: Props = $props();
 	const list = $derived([...places.values()]);
 	const draw = $derived(readRoll(code));
 	/** The start alone, when that is all the address has. */
 	const bare = $derived.by(() => { try { return draw ? null : decodeURIComponent(code); } catch { return null; } });
 	const known = (start: string) => !start || hood(list, start).length > 0;
-	const own = $derived(draw?.start === 'me' && stood?.code === code ? stood : undefined);
+	/** What this page knows of the hop beyond its code. With a mood chosen, only a hop this page dealt by that mood is shown. */
+	const more = $derived(stood?.code === code && stood.mood === mood ? stood : undefined);
+	const own = $derived(draw?.start === 'me' ? more : undefined);
 	/** Null when the code deals nothing here. It does not go by the clock, so the hop stays as it is while somebody reads it. */
-	const stops = $derived(draw && (own || (draw.start !== 'me' && known(draw.start))) ? hop(list, { ...draw, start: own ? '' : draw.start }, own) : null);
+	const stops = $derived(draw && (more || (!mood && draw.start !== 'me' && known(draw.start))) ? hop(list, { ...draw, start: own ? '' : draw.start }, more) : null);
+	/** What had a part in the hop that is in no code. With any of it nobody else can deal the hop, so there is no link to send. */
+	const by = $derived(stops?.length ? also(list, stops, { ...draw!, start: own ? '' : draw!.start }, more) : []);
 	/** Where a hop from "where I am" would start, or null when the device has not said or it is in another city. */
 	const here = $derived(me && cityAt(me) === CITY ? me : null);
-	const stage = $derived(stops ? (over(draw!, +now) ? 'over' : stops.length ? 'ready' : 'shut') : draw ? (draw.start === 'me' ? 'wait' : 'broken') : bare === 'me' ? (here ? 'wait' : finding === 'looking' ? 'looking' : me ? 'away' : 'where') : bare !== null && known(bare) ? 'wait' : 'broken');
+	const stage = $derived(stops ? (over(draw!, +now) ? 'over' : stops.length ? 'ready' : 'shut') : draw ? (draw.start === 'me' || mood ? 'wait' : 'broken') : bare === 'me' ? (here ? 'wait' : finding === 'looking' ? 'looking' : me ? 'away' : 'where') : bare !== null && known(bare) ? 'wait' : 'broken');
 	const at = (minute: number) => clock(cityTime(new Date(minute * 60_000)).minute);
 	const walk = (far: number) => { const says = onFoot(far) || feet(far); return says[0].toUpperCase() + says.slice(1); };
 	const spots = $derived((stops ?? []).map((s) => s.found.place));
@@ -50,16 +58,17 @@
 
 	/** Deals a fresh hop and puts its code in the address, in the place of what was there. What it deals counts as dealt on this device, so the next one goes elsewhere. */
 	function roll(start: string, from?: [number, number]) {
-		const seen = loadDealt(), got = fresh(list, start, { from, seen }), ids = got.stops.map((s) => s.found.place.id);
-		if (from) stood = { code: got.code, from, seen };
+		const seen = loadDealt(), got = fresh(list, start, { from, seen, mood, order }), ids = got.stops.map((s) => s.found.place.id);
+		if (from || mood) stood = { code: got.code, mood, order, ...(from && { from, seen }) };
 		keepDealt([...seen.filter((id) => !ids.includes(id)), ...ids].slice(-3000));
 		onkept();
 		location.replace(`#hop=${got.code}`);
 	}
-	// A start alone is rolled from as soon as it can be. A hop from where somebody was, opened on a page that never knew where, starts over from where this one is.
+	// A start alone is rolled from as soon as it can be. A hop from where somebody was, opened on a page that never knew where, starts over from where this one is. So does any hop opened with a mood chosen that this page did not deal by it.
 	$effect(() => {
-		if (stage !== 'wait') return;
-		if (draw) return void location.replace('#hop=me');
+		// A hop by a mood waits for the places in the order they suit it.
+		if (stage !== 'wait' || (mood && !order)) return;
+		if (draw) return void location.replace(`#hop=${encodeURIComponent(draw.start)}`);
 		const go = () => untrack(() => roll(bare!, bare === 'me' ? here! : undefined));
 		// The page hears of a pressed link before the browser has followed it, and an address set in between would be lost under the link's own. So the roll waits for the browser.
 		if (location.hash === `#hop=${code}`) return go();
@@ -111,7 +120,7 @@
 		<div class="row">
 			{#if stops.length > 1}<button class="pill" onclick={take}>Take this hop with me</button>{:else}<a class="pill" href="{ROOT}?go={spots[0].id}&try={stops[0].found.name}">Open this card</a>{/if}
 			<button class="pill soft" onclick={() => roll(own ? 'me' : draw.start, own?.from)}>Roll again</button>
-			{#if !own}<button class="pill soft" onclick={async () => { const it = code; copied = (await share(`${ROOT}#hop=${it}`, `A hop of ${stops.length === 1 ? 'one place' : `${stops.length} places`}. Open it and you get the same.`, 'plaza³')) ? it : ''; }}>{copied === code ? 'Link copied' : 'Share'}</button>{/if}
+			{#if !by.length}<button class="pill soft" onclick={async () => { const it = code; copied = (await share(`${ROOT}#hop=${it}`, `A hop of ${stops.length === 1 ? 'one place' : `${stops.length} places`}. Open it and you get the same.`, 'plaza³')) ? it : ''; }}>{copied === code ? 'Link copied' : 'Share'}</button>{/if}
 		</div>
 		<div role="status">{#if took?.code === code}<p>{took.kept ? `Got it. Your ${stops.length} little plans are under Saved, on this device.` : 'This browser cannot keep plans after you leave.'} <a href="{ROOT}?view=saved">See them</a></p>{/if}</div>
 		{#if stops.length > 1}
@@ -119,11 +128,11 @@
 			<!-- The map is asked for by name, as the page's own map is, so the first page carries nothing more for it. -->
 			<div class="map">{#await import('./Map.svelte') then { default: Small }}<Small places={new Map(spots.map((p) => [p.id, p]))} stories={[]} focus={spots} show={spots.map((p) => p.at)} pairs={legs} />{:catch}<!-- Every stop is in the list beside it. -->{/await}</div>
 		{/if}
-		<p class="quiet">{own ? 'This hop went by where you are, which is in no link, so there is none to send.' : `The link is good until ${at(draw.minute + FRESH)}, and everybody who opens it gets the same hop. What follows the # stays in the browser, so plaza³ never sees it.`}</p>
+		<p class="quiet">{by.includes('the mood you chose') ? `This hop went by ${own ? 'where you are and ' : ''}the mood you chose, so there is no link to send.` : own ? 'This hop went by where you are, which is in no link, so there is none to send.' : `The link is good until ${at(draw.minute + FRESH)}, and everybody who opens it gets the same hop. What follows the # stays in the browser, so plaza³ never sees it.`}</p>
 		<details class="how">
 			<summary>How this was picked</summary>
 			{#each stops as s, i (s.found.place.id)}<p class="steps"><b>Stop {i + 1}, {s.found.place.name}</b>{`\n${s.says}`}</p>{/each}
-			<p class="steps">{again(list, stops, { ...draw, start: own ? '' : draw.start }, own)}</p>
+			<p class="steps">{again(list, stops, { ...draw, start: own ? '' : draw.start }, more, by)}</p>
 		</details>
 		<a class="link" href={ROOT}>Back to plaza³</a>
 	</div>

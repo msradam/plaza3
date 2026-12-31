@@ -877,7 +877,7 @@
 	{:else if view === 'roll' && areas.length}
 		{#await import('#lib/Roll.svelte') then { default: Roll }}<Roll code={roll} {places} {now} onroll={() => rollOn()} onshare={() => share(`${ROOT}#roll=${roll}`, 'Roll with me. We get the same place.', 'plaza³')} />{/await}
 	{:else if view === 'hop' && hop !== undefined && areas.length}
-		{#await import('#lib/Hop.svelte') then { default: Hop }}<Hop code={hop} {places} {now} {me} {finding} {locate} {share} onkept={recall} />{/await}
+		{#await import('#lib/Hop.svelte') then { default: Hop }}<Hop code={hop} {places} {now} {me} {finding} {locate} mood={wish.trim() ? null : moment} order={order ?? (faults.includes(NO_MOODS) ? [] : undefined)} {share} onkept={recall} />{/await}
 	{:else if view === 'tell' && (left || !lost)}
 		{#key `${first?.id} ${at.get('leave')}`}
 			<!-- The form came with the page's data. A change of address that loaded nothing fetches it here. -->

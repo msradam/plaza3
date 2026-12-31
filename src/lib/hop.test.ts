@@ -5,10 +5,11 @@ import test from 'node:test';
 import { visit } from './city.ts';
 import type { Place } from './data.ts';
 import { again, BETWEEN, fresh, hop, REACH, STAY, type Stop } from './hop.ts';
-import { readRoll, redeal, upTo } from './how.ts';
+import { again as card, readRoll, redeal, upTo } from './how.ts';
+import { only, suited, type Moods } from './mood.ts';
 import { cityTime, openFor, openLikely } from './opening.ts';
 import { trying } from './tries.ts';
-import { LEFT, miles } from './ui.ts';
+import { deal, LEFT, miles, seeded } from './ui.ts';
 
 visit('nyc');
 const places = (JSON.parse(readFileSync(new URL('../../static/places/nyc.json', import.meta.url), 'utf8')) as { places: Place[] }).places;
@@ -131,4 +132,54 @@ test('a hop sends nobody to the same sight twice: one stop at most is about some
 		withOne += near.length;
 	}
 	assert.ok(withOne > 20, 'sights still have their turn');
+});
+
+/** The mood of the "Laugh" button, and the places in the order they suit it. Only some places have moods. */
+const LAUGH = { mood: 'playful_mood' as const, order: suited(places.map((p) => p.id), only('playful_mood'), JSON.parse(readFileSync(new URL('../../static/places/nyc-moods.json', import.meta.url), 'utf8')) as Moods) };
+test('a hop by a mood keeps every rule and says where the mood had a part, and a hop without one is as it was', () => {
+	const good = new Set(LAUGH.order.slice(0, Math.ceil(LAUGH.order.length / 2)));
+	let suits = 0, named = 0, plain = 0, bars = 0;
+	assert.ok(LAUGH.order.length > 500 && LAUGH.order.length < places.length / 2);
+	for (let seed = 1; seed <= 120; seed++) {
+		const minute = MINUTE + (seed % 5) * 1440 + [-247, -67, 53, 173, 293, 413, 533][seed % 7], draw = { seed, minute, start: seed % 3 ? '' : ['NoHo', 'Harlem', 'Astoria', 'Park Slope'][seed % 4] };
+		// With no mood chosen, nothing about the hop changes.
+		assert.equal(told(hop(places, draw, { mood: null, order: LAUGH.order })), told(hop(places, draw)));
+		const got = hop(places, draw, LAUGH);
+		assert.equal(told(got), told(hop(places, draw, LAUGH)));
+		assert.ok(got.length);
+		assert.equal(new Set(got.map((s) => s.found.place.kind)).size, got.length, 'no kind twice');
+		for (const [i, { found, minute: at, far, says }] of got.entries()) {
+			const then = new Date(at * 60_000), { place } = found;
+			assert.ok((openLikely(place, then) ?? 0) >= LEFT && (openFor(place.hours, then) ?? 0) >= LEFT, `${place.name} at ${then.toISOString()}`);
+			assert.equal(at, i ? Math.ceil((got[i - 1].minute + STAY + BETWEEN) / 5) * 5 : minute);
+			if (i) assert.ok(far! <= REACH && far === miles(got[i - 1].found.place.at, place.at));
+			if (place.kind === 'bar') { bars++; assert.ok(cityTime(then).minute >= 1020 && i === got.length - 1); }
+			// The counts name the mood only at a stop where the dealer went by it, and there only when it left fewer places. Such a place is in the better half for it.
+			if (says.includes('that may be good for a laugh.\n')) { named++; assert.ok(found.mood, says); }
+			assert.doesNotMatch(says, /undefined|null/);
+			if (found.mood) { suits++; assert.ok(good.has(place.id)); } else plain++;
+		}
+	}
+	// Where no place within reach suits the mood, the stop is dealt as any other is.
+	assert.ok(suits > 150 && named > 150 && plain > 20 && bars > 5, `${suits} ${named} ${plain} ${bars}`);
+});
+
+test('a hop by a mood has no code, and says so in the words a card uses', () => {
+	const draw = { seed: 99, minute: MINUTE, start: 'NoHo' }, got = hop(places, draw, LAUGH), from: [number, number] = [-73.99, 40.73];
+	assert.notEqual(told(got), told(hop(places, draw)));
+	const said = again(places, got, draw, LAUGH);
+	assert.equal(said, 'Nobody else can run this hop again. It also went by the mood you chose. We leave that out of any code, so this hop has none.');
+	assert.doesNotMatch(said, /Seed|Minute/);
+	const one = deal(places, new Date(MINUTE * 60_000), { ...LAUGH, random: seeded(99) })!;
+	assert.equal(said, card(places, one, { ...draw, start: '' }, LAUGH, false).replaceAll('draw', 'hop'));
+	// Where somebody is comes first, as on a card.
+	assert.equal(again(places, hop(places, draw, { ...LAUGH, from }), draw, { ...LAUGH, from }), 'Nobody else can run this hop again. It also went by where you are and the mood you chose. We leave that out of any code, so this hop has none.');
+	// A mood that changed nothing is not named, and then anybody can deal the hop.
+	assert.match(again(places, hop(places, draw), draw, LAUGH), /^Anybody can run this hop again/);
+	// A fresh hop goes by the mood too, from a neighborhood and from where somebody is.
+	for (const own of [{}, { from }]) {
+		const { code, stops } = fresh(places, 'NoHo', { ...own, ...LAUGH, seen: [] }, MINUTE * 60_000, () => 99);
+		assert.equal(told(stops), told(hop(places, { ...readRoll(code)!, start: 'from' in own ? '' : 'NoHo' }, { ...own, ...LAUGH, seen: [] })));
+		assert.ok(stops.some((s) => s.found.mood));
+	}
 });

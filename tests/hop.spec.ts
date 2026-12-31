@@ -126,6 +126,37 @@ test('taking a hop keeps three plans on this device, by keyboard, and a stop ope
 	await expect(page.locator('div.hop .where')).toContainText(names);
 });
 
+test('a hop goes by the mood that is chosen, and such a hop has no link to send', async ({ page }) => {
+	const sent: string[] = [];
+	sends(page, sent);
+	await open(page, '/?moment=playful_mood');
+	await page.getByLabel('Start from').selectOption('NoHo');
+	await page.getByRole('link', { name: 'Roll a hop' }).click();
+	await expect(page.locator('div.hop .plan')).toHaveText('A hop from NoHo, rolled at 2 pm');
+	await expect(page).toHaveURL(/\?moment=playful_mood#hop=[0-9a-z]+\.[0-9a-z]+\.0\.NoHo$/);
+	// Nobody else can deal it, so there is nothing to share and the page says why.
+	await expect(page.locator('div.hop .row').getByRole('button', { name: 'Roll again' })).toBeVisible();
+	await expect(page.locator('div.hop .row').getByRole('button', { name: 'Share' })).toHaveCount(0);
+	await expect(page.locator('div.hop')).toContainText('This hop went by the mood you chose, so there is no link to send.');
+	await expect(page.locator('div.hop')).not.toContainText('everybody who opens it gets the same hop');
+	// The counts name the mood, and the end says in a card's words that it has no code.
+	await page.getByText('How this was picked').click();
+	await expect(page.locator('div.hop .steps').first()).toContainText('that may be good for a laugh.');
+	await expect(page.locator('div.hop .steps').last()).toHaveText('Nobody else can run this hop again. It also went by the mood you chose. We leave that out of any code, so this hop has none.');
+	expect(await fits(page)).toBe(true);
+	// Opened again, the address deals no hop by itself, so the page rolls a fresh one by the same mood.
+	const was = page.url();
+	await page.reload();
+	await expect(page).not.toHaveURL(was);
+	await expect(page).toHaveURL(/\?moment=playful_mood#hop=[0-9a-z]+\.[0-9a-z]+\.0\.NoHo$/);
+	await expect(stops(page).first()).toBeVisible();
+	await expect(page.locator('div.hop')).toContainText('This hop went by the mood you chose, so there is no link to send.');
+	// The seed stayed in the browser.
+	const seed = /#hop=([0-9a-z]+)\./.exec(was)![1];
+	expect(sent.length).toBeGreaterThan(10);
+	expect(sent.filter((s) => s.includes(seed) || /hop=/.test(s))).toEqual([]);
+});
+
 test('a hop link is over after half an hour, and one that lost a part says so', async ({ page, browser }) => {
 	const late = await other(browser, 31);
 	await late.goto(THREE);
