@@ -4,7 +4,8 @@ import { REASONS } from '../reasons.ts';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const PLACE = /^[nwr][0-9]{1,15}$/;
-const text = (v: unknown, min: number, max: number): v is string =>
+/** Whole text of a fair length, counted in letters and not in bytes. The try box on About measures by the same rule as a note. */
+export const text = (v: unknown, min: number, max: number): v is string =>
 	typeof v === 'string' && v.isWellFormed() && !v.includes('\0') && [...v.trim()].length >= min && [...v].length <= max;
 const one = (v: unknown, of: readonly string[]) => typeof v === 'string' && of.includes(v);
 const id = (v: unknown): v is string => typeof v === 'string' && ID.test(v);

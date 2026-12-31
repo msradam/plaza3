@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { leaveNote, line, SAID, STEPS, type Step } from './checked.ts';
+import { leaveNote, line, SAID, STEPS, tried, type Step } from './checked.ts';
 import { Held, NOT_UP, REFUSED, UNSURE } from './data.ts';
 import { HELD } from './person.ts';
 
@@ -21,6 +21,15 @@ test('what a look found is said in the words of the refusal, and in no others', 
 	// A rule's own name, or anything the model thought, has no place in a sentence for a visitor.
 	for (const [rule, says] of Object.entries(SAID)) assert.ok(rule === 'clear' || !new RegExp(`\\b${rule.toUpperCase()}\\b`).test(says), rule);
 	assert.match(line({ did: 'model', ms: 5, said: 'something new' }), /It is not clear that this is fine to publish\.$/);
+});
+test('the try box says what was found, how long Bedrock took, and when the model was not asked', () => {
+	assert.equal(tried({ said: 'ad', ms: 790 }), 'It reads as an ad. 790 ms on Amazon Bedrock.');
+	assert.equal(tried({ said: 'clear', ms: 640.2 }), 'Clear. This would go up. 640 ms on Amazon Bedrock.');
+	assert.match(tried({ said: 'clear', ms: 640, names: true }), /^The safety model said: clear\. 640 ms on Amazon Bedrock\. As a real note our own word lists might still stop it/);
+	assert.doesNotMatch(tried({ said: 'ad', ms: 5, names: true }), /word lists/);
+	assert.equal(tried({ said: 'unsure' }), 'It is not clear that this is fine to publish. Here our own word lists stopped it, so the safety model was not asked.');
+	assert.match(tried({ said: null }), /could not be reached/);
+	assert.match(tried({ said: null, ms: 90 }), /no answer we could use\. 90 ms on Amazon Bedrock/);
 });
 test('a note is sent asking for its steps, and they are handed over as they come', async (t) => {
 	const lines = (...all: object[]) => all.map((o) => `${JSON.stringify(o)}\n`).join('');

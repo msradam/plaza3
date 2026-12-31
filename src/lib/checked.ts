@@ -16,6 +16,7 @@ export const SAID: Record<string, string> = {
 };
 /** A step too quick to measure is not said to have taken no time. */
 const took = (ms: number) => (ms < 1 ? 'under 1 ms' : `${Math.round(ms).toLocaleString('en-US')} ms`);
+const NO_LISTS = 'our own word lists stopped it, so the safety model was not asked.';
 
 /** One step of "How this was checked", in a sentence. */
 export function line(s: Step): string {
@@ -23,12 +24,23 @@ export function line(s: Step): string {
 		case 'contact': return 'Contact details looked for: none.';
 		case 'kept': return `Kept where no visitor can see it: ${took(s.ms)}.`;
 		case 'handed': return `Marked so that it is read only once: ${took(s.ms)}.`;
-		case 'lists': return 'Before any model, our own word lists stopped it, so the safety model was not asked.';
+		case 'lists': return `Before any model, ${NO_LISTS}`;
 		case 'again': return s.kept ? 'Sent before. It is not read twice, so the answer that was kept is given again.' : 'Sent before, and no answer was kept then. It is not read twice.';
 		case 'model': return s.ms === undefined ? 'The safety model on Amazon Bedrock was not reached, so that step did not happen.'
 			: `Read by a safety model on Amazon Bedrock: ${took(s.ms)}. ${s.said ? (SAID[s.said] ?? SAID.unsure) : 'It gave no answer we could use.'}`;
 		case 'put': return s.open ? `Made public: ${took(s.ms)}.` : `Declined, and kept out of view: ${took(s.ms)}.`;
 	}
+}
+
+/** What the try box on About got back. `said` is a key of SAID, or null when the model gave nothing. Without `ms` the model was not asked. `names` is set when our lists would hold it as a real note. */
+export type Tried = { said: string | null; ms?: number; names?: boolean };
+/** The answer of the try box: "It reads as an ad. 790 ms on Amazon Bedrock." */
+export function tried({ said, ms, names }: Tried): string {
+	if (ms === undefined) return said ? `${SAID[said] ?? SAID.unsure} Here ${NO_LISTS}` : 'The safety model could not be reached just now, so there is no answer. A real note would not go up either.';
+	const on = `${took(ms)} on Amazon Bedrock.`;
+	if (!said) return `The safety model gave no answer we could use. ${on} A real note would not go up.`;
+	if (said !== 'clear') return `${SAID[said] ?? SAID.unsure} ${on}`;
+	return names ? `The safety model said: clear. ${on} As a real note our own word lists might still stop it, since they look for names.` : `Clear. This would go up. ${on}`;
 }
 
 /** Asks the server to say each step as it takes it, one line to a step. */

@@ -1,4 +1,5 @@
 // Stands in for the database's web address in browser tests. POST /mode/up, /mode/refuse or /mode/hang changes how it behaves.
+// POST /tries/199 says how many tries of the note check the day has had, so a test can stand one short of the 200 that try_check allows.
 import http from 'node:http';
 
 const note = (n: number, place: string, body: string, quote: string) => ({ id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, place_id: place, moment: 'playful_mood', body, quote, joins: null, example: true, created_at: '2026-12-20T12:00:00Z', started: 'I asked what everyone was playing.', day: 5, part: 'evening' });
@@ -6,7 +7,7 @@ const NOTES = [note(0, 'n3233791134', 'I asked what everyone was playing. We lau
 	// Two in Philadelphia that are not examples, joined by a string.
 	{ ...note(1, 'w633059617', 'Somebody taught me the rules and lost.', 'Somebody taught me the rules and lost'), example: false },
 	{ ...note(2, 'n1479235296', 'We played one more, and then one more.', 'We played one more, and then one more'), example: false, joins: '00000000-0000-4000-8000-000000000001' }];
-let mode = 'up';
+let mode = 'up', tries = 0;
 /** Notes the form itself sent, by the id it made up: the words, and what the look found once there was one. */
 const sent: Record<string, { words: string; said?: string }> = {};
 /** What the database would answer for such a note: kept, handed over once, then public only when it was cleared. */
@@ -23,6 +24,8 @@ http.createServer(async (q, r) => {
 	const { url = '' } = q;
 	const to = /^\/mode\/(up|refuse|hang)$/.exec(url)?.[1];
 	if (to) { mode = to; r.writeHead(200, free).end('{}'); return; }
+	const had = /^\/tries\/(\d+)$/.exec(url)?.[1];
+	if (had) { tries = Number(had); r.writeHead(200, free).end('{}'); return; }
 	if (mode === 'hang') return;
 	if (mode === 'refuse') { r.writeHead(503, free).end('{"message":"paused"}'); return; }
 	// Notes are refused, except the three from bundle.spec.ts: one the model clears, one it stops, and one sent again after it was stopped.
@@ -32,6 +35,7 @@ http.createServer(async (q, r) => {
 		let body = '';
 		for await (const part of q) body += part;
 		const args = await Promise.try(JSON.parse, body).then((a) => a ?? {}, () => ({}));
+		if (rpc === 'try_check') { r.writeHead(200, free).end(JSON.stringify(tries >= 200 ? 'full' : (tries++, 'go'))); return; }
 		const kept: Record<string, Record<string, unknown>> = {
 			'11111111-1111-4111-8111-111111111111': { leave_entry: 'saved', ask_about: 'We sat a while and it rained.', answer_about: true },
 			'22222222-2222-4222-8222-222222222222': { leave_entry: 'saved', ask_about: 'Two for one at my shop all week.', answer_about: false },
@@ -46,9 +50,13 @@ http.createServer(async (q, r) => {
 	r.writeHead(200, free).end(url.includes('/stories') ? JSON.stringify(id ? NOTES.filter((n) => n.id === id) : NOTES) : '{}');
 }).listen(9099, '127.0.0.1');
 // Stands in for the model. It clears everything that comes signed to the right address, except talk of a shop.
+// A GET lists the words it was asked to read, so a test can tell that a try stopped by a limit never got here.
+const read: string[] = [];
 http.createServer(async (q, r) => {
+	if (q.method === 'GET') { r.writeHead(200, free).end(JSON.stringify(read)); return; }
 	let sent = '';
 	for await (const part of q) sent += part;
+	read.push(String(await Promise.try(JSON.parse, sent).then((a) => a?.messages?.[1]?.content, () => '')));
 	// A real model takes a moment, and the form shows its first steps meanwhile.
 	await new Promise((done) => setTimeout(done, 300));
 	const ok = q.method === 'POST' && q.url === '/v1/chat/completions' && /^AWS4-HMAC-SHA256 .*\/us-east-2\/bedrock-mantle\/aws4_request/.test(q.headers.authorization ?? '');

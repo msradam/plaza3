@@ -1,7 +1,12 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { CITIES } from '#lib/city.ts';
 	import { MOMENT_KEYS, MOMENTS } from '#lib/moments.ts';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+	let checking = $state(false);
 </script>
 
 <svelte:head>
@@ -61,6 +66,24 @@
 	<h2 id="built">How it is built</h2>
 	<p>plaza³ runs on AWS Amplify. Amplify serves the pages, keeps the notes in its Postgres database, and signs in the person who looks after the site. A safety model on Amazon Bedrock reads each new note. The database itself decides who may read what, and visitors get approved notes and nothing else. The places and their moods are plain files, so Surprise me and the map still work when the database is asleep. How to run it yourself is <a href="https://github.com/msradam/plaza3#run-it">with the code</a>.</p>
 
+	{#if data.tryIt}
+		<h2 id="try">Try the note check</h2>
+		<p>Type one or two sentences, as if you were leaving a note. The server looks for contact details, then asks the same safety model on Amazon Bedrock that reads every real note, and tells you what it said and how long it took.</p>
+		<!-- Works as a plain form post. With scripts the answer arrives in place and the words stay in the box. -->
+		<form method="POST" action="?/check#try" {@attach enhance(() => { checking = true; return async ({ update }) => { await update({ reset: false }); checking = false; }; })}>
+			<label class="label" for="words">A note to check</label>
+			<textarea id="words" name="words" class="field" rows="3" dir="auto" required minlength="15" maxlength="400" aria-describedby="kept" value={form?.words ?? ''}></textarea>
+			<button class="pill" aria-disabled={checking}>{checking ? 'Checking' : 'Check it'}</button>
+		</form>
+		<div role="status">
+			{#if form?.answer}
+				<p class="said">{form.answer}</p>
+				{#if form.heavy}<p class="said">If things are hard right now, you do not have to be alone with it. <a href="tel:988">Call</a> or <a href="sms:988">text</a> 988 at any hour in the US. It is free.</p>{/if}
+			{/if}
+		</div>
+		<p id="kept" class="quiet">Your words go to the model and come back with its answer. We do not keep them, and no note is made. We do count the try, under the same daily code of your internet address that counts notes, so one connection gets five tries an hour and fifteen a day. All visitors together get 200 a day, because each try is a paid call to the model.</p>
+	{/if}
+
 	<h2>Sources</h2>
 	<ul>
 		<li>Places and map: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL, with tiles from <a href="https://openfreemap.org">OpenFreeMap</a>. The positions of landmarks come from Wikipedia.</li>
@@ -77,6 +100,14 @@
 	p, li { margin-top: 10px; text-wrap: pretty; }
 	li:first-child { margin-top: 0; }
 	ul { margin-top: 10px; }
+	form { display: grid; justify-items: start; gap: 12px; margin-top: 16px; }
+	form .label { margin-bottom: -6px; }
+	textarea { resize: none; field-sizing: content; min-height: 98px; max-height: 240px; }
+	[role='status']:has(p) { margin-top: 16px; padding: 14px 16px; border-radius: 18px; background: var(--soft); }
+	.said { margin-top: 0; font-weight: 650; }
+	.said + .said { margin-top: 8px; font-weight: 450; }
+	.said a { font-weight: 700; padding: 10px 0; }
+	.quiet { color: var(--quiet); font-size: 15px; }
 	table { width: 100%; margin-top: 10px; border-collapse: collapse; }
 	th, td { text-wrap: pretty; padding: 6px 12px 6px 0; text-align: left; vertical-align: top; overflow-wrap: break-word; }
 	tbody th { font-weight: 450; }
