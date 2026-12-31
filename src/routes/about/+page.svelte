@@ -4,9 +4,21 @@
 	import { CITIES } from '#lib/city.ts';
 	import { MOMENT_KEYS, MOMENTS } from '#lib/moments.ts';
 	import type { PageProps } from './$types';
+	import { heard, put, QUESTIONS, verdict, type Got } from './questions.ts';
 
 	let { data, form }: PageProps = $props();
 	let checking = $state(false);
+	/** What this browser got back for each of the four questions, once somebody asks. */
+	let got = $state<Got[]>([]);
+	let asking = $state(false);
+	async function ask() {
+		if (asking) return;
+		asking = true;
+		got = [];
+		// One after the other, so that the answers arrive in the order they are read.
+		for (const q of QUESTIONS) got.push(await put(q));
+		asking = false;
+	}
 </script>
 
 <svelte:head>
@@ -30,7 +42,7 @@
 	<p>plaza³ is made by one person, <a href="https://github.com/msradam">msradam</a>. The <a href="https://github.com/msradam/plaza3">code is open</a>.</p>
 
 	<h2 id="guess">How we guess your mood</h2>
-	<p>When you type what you are in the mood for, a list of about three thousand words and word pairs is loaded into the page and adds up which of eight moods your words lean to. It is simple counting. It can be wrong, and you can press the other mood when two are close. The words you type are never sent anywhere.</p>
+	<p>When you type what you are in the mood for, the word model is loaded into the page. It is a small model we trained: 3,000 words and pairs, each with a weight for every mood. It adds up the weights of the words it finds in what you typed, to see which of the eight moods they lean to. It can be wrong, and you can press the other mood when two are close. The words you type are never sent anywhere.</p>
 	<p>If what you type sounds like you are in danger, the page shows the 988 number instead of a place. That is a list of phrases too, and it will miss some. You can <a href="tel:988">call</a> or <a href="sms:988">text</a> 988 at any hour in the US, whatever this page says.</p>
 	<p>The places have moods too. For those we trained an open 0.8B model, once and offline. It learned from the average scores that two larger open models, Gemma and Muse, gave to public reviews of New York places, written up to 2021. Then it read reviews of about 2,300 of our cafes, bookshops, libraries and game cafes, and we kept only the averages. Museums, galleries, record shops and nearly all bars have no moods yet. It never sees what you type. No review text is on this site, and that model does not run here. When a mood has no good match we pick from everything that is open.</p>
 
@@ -44,7 +56,7 @@
 	<p>Anybody can walk in and stay a while, without booking or belonging. We work that out from OpenStreetMap, so takeaway counters, big chains, school libraries, members’ clubs, airports and anything inside a zoo or aquarium are left out, though a few mistakes will slip through. Many bars are 21 and over, and some museums charge, so the card says so. Outdoor chess tables are on the map but never picked, because nobody lists their hours.</p>
 
 	<h2>What is stored</h2>
-	<p>A note keeps the place, your words, the line you put on the cover, the mood they lean to, how and when it started if you say, the time you sent it and the note you followed. There is no name, email or account. An open safety model, gpt-oss-safeguard on Amazon Bedrock, reads your note first, and gets only your words. If it finds nothing wrong, the note is public at once. Anything it doubts is not put up, and you are told why. If the model cannot be reached, the note is not put up either. Nobody approves notes by hand. If you ask us to remove a note or tell us about a place, we store your reason and note, and only the people who look after the site see them. This browser keeps your saved places, your little plans, and a copy of your note for up to 14 days. An unfinished note and what you said you were in the mood for are kept until you close the tab. Nearby and Places near me use your location inside the page only, and forget it when you leave. Their miles are in a straight line, so a river may be in the way.</p>
+	<p>A note keeps the place, your words, the line you put on the cover, the mood they lean to, how and when it started if you say, the time you sent it and the note you followed. With it we keep what the safety model said, the code of the rules it was given and the model’s name. There is no name, email or account. An open safety model, gpt-oss-safeguard on Amazon Bedrock, reads your note first, and gets only your words. If it finds nothing wrong, the note is public at once. Anything it doubts is not put up, and you are told why. If the model cannot be reached, the note is not put up either. Nobody approves notes by hand. If you ask us to remove a note or tell us about a place, we store your reason and note, and only the people who look after the site see them. This browser keeps your saved places, your little plans, and a copy of your note for up to 14 days. An unfinished note and what you said you were in the mood for are kept until you close the tab. Nearby and Places near me use your location inside the page only, and forget it when you leave. Their miles are in a straight line, so a river may be in the way.</p>
 	<p>The streets on the map come from OpenFreeMap. Your browser asks it for the part of the map on your screen, so it can see your internet address and roughly which area you are looking at. It gets nothing you typed and not your location.</p>
 	<p>To stop one person sending hundreds of notes, we turn your internet address into a code that changes every day and keep the code with the hour. Codes older than two days are deleted the next time anybody sends something. We do not store the address itself with it, and the code is never stored with your note. The company that hosts this site may keep addresses in its own logs of visits.</p>
 
@@ -65,6 +77,36 @@
 
 	<h2 id="built">How it is built</h2>
 	<p>plaza³ runs on AWS Amplify. Amplify serves the pages, keeps the notes in its Postgres database, and signs in the person who looks after the site. A safety model on Amazon Bedrock reads each new note. The database itself decides who may read what, and visitors get approved notes and nothing else. The places and their moods are plain files, so Surprise me and the map still work when the database is asleep. How to run it yourself is <a href="https://github.com/msradam/plaza3#run-it">with the code</a>.</p>
+	<p id="ask">You do not have to take our word for that. Here are four things any browser can ask the database with the key that every page of this site carries, and the line of the database’s own rules that answers each. Your browser sends them itself, and they do not pass through our server.</p>
+	<button class="pill soft ask" aria-disabled={asking} onclick={ask}>{asking ? 'Asking' : 'Ask the database yourself'}</button>
+	<p class="quiet plain">Asking needs JavaScript. Without it, this is what the database answers.</p>
+	<ol class="asked">
+		{#each QUESTIONS as q, i (q.path)}
+			{const said = $derived(got[i] && verdict(q, got[i]))}
+			<li>
+				<strong>{q.asks}</strong>
+				<code>{q.method} {q.path}{#if q.body}<br />{JSON.stringify(q.body)}{/if}</code>
+				<p>It should answer: {q.expect}</p>
+				<p>{q.rule}</p>
+				{#if q.safe}<p>{q.safe}</p>{/if}
+				<p class="quiet">The line that answers, from <a href="https://github.com/msradam/plaza3/blob/main/migrations/{q.file}">{q.file}</a>:</p>
+				<code>{q.sql}</code>
+				<div role="status">{#if said}<p class={['said', { broken: said.is === 'broken' }]}>Your browser got: {heard(got[i])} {said.says}</p>{/if}</div>
+			</li>
+		{/each}
+	</ol>
+
+	<h2 id="rules">What the safety model is told</h2>
+	<p>The safety model takes its rules from us with every note. These are the rules, word for word. This page prints them from the same line of code that the server sends, so the two cannot differ. {#if data.model}The model is {data.model}, an open model that Amazon Bedrock runs.{/if}</p>
+	<pre>{data.rules}</pre>
+	<p>“How this was checked”, under a note you leave, names these rules by the code <b>{data.code}</b>, next to the model’s name. The code is the first 8 characters of the SHA-256 of the rules above, so one changed letter gives another code.</p>
+	{#if data.model}
+		<details>
+			<summary>The exact request for one note</summary>
+			<pre>{data.sent}</pre>
+		</details>
+		<p>To ask for yourself, put your own words where it says {data.words} and POST it to /v1/chat/completions on Amazon Bedrock’s bedrock-mantle endpoint with an AWS account of your own, or to any other service that runs this open model. You then have the same rules and the same open model, and the answer may still differ from ours.</p>
+	{/if}
 
 	{#if data.tryIt}
 		<h2 id="try">Try the note check</h2>
@@ -107,6 +149,27 @@
 	.said { margin-top: 0; font-weight: 650; }
 	.said + .said { margin-top: 8px; font-weight: 450; }
 	.said a { font-weight: 700; padding: 10px 0; }
+	.ask { justify-self: start; margin-top: 16px; }
+	/* A button that could do nothing is not shown, and a line says so in its place. */
+	.plain { display: none; }
+	@media (scripting: none) {
+		.ask { display: none; }
+		.plain { display: block; }
+	}
+	.asked { margin-top: 16px; padding-left: 1.4em; }
+	.asked li { margin-top: 28px; }
+	.asked li::marker { font-size: 21px; font-weight: 750; }
+	.asked strong { display: block; font-size: 21px; font-weight: 750; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+	/* The one typeface, in an outline, so that a filled box is always an answer. A long address breaks where it must. */
+	pre { white-space: pre-wrap; }
+	details { margin-top: 10px; }
+	summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+	details pre { margin-top: 0; }
+	code, pre { display: block; margin-top: 10px; padding: 9px 13px; border: 2px solid var(--soft-hover); border-radius: 16px; font: inherit; font-size: 15px; font-weight: 550; overflow-wrap: anywhere; }
+	.asked .quiet + code { margin-top: 6px; }
+	/* A promise that did not hold is the one loud thing on this page. */
+	[role='status']:has(.broken) { background: var(--pink); }
+	.broken { font-size: 21px; font-weight: 750; }
 	.quiet { color: var(--quiet); font-size: 15px; }
 	table { width: 100%; margin-top: 10px; border-collapse: collapse; }
 	th, td { text-wrap: pretty; padding: 6px 12px 6px 0; text-align: left; vertical-align: top; overflow-wrap: break-word; }

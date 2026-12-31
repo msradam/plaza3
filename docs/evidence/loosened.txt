@@ -1,0 +1,129 @@
+$ EVIDENCE=write node --test tests/policies.test.ts   (without EVIDENCE the same test fails when this file is out of date)
+
+Every rule in the database, loosened by machine
+
+tests/loosen.ts reads the catalog of the test database (policies, row level security, grants on tables and columns, grants on functions)
+and writes one loosening for each rule. Each is tried alone in a throwaway Postgres inside the test, never in a migration, and the probes
+in tests/policies.test.ts are run against it. Not written: truncate, references and trigger, which the database’s web address has no request for.
+
+generated  58
+caught     49
+harmless   9  (no probe notices it, and the reason is given)
+missed     0  (this fails the test)
+
+caught | policy | alter policy admins_see_self on public.admins using (true)
+    noticed: authenticated: reads who the reviewers are
+caught | policy | alter policy requests_admin_handled on public.requests using (true) with check (true)
+    noticed: authenticated: handles a request
+caught | policy | alter policy requests_admin_read on public.requests using (true)
+    noticed: authenticated: reads requests
+caught | policy | alter policy stories_admin_read on public.stories using (true)
+    noticed: authenticated: reads notes nobody approved
+caught | policy | alter policy stories_admin_status on public.stories using (true) with check (true)
+    noticed: authenticated: approves every note
+caught | policy | alter policy stories_read_approved on public.stories using (true)
+    noticed: anon: reads notes nobody approved, and 1 more
+caught | row level security | alter table public.admins disable row level security
+    noticed: authenticated: reads who the reviewers are
+caught | row level security | alter table public.requests disable row level security
+    noticed: authenticated: reads requests, and 1 more
+caught | row level security | alter table public.stories disable row level security
+    noticed: anon: reads notes nobody approved, and 4 more
+caught | grant | grant usage on schema private to anon; grant select on private.gates to anon; create policy loose on private.gates for select to anon using (true)
+    noticed: anon: reaches private.gates
+caught | grant | grant usage on schema private to anon; grant insert on private.gates to anon; create policy loose on private.gates for insert to anon with check (true)
+    noticed: anon: adds a gate key
+caught | grant | grant usage on schema private to anon; grant update on private.gates to anon; create policy loose on private.gates for update to anon using (true)
+    noticed: anon: changes the gate key
+caught | grant | grant usage on schema private to anon; grant delete on private.gates to anon; create policy loose on private.gates for delete to anon using (true)
+    noticed: anon: removes the gate key
+caught | grant | grant usage on schema private to authenticated; grant select on private.gates to authenticated; create policy loose on private.gates for select to authenticated using (true)
+    noticed: authenticated: reaches private.gates
+caught | grant | grant usage on schema private to authenticated; grant insert on private.gates to authenticated; create policy loose on private.gates for insert to authenticated with check (true)
+    noticed: authenticated: adds a gate key
+caught | grant | grant usage on schema private to authenticated; grant update on private.gates to authenticated; create policy loose on private.gates for update to authenticated using (true)
+    noticed: authenticated: changes the gate key
+caught | grant | grant usage on schema private to authenticated; grant delete on private.gates to authenticated; create policy loose on private.gates for delete to authenticated using (true)
+    noticed: authenticated: removes the gate key
+caught | grant | grant usage on schema private to anon; grant select on private.visits to anon; create policy loose on private.visits for select to anon using (true)
+    noticed: anon: reaches private.visits
+caught | grant | grant usage on schema private to anon; grant insert on private.visits to anon; create policy loose on private.visits for insert to anon with check (true)
+    noticed: anon: raises the count of tries
+caught | grant | grant usage on schema private to anon; grant update on private.visits to anon; create policy loose on private.visits for update to anon using (true)
+    noticed: anon: changes the count of tries
+caught | grant | grant usage on schema private to anon; grant delete on private.visits to anon; create policy loose on private.visits for delete to anon using (true)
+    noticed: anon: clears the count of tries
+caught | grant | grant usage on schema private to authenticated; grant select on private.visits to authenticated; create policy loose on private.visits for select to authenticated using (true)
+    noticed: authenticated: reaches private.visits
+caught | grant | grant usage on schema private to authenticated; grant insert on private.visits to authenticated; create policy loose on private.visits for insert to authenticated with check (true)
+    noticed: authenticated: raises the count of tries
+caught | grant | grant usage on schema private to authenticated; grant update on private.visits to authenticated; create policy loose on private.visits for update to authenticated using (true)
+    noticed: authenticated: changes the count of tries
+caught | grant | grant usage on schema private to authenticated; grant delete on private.visits to authenticated; create policy loose on private.visits for delete to authenticated using (true)
+    noticed: authenticated: clears the count of tries
+caught | grant | grant select on public.admins to anon; create policy loose on public.admins for select to anon using (true)
+    noticed: anon: reads who the reviewers are
+caught | grant | grant insert on public.admins to anon; create policy loose on public.admins for insert to anon with check (true)
+    noticed: anon: becomes a reviewer
+caught | grant | grant update on public.admins to anon; create policy loose on public.admins for update to anon using (true)
+    noticed: anon: renames a reviewer
+caught | grant | grant delete on public.admins to anon; create policy loose on public.admins for delete to anon using (true)
+    noticed: anon: removes a reviewer
+caught | grant | grant insert on public.admins to authenticated; create policy loose on public.admins for insert to authenticated with check (true)
+    noticed: authenticated: becomes a reviewer
+caught | grant | grant update on public.admins to authenticated; create policy loose on public.admins for update to authenticated using (true)
+    noticed: authenticated: renames a reviewer
+caught | grant | grant delete on public.admins to authenticated; create policy loose on public.admins for delete to authenticated using (true)
+    noticed: authenticated: removes a reviewer
+caught | grant | grant select on public.requests to anon; create policy loose on public.requests for select to anon using (true)
+    noticed: anon: reads requests
+caught | grant | grant insert on public.requests to anon; create policy loose on public.requests for insert to anon with check (true)
+    noticed: anon: adds a request
+caught | grant | grant update on public.requests to anon; create policy loose on public.requests for update to anon using (true)
+    noticed: anon: handles a request
+caught | grant | grant delete on public.requests to anon; create policy loose on public.requests for delete to anon using (true)
+    noticed: anon: deletes a request
+caught | grant | grant insert on public.requests to authenticated; create policy loose on public.requests for insert to authenticated with check (true)
+    noticed: authenticated: adds a request
+caught | grant | grant update on public.requests to authenticated; create policy loose on public.requests for update to authenticated using (true)
+    noticed: authenticated: handles a request
+caught | grant | grant delete on public.requests to authenticated; create policy loose on public.requests for delete to authenticated using (true)
+    noticed: authenticated: deletes a request
+caught | grant | grant select on public.stories to anon; create policy loose on public.stories for select to anon using (true)
+    noticed: anon: reads notes nobody approved, and 2 more
+caught | grant | grant insert on public.stories to anon; create policy loose on public.stories for insert to anon with check (true)
+    noticed: anon: adds a note
+caught | grant | grant update on public.stories to anon; create policy loose on public.stories for update to anon using (true)
+    noticed: anon: rewrites a note, and 1 more
+caught | grant | grant delete on public.stories to anon; create policy loose on public.stories for delete to anon using (true)
+    noticed: anon: deletes a note
+caught | column | grant select (checked) on public.stories to anon
+    noticed: anon: reads what the model said
+caught | column | grant select (rules) on public.stories to anon
+    noticed: anon: reads which rules a note was read by
+caught | grant | grant select on public.stories to authenticated; create policy loose on public.stories for select to authenticated using (true)
+    noticed: authenticated: reads notes nobody approved
+caught | grant | grant insert on public.stories to authenticated; create policy loose on public.stories for insert to authenticated with check (true)
+    noticed: authenticated: adds a note
+caught | grant | grant update on public.stories to authenticated; create policy loose on public.stories for update to authenticated using (true)
+    noticed: authenticated: rewrites a note, and 1 more
+caught | grant | grant delete on public.stories to authenticated; create policy loose on public.stories for delete to authenticated using (true)
+    noticed: authenticated: deletes a note
+harmless | row level security | alter table private.gates disable row level security
+    why: No visitor has a grant on this table or may enter its schema, so every probe of it is still refused. Row level security is the second lock here.
+harmless | row level security | alter table private.visits disable row level security
+    why: No visitor has a grant on this table or may enter its schema, so every probe of it is still refused. Row level security is the second lock here.
+harmless | function, owner’s rights | grant usage on schema private to anon; grant execute on function private.hide_asked_about() to anon
+    why: Postgres lets nobody call a trigger function by hand, with the grant or without it (error 0A000).
+harmless | function, owner’s rights | grant usage on schema private to authenticated; grant execute on function private.hide_asked_about() to authenticated
+    why: Postgres lets nobody call a trigger function by hand, with the grant or without it (error 0A000).
+harmless | function, owner’s rights | grant execute on function public.answer_about(gate text, note uuid, verdict text, rules text) to authenticated
+    why: The function still refuses every caller without the gate key, as the probes show, and somebody who had the key could already call it as anon.
+harmless | function, owner’s rights | grant execute on function public.ask_about(gate text, note uuid) to authenticated
+    why: The function still refuses every caller without the gate key, as the probes show, and somebody who had the key could already call it as anon.
+harmless | function, owner’s rights | grant execute on function public.leave_entry(gate text, visitors text[], kind text, entry jsonb) to authenticated
+    why: The function still refuses every caller without the gate key, as the probes show, and somebody who had the key could already call it as anon.
+harmless | function, owner’s rights | grant execute on function public.look_of(gate text, note uuid) to authenticated
+    why: The function still refuses every caller without the gate key, as the probes show, and somebody who had the key could already call it as anon.
+harmless | function, owner’s rights | grant execute on function public.try_check(gate text, visitors text[]) to authenticated
+    why: The function still refuses every caller without the gate key, as the probes show, and somebody who had the key could already call it as anon.

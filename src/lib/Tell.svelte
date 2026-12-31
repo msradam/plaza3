@@ -126,7 +126,7 @@
 	{#if steps.length}
 		<details class="checked" bind:open={shown}>
 			<summary>How this was checked</summary>
-			<ol aria-live="polite">{#each steps as step, i (i)}<li>{line(step)}</li>{/each}</ol>
+			<ol aria-live="polite">{#each steps as step, i (i)}<li>{line(step)}{#if step.did === 'rules'}<a href="/about#rules">Read the rules</a>{/if}</li>{/each}</ol>
 		</details>
 	{/if}
 {/snippet}
@@ -222,6 +222,7 @@
 	details .label { margin-top: 10px; }
 	.checked ol { margin: 0 0 4px; padding-left: 1.4em; color: var(--quiet); font-size: 15px; font-weight: 550; }
 	.checked li + li { margin-top: 4px; }
+	.checked a { margin-left: 0.3em; }
 	.done .checked { margin: -12px 0 20px; }
 	summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 	/* A white edge, since one of the covers is as pink as the page. */

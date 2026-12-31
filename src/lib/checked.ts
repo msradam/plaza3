@@ -2,7 +2,7 @@ import { Held, REFUSED, UNSURE } from './data.ts';
 
 /** One thing the server did with a note, with the time that request measured. A model step with no time did not happen. */
 export type Step = { did: 'contact' } | { did: 'kept'; ms: number } | { did: 'handed'; ms: number } | { did: 'lists' } | { did: 'again'; kept: boolean }
-	| { did: 'model'; ms?: number; said?: string | null } | { did: 'put'; ms: number; open: boolean };
+	| { did: 'model'; ms?: number; said?: string | null } | { did: 'rules'; code: string; model: string } | { did: 'put'; ms: number; open: boolean };
 
 /** What a look found, as the refusal in data.ts words it. Nothing here says more than the refusal does. */
 export const SAID: Record<string, string> = {
@@ -28,6 +28,8 @@ export function line(s: Step): string {
 		case 'again': return s.kept ? 'Sent before. It is not read twice, so the answer that was kept is given again.' : 'Sent before, and no answer was kept then. It is not read twice.';
 		case 'model': return s.ms === undefined ? 'The safety model on Amazon Bedrock was not reached, so that step did not happen.'
 			: `Read by a safety model on Amazon Bedrock: ${took(s.ms)}. ${s.said ? (SAID[s.said] ?? SAID.unsure) : 'It gave no answer we could use.'}`;
+		// Enough to check at home: About prints the rules with this code, and the request that carried them.
+		case 'rules': return `The rules it was given have the code ${s.code}, and the model is ${s.model}.`;
 		case 'put': return s.open ? `Made public: ${took(s.ms)}.` : `Declined, and kept out of view: ${took(s.ms)}.`;
 	}
 }

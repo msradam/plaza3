@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { HELD } from '../person.ts';
-import { firstLook, POLICY, read, type Found } from './look.ts';
+import { asks, firstLook, look, POLICY, read, RULES, WORDS, type Found } from './look.ts';
 
 const said = (content: string | null, finish_reason = 'stop') => read({ choices: [{ finish_reason, message: { content, reasoning: 'CLEAR' } as { content: string | null } }] });
 test('only the one word clears a note', () => {
@@ -15,6 +17,24 @@ test('only the one word clears a note', () => {
 test('the rules offer every answer the site knows, first and last', () => {
 	assert.equal(POLICY.split('CLEAR, PERSON, INSULT, CLAIM, SEXUAL, AD or UNSURE').length, 3);
 	assert.deepEqual(Object.keys(HELD), ['person', 'insult', 'claim', 'sexual', 'ad', 'unsure']);
+});
+test('About prints the rules, their code and the request from the constants the server sends', async (t) => {
+	assert.equal(RULES, createHash('sha256').update(POLICY, 'utf8').digest('hex').slice(0, 8));
+	assert.match(RULES, /^[0-9a-f]{8}$/);
+	// What is sent to the model for a note is `asks`, to the letter.
+	process.env.AWS_ACCESS_KEY_ID = process.env.AWS_SECRET_ACCESS_KEY = 'x';
+	const sent = t.mock.method(globalThis, 'fetch', async () => Response.json({ choices: [{ finish_reason: 'stop', message: { content: 'CLEAR' } }] }));
+	assert.equal(await look('We sat a while.', { region: 'us-east-2', model: 'a-model', ms: 1000 }), 'clear');
+	assert.equal(sent.mock.calls[0].arguments[1]?.body, asks('a-model', 'We sat a while.'));
+	assert.deepEqual(JSON.parse(asks('a-model', WORDS)), { model: 'a-model', temperature: 0, max_tokens: 1000, messages: [{ role: 'system', content: POLICY }, { role: 'user', content: WORDS }] });
+	// The page takes all of it from those constants and writes none of it out by hand, so it cannot drift from the code.
+	const [server, page] = ['+page.server.ts', '+page.svelte'].map((f) => readFileSync(`src/routes/about/${f}`, 'utf8'));
+	assert.ok(server.includes('rules: POLICY, code: RULES, model: BEDROCK_MODEL_ID, words: WORDS, sent: asks(BEDROCK_MODEL_ID, WORDS)'));
+	for (const shown of ['<pre>{data.rules}</pre>', '<pre>{data.sent}</pre>', '{data.code}', '{data.model}', '{data.words}']) assert.ok(page.includes(shown), shown);
+	assert.ok(!page.includes(POLICY.split('\n')[0]) && !page.includes(RULES), 'no copy of the rules or their code is typed into the page');
+	// It promises the same rules and the same open model, and never the same answer.
+	assert.match(page, /the same rules and the same open model, and the answer may still differ from ours\./);
+	assert.doesNotMatch(page, /same answer|will match|identical/i);
 });
 test('a note is public only after a clear answer that was kept, and is told what stopped it', async (t) => {
 	t.mock.method(console, 'error', () => {});
