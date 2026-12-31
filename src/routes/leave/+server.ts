@@ -2,6 +2,7 @@ import { PostgrestClient } from '@aws-amplifygen3/postgrest-js';
 import { json, redirect } from '@sveltejs/kit';
 import { dev } from '$app/env';
 import { BEDROCK_MODEL_ID, BEDROCK_REGION, STORY_SECRET } from '$app/env/private';
+import { STEPS, type Step } from '#lib/checked.ts';
 import { NO_NOTES, UNSURE } from '#lib/data.ts';
 import { check } from '#lib/server/check.ts';
 import { firstLook, look, type Found } from '#lib/server/look.ts';
@@ -47,31 +48,70 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress }) =
 	const address = addressOf(dev ? null : request.headers.get('cloudfront-viewer-address'), getClientAddress());
 	// The publishable key can do nothing here by itself. The gate key lets it call this function and the two that opened uses.
 	const db = new PostgrestClient(new URL('rest', import.meta.env.AMPLIFY_BACKEND_URL).href, { headers: { apikey: import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY } });
+	const began = performance.now();
 	const { data, error, status } = await db.rpc('leave_entry', { gate: gate(STORY_SECRET), visitors: visitors(STORY_SECRET, address, new Date()), ...checked })
 		.abortSignal(AbortSignal.timeout(6000));
+	const kept = Math.round(performance.now() - began);
 	if (error) {
 		console.error('leave_entry failed', error.code);
 		if (error.code === '23514') return no(400, 'That was not saved. Please leave out emails, phone numbers, web addresses and @names.');
 		// A refusal means nothing was kept. Silence, or a proxy that gave up waiting, can hide a note that was.
 		return status >= 400 && ![408, 502, 504].includes(status) ? no(503, unsent) : no(502, UNSURE);
 	}
-	/** Lets the model read a note that was just kept. 'clear' when it is public now, else what stopped it, or null when nobody could look. */
-	async function looked({ id, place_id }: { id: string; place_id: string }): Promise<Found | null> {
-		if (!BEDROCK_MODEL_ID || !BEDROCK_REGION) return null;
+	/**
+	 * Lets the model read a note that was just kept. 'clear' when it is public now, else what stopped it, or null when nobody could look.
+	 * `say` hears each step with the time it took. Only times and the answer the writer gets anyway: never the note, the rules or what the model thought.
+	 */
+	async function looked({ id, place_id }: { id: string; place_id: string }, say: (step: Step) => void): Promise<Found | null> {
+		const since = (from: number) => Math.round(performance.now() - from);
+		/** Whether anything has been said yet, and whether anything has said how the note was judged. */
+		let begun = false, judged = false;
+		const tell = (step: Step) => {
+			// A note that was sent again was kept the first time, and may be public by now.
+			if (!begun && step.did !== 'again') say({ did: 'kept', ms: kept });
+			begun = true;
+			judged ||= step.did !== 'handed';
+			say(step);
+		};
 		const city = cityOf(place_id), at = city && placesOf(city).get(place_id);
-		return firstLook(id, at ? `${at.name} ${at.area ?? ''} ${at.street ?? ''}` : '', until,
+		const found = !BEDROCK_MODEL_ID || !BEDROCK_REGION ? null : await firstLook(id, at ? `${at.name} ${at.area ?? ''} ${at.street ?? ''}` : '', until,
 			async (name, args, ms) => {
+				// An answer with no model before it came from our own word lists.
+				if (name === 'answer_about' && !judged) tell({ did: 'lists' });
+				const from = performance.now();
 				const r = await db.rpc(name, { gate: gate(STORY_SECRET), ...args }).abortSignal(AbortSignal.timeout(ms));
 				if (r.error) throw new Error(r.error.code);
+				if (name === 'look_of') tell({ did: 'again', kept: typeof r.data === 'string' });
+				else if (name === 'answer_about') tell({ did: 'put', ms: since(from), open: r.data === true });
+				else if (r.data) tell({ did: 'handed', ms: since(from) });
 				return r.data;
 			},
-			(words, ms) => look(words, { region: BEDROCK_REGION, model: BEDROCK_MODEL_ID, ms }));
+			async (words, ms) => {
+				const from = performance.now();
+				const said = await look(words, { region: BEDROCK_REGION, model: BEDROCK_MODEL_ID, ms }).catch((e) => { tell({ did: 'model' }); throw e; });
+				tell({ did: 'model', ms: since(from), said });
+				return said;
+			});
+		if (!judged) tell({ did: 'model' });
+		return found;
 	}
 	switch (data) {
 		case 'saved': {
 			// A note is public or it is not, and its writer hears which at once. `held` says why not: a rule, or 'unchecked' when nobody could look.
-			const found = checked.kind === 'story' ? await looked(checked.entry as { id: string; place_id: string }) : undefined;
-			return json({ saved: true, open: found === 'clear', ...(found !== undefined && found !== 'clear' && { held: found ?? 'unchecked' }) }, { headers: { 'cache-control': 'no-store' } });
+			const answer = (found?: Found | null) => ({ saved: true, open: found === 'clear', ...(found !== undefined && found !== 'clear' && { held: found ?? 'unchecked' }) });
+			const fresh = { 'cache-control': 'no-store' };
+			if (checked.kind !== 'story') return json(answer(), { headers: fresh });
+			const entry = checked.entry as { id: string; place_id: string };
+			if (request.headers.get('accept') !== STEPS) return json(answer(await looked(entry, () => {})), { headers: fresh });
+			// The form asked to hear each step as it is taken: one line to a step, and the answer last. A reader who has left changes nothing, the look goes on.
+			return new Response(new ReadableStream({
+				async start(to) {
+					const line = new TextEncoder(), say = (said: object) => { try { to.enqueue(line.encode(`${JSON.stringify(said)}\n`)); } catch { /* Nobody is listening. */ } };
+					say({ did: 'contact' });
+					say(answer(await looked(entry, say).catch(() => null)));
+					try { to.close(); } catch { /* Closed from the other end. */ }
+				}
+			}), { headers: { ...fresh, 'content-type': STEPS } });
 		}
 		case 'slow': return no(429, 'That is a lot from one connection. Please try again in a couple of hours, or tomorrow.');
 		case 'full': return no(503, 'We have more to read than we can manage. Please try again in an hour.');

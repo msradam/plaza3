@@ -85,6 +85,9 @@ async function leaks(db: PGlite): Promise<string[]> {
 		if (call.code !== '42501') leak('leaves a note without the gate key');
 		for (const sql of [`select public.ask_about('a guess', '${WAITING}')`, `select public.answer_about('a guess', '${WAITING}', 'clear')`, `select public.look_of('a guess', '${APPROVED}')`])
 			if ((await as(db, who, sub, sql)).code !== '42501') leak('answers for the model without the gate key');
+		if ((await as(db, who, sub, 'select public.try_check($1, $2)', ['a guess', V])).code !== '42501') leak('tries the note check without the gate key');
+		if ((await as(db, who, sub, `insert into private.visits (visitor, kind) values ('${'f'.repeat(64)}', 'try')`)).code !== '42501') leak('raises the count of tries');
+		if ((await as(db, who, sub, "delete from private.visits where kind = 'try'")).code !== '42501') leak('clears the count of tries');
 	}
 	return found;
 }
@@ -107,7 +110,10 @@ test('the check above notices each way of loosening the rules', async () => {
 		'handles a request': 'alter table public.requests disable row level security',
 		'becomes a reviewer': 'grant insert on public.admins to authenticated; create policy oops on public.admins for insert to authenticated with check (true)',
 		'answers for the model without the gate key': `insert into private.gates values ('${createHash('sha256').update('a guess').digest('hex')}')`,
-		'leaves a note without the gate key': `insert into private.gates values ('${createHash('sha256').update('a guess').digest('hex')}')`
+		'leaves a note without the gate key': `insert into private.gates values ('${createHash('sha256').update('a guess').digest('hex')}')`,
+		'tries the note check without the gate key': `insert into private.gates values ('${createHash('sha256').update('a guess').digest('hex')}')`,
+		'raises the count of tries': 'grant usage on schema private to anon; grant insert on private.visits to anon; create policy oops on private.visits for insert to anon with check (true)',
+		'clears the count of tries': 'grant usage on schema private to authenticated; grant select, delete on private.visits to authenticated; create policy oops on private.visits for delete to authenticated using (true)'
 	};
 	await Promise.all(Object.entries(LOOSE).map(async ([what, sql]) => assert.ok((await leaks(await fresh(sql))).some((l) => l.endsWith(what)), `missed: ${what}`)));
 });
@@ -178,4 +184,35 @@ test('the first look makes a waiting note public or declines it, once, and nothi
 	assert.equal(await ask(id(62)), null);
 	assert.equal(await kept(id(62)), null);
 	assert.equal((await as(db, 'anon', null, 'select checked from public.stories')).code, '42501', 'a visitor does not see what the model said');
+});
+
+test('a try of the note check is counted and nothing more, five an hour for one visitor and 200 a day for everybody', async () => {
+	const db = await fresh(), other = (n: number) => [String(n).padStart(64, '0'), String(n + 1).padStart(64, '0')];
+	const said = async (gate: string, visitors: string[] = V, who: 'anon' | 'authenticated' = 'anon') => { const r = await as(db, who, who === 'anon' ? null : 'stranger', 'select public.try_check($1, $2) as said', [gate, visitors], true); return r.code ?? r.rows[0].said; };
+	const count = async () => Number((await db.query<{ n: number }>("select count(*) as n from private.visits where kind = 'try'")).rows[0].n);
+	assert.equal(await said('wrong'), '42501');
+	assert.equal(await said(KEY, V, 'authenticated'), '42501', 'only the site itself may count a try');
+	assert.equal(await said(KEY, [V[0]]), '22023');
+	assert.equal(await count(), 0);
+	for (let n = 0; n < 5; n++) assert.equal(await said(KEY), 'go');
+	assert.equal(await said(KEY), 'slow', 'five in an hour');
+	assert.equal(await said(KEY, ['d'.repeat(64), V[0]]), 'slow', 'midnight does not hand out five more');
+	assert.equal(await count(), 5, 'a try that was refused is not counted');
+	assert.equal((await leave(db, KEY, entry(70))).rows[0].said, 'saved', 'tries do not use up the notes somebody may leave');
+	// All that is kept of a try: the visitor's code for the day, that it was a try, and the hour after.
+	assert.deepEqual((await db.query("select visitor, kind, at = date_trunc('hour', now()) + interval '1 hour' as blurred from private.visits where kind = 'try' limit 1")).rows, [{ visitor: V[0], kind: 'try', blurred: true }]);
+	// Other visitors bring the day to one short of the ceiling. The next try is the last.
+	await db.exec("insert into private.visits (visitor, kind) select lpad(n::text, 64, '0'), 'try' from generate_series(1000, 1193) n");
+	assert.equal(await count(), 199);
+	assert.equal(await said(KEY, other(1)), 'go');
+	for (const n of [3, 5, 7]) assert.equal(await said(KEY, other(n)), 'full', 'somebody new is refused too');
+	assert.equal(await count(), 200, 'the ceiling holds');
+	assert.equal((await leave(db, KEY, entry(71), 'story', other(1))).rows[0].said, 'saved', 'a full box of tries stops no note');
+	// The number on the About page is the one the database goes by.
+	assert.match(readFileSync('migrations/20261231010000_try_the_check.sql', 'utf8'), /most constant int := 200;/);
+	assert.match(readFileSync('src/routes/about/+page.svelte', 'utf8'), /All visitors together get 200 a day/);
+	// A day later there is room again, for everybody.
+	await db.exec("update private.visits set at = at - interval '25 hours' where kind = 'try'");
+	assert.equal(await said(KEY, other(3)), 'go');
+	assert.equal(await said(KEY), 'go');
 });
