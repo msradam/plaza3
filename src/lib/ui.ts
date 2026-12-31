@@ -300,7 +300,7 @@ const OFTEN: Record<Kind, number> = { cafe: 4, book: 3, library: 2, game: 1, bar
 /** Nobody is sent to a bar by surprise from five in the morning until five in the afternoon, unless they ask for one. */
 const early = (now: Date) => { const { minute } = cityTime(now); return minute >= 300 && minute < 1020; };
 
-export type Want = Partial<Pick<Asked, 'kinds' | 'refused' | 'areas' | 'avoid' | 'borough' | 'things' | 'without'>> & {
+export type Want = Partial<Pick<Asked, 'kinds' | 'refused' | 'areas' | 'avoid' | 'borough' | 'things' | 'without' | 'young'>> & {
 	mood?: Eight | null;
 	/** Places by how well they suit the mood, best first. */
 	order?: string[];
@@ -475,10 +475,10 @@ export const the = (name: string) => (/^The /.test(name) ? `t${name.slice(1)}` :
 export const inside = (name: string) => `${name === 'MIT' ? 'at' : / (?:Side|Mile|Row)$|^(?:Waterfront|Staten Island|Roosevelt Island|City Island)$/.test(name) ? 'on' : 'in'} ${the(name)}`;
 /** Whether the sight close by is more than about a minute away, after 10 pm. */
 export const late = ({ by, at }: Place, now: Date): boolean => { const { minute } = cityTime(now); return !!by && (minute >= 1320 || minute < 360) && miles([by[2], by[3]], at) > 0.06; };
-/** What not to suggest at this time of the year and the day: a fire in the warm months, and sitting outside on a cold evening. */
+/** What not to suggest at this time of the year and the day: a fire in the warm months, sitting outside on a cold evening, and sitting outside at any hour from December to February, except in Los Angeles. ponytail: by the calendar and not the weather, so a warm day in January still gets no patio. */
 export function unkind(now: Date): string[] {
 	const { date, minute } = cityTime(now), month = new Date(date).getUTCMonth();
-	return warmer(now) ? ['thing-fire'] : (minute >= 1020 || minute < 300) && (month > 9 || month < 3) ? ['thing-yard', 'thing-roof'] : [];
+	return warmer(now) ? ['thing-fire'] : (month > 10 || month < 2 ? CITY.slug !== 'la' : (minute >= 1020 || minute < 300) && (month > 9 || month < 3)) ? ['thing-yard', 'thing-roof'] : [];
 }
 
 /** In an order of its own for each day, so that the same names are not always first. Corner shops stay out. */

@@ -56,6 +56,8 @@ export type Asked = {
 	things: string[]; without: string[];
 	/** The other words, for the mood. `no` is true after a "not". An empty word is where a phrase ends. */
 	rest: { word: string; no: boolean }[];
+	/** A child is coming along, which is why bars are refused. */
+	young?: true;
 };
 
 /** "A cafe, no coffee snobs" is still a cafe, and "a museum, no modern art" a museum. */
@@ -84,6 +86,10 @@ const LANDMARK = /\b(near|by|beside|behind|next to|close to|across from|around t
 const RATHER = /\b(?:(?:anything|anywhere|everything|somewhere) but|(?:instead|sick|tired) of|(?:bored|sick|tired|done|fed up) (?:of|with)(?= (?:all |the |these |those )*(?:bars?|pubs?|drinking|cafes?|coffee|museums?|galler|librar|books|game))|too (?:many|much) (?=bars|pubs|drinking|beer|wine|cafes|coffee|museums|galleries)|no (?:thanks|thank you) to|(?:rather|other) than|(?:allergic to|(?:afraid|scared|terrified|frightened) of)(?= (?:the |my |any |big )?(?:cat|dog|kitt|pup)))\b/g;
 /** Somebody who says so wants no bar. The comma ends what is refused there. */
 const SOBER = /\b(?:sober|non[ -]?alcoholic|alcohol[ -]free|(?:quit|quitting|stopped|gave up|given up|giving up) (?:drinking|alcohol|booze|beer|wine))\b/g;
+/** Somebody bringing a child is dealt no bar, unless they name the kind of place they want. "No kids", "kid free" and "once the kids are asleep" are the other wish. ponytail: a word list, so it misses "my daughter" with no age, and other languages. A place's own rule about children is not on the map. */
+const CHILD = /(?<!\b(?:no|not|without|minus|from|off|free of|like|inner|leave|leaving|left|ditch(?:ed|ing)?|drop(?:ped|ping)? off|once|after|when|while|before) (?:(?:an?|my|our|the|any|all|these|those|his|her|their) )*)\b(?:(?:[0-9]|1[0-7]|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen) ?(?:(?:years?|yrs?|months?|weeks?)[ -]?old|yo)|(?:kid|kiddo|child|toddler|infant|newborn|grandkid|grandchild|little one|preschooler|tween)s?|children|grandchildren|babies|(?:the|a|our|new) baby|(?:kid|child|family|baby)[ -]friendly)\b(?![ -]free\b| (?:are|r|is|were|was|will be|go|goes|went) (?:at|in|with|asleep|away|out|gone|to|finally)\b)/;
+/** Somebody else has the children tonight. */
+const MINDED = /\b(?:(?:baby ?)?sitters?|nann(?:y|ies)|child ?care|day ?care)\b/;
 /** Changing their mind halfway, as people do out loud. What comes after it counts, and so does what came before if they do not say it again. */
 const INSTEAD = /\b(?:(?:no|nah|nope) (?:wait(?! (?:times?|lists?|staff))|sorry|(?:actually )?i mean(?! it))|wait no(?=,| (?:an?|the|in|lets|make|i|actually)\b)|(?<!\b(?:no|not|dont|without|never)\b.*)wait no(?!.*\beither\b)|(?:actually no|no actually)(?= (?:an?|the|not|in|i|lets|make|maybe)\b)|(?:nah|hmm+ no|actually no)(?=,? (?:an?|the|make|lets|maybe)\b)|scrap that|never ?mind(?! (?:the|about|if|that|how|what)\b)|scratch that|on second thoughts?|make (?:that|it) (?=an?\b)|i mean(?! it))\b/g;
 /** "Or if not, a cafe" and "a bar if there's no cafe open" would take either. */
@@ -191,7 +197,7 @@ export function ask(text: string, areas: Area[] = []): Asked {
 	const parts = plain(text).replace(/\bbk\b/g, 'brooklyn').split(INSTEAD).filter((x) => x.trim());
 	// What they said no to stays so, unless they go on to ask for it.
 	const keep = (was: string[], now: string[], asked: string[]) => [...new Set([...was.filter((x) => !asked.includes(x)), ...now])];
-	return parts.map((x) => read(x, areas, names)).reduce((was, now) => {
+	const got = parts.map((x) => read(x, areas, names)).reduce((was, now) => {
 		const refused = keep(was.refused, now.refused, now.kinds) as Kind[], without = keep(was.without, now.without, now.things);
 		const where = now.areas.length || now.borough || now.near ? now : was, named = now.areas.map((a) => a[0]);
 		const avoid = keep(was.avoid, now.avoid, [...named, ...(now.areas.length ? [] : (now.borough?.areas ?? []))]);
@@ -201,6 +207,9 @@ export function ask(text: string, areas: Area[] = []): Asked {
 			things: [...new Set([...was.things.filter((k) => (k === 'chair' || !now.things.length) && !(k === 'free' && now.kinds.length && !now.kinds.some((x) => x === 'museum' || x === 'gallery'))), ...now.things])].filter((k) => !without.includes(k)), without, rest: [...was.rest, { word: '', no: false }, ...now.rest]
 		};
 	}, read('', []));
+	const whole = plain(text);
+	// A stroller that needs a way in has a child in it.
+	return (CHILD.test(whole) || (got.things.includes('chair') && /\b(?:stroller|push ?chair)/.test(whole))) && !MINDED.test(whole) && !got.kinds.length && !got.refused.includes('bar') ? { ...got, refused: [...got.refused, 'bar'], young: true } : got;
 }
 /** Reads one go at it. */
 function read(text: string, areas: Area[], capital = new Set<string>()): Asked {

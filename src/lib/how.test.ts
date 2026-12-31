@@ -121,3 +121,10 @@ test('a time limit is printed with the seed, and the script takes it and deals t
 	// A roll link carries no limit, so it deals as it did.
 	assert.equal(rolled(places, writeRoll({ seed, minute: MINUTE, start: 'NoHo' }), 0, MINUTE * 60_000)!.because.place, redeal(places, { seed, minute: MINUTE, start: 'NoHo' })!.place.id);
 });
+
+test('the receipt says that bars were left out for a child, and not that the visitor said no to them', () => {
+	const steps = [{ what: 'all' as const, n: 9 }, { what: 'no' as const, n: 5 }];
+	assert.match(how({ steps }, 'New York', { refused: ['bar'], young: true }), /^5 after leaving out bars, since a child is coming along\.$/m);
+	assert.match(how({ steps }, 'New York', { refused: ['bar', 'cafe'], young: true }), /^5 after leaving out what you said no to, and bars, since a child is coming along\.$/m);
+	assert.match(how({ steps }, 'New York', { refused: ['bar'] }), /^5 after leaving out what you said no to\.$/m);
+});

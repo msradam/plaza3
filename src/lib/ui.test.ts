@@ -9,7 +9,7 @@ import { pickTry, TRIES, trying } from './tries.ts';
 import { cityAt, visit } from './city.ts';
 import { openNow } from './opening.ts';
 import { farFrom, how, onFoot, reason, timed } from './how.ts';
-import { beginning, deal, due, daily, few, findAreas, findMarks, fit, followers, keepSpare, keepStart, loadSpare, loadStart, middles, miles, nearest, oneOff, pairs, planHref, sentences, together, when, type Plan } from './ui.ts';
+import { beginning, deal, due, daily, few, findAreas, findMarks, fit, followers, keepSpare, keepStart, loadSpare, loadStart, middles, miles, nearest, oneOff, pairs, planHref, sentences, together, unkind, when, type Plan } from './ui.ts';
 import { around, arrive, blank, findPlaces, hasContact, headline, KINDS, look, MOOD_LOOK, openFirst, recent, string, titled, type Mine } from './ui.ts';
 
 test('around finds the phrase, or leaves the words whole', () => {
@@ -472,4 +472,18 @@ test('how long they have is kept as the choice alone, and anything else kept the
 		keepSpare(0);
 		assert.deepEqual([loadSpare(), kept.get('third-plaza:spare')], [0, '[]']);
 	} finally { Reflect.deleteProperty(globalThis, 'localStorage'); }
+});
+
+test('nobody is sent to a patio or a roof in winter, except in Los Angeles', () => {
+	const noon = (day: string) => new Date(`${day}T20:00:00Z`), out = ['thing-yard', 'thing-roof'];
+	try {
+		visit('nyc');
+		for (const day of ['2026-12-08', '2027-01-20', '2027-02-27']) assert.deepEqual(unkind(noon(day)), out, day);
+		// Spring and fall afternoons are fine, and their evenings are not.
+		for (const day of ['2026-11-10', '2027-03-10', '2027-04-20']) assert.deepEqual(unkind(noon(day)), [], day);
+		assert.deepEqual(unkind(new Date('2026-11-10T23:30:00Z')), out);
+		assert.deepEqual(unkind(noon('2026-07-04')), ['thing-fire']);
+		visit('la');
+		assert.deepEqual(unkind(noon('2027-01-20')), []);
+	} finally { visit('nyc'); }
 });
