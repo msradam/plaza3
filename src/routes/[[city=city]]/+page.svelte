@@ -111,7 +111,9 @@
 	const moment = $derived(MOMENT_KEYS.find((m) => m === at.get('moment')) ?? null);
 	/** A roll that several phones share: what follows "#roll=" in the address. No browser sends that part anywhere, and it is read only once this page runs. */
 	const roll = $derived((looked && /^#roll=(.+)/.exec(page.url.hash)?.[1]) || '');
-	const view = $derived(at.get('leave') ? 'tell' : at.get('go') === 'none' ? 'none' : at.get('go') || (at.get('story') && (at.get('do') || at.get('card'))) ? 'card' : at.get('story') || at.get('place') ? 'place' : at.get('view') === 'map' ? 'map' : at.get('view') === 'saved' ? 'saved' : at.get('view') === 'near' ? 'near' : roll ? 'roll' : 'home');
+	/** A hop: what follows "#hop=" in the address, read the same way. */
+	const hop = $derived(looked ? /^#hop=(.*)/.exec(page.url.hash)?.[1] : undefined);
+	const view = $derived(at.get('leave') ? 'tell' : at.get('go') === 'none' ? 'none' : at.get('go') || (at.get('story') && (at.get('do') || at.get('card'))) ? 'card' : at.get('story') || at.get('place') ? 'place' : at.get('view') === 'map' ? 'map' : at.get('view') === 'saved' ? 'saved' : at.get('view') === 'near' ? 'near' : roll ? 'roll' : hop !== undefined ? 'hop' : 'home');
 
 	/** The notes from this city. Every city's arrive together. */
 	const local = $derived(approved.filter((s) => places.has(s.place_id)));
@@ -612,7 +614,7 @@
 			return place && !asked ? { title: place.name, says: `${[about(place), place.street, town()].filter(Boolean).join(', ')}. ${TAGLINE}`, path: `${ROOT}?place=${place.id}`, hide: false } : { ...root, title: place?.name ?? root.title, hide: true };
 		}
 		if (view === 'map') return { ...root, title: moment ? `Places ${MOMENTS[moment].good} in ${CITY.name}` : `Map of ${CITY.name}`, path: `${ROOT}?view=map${moment ? `&moment=${moment}` : ''}` };
-		const name = { tell: left ? 'Thank you' : 'Leave a note for the next person', saved: 'Saved', near: 'Places near me', none: awake ? 'Open again' : 'Nothing open right now', roll: 'Roll together', home: '' }[view];
+		const name = { tell: left ? 'Thank you' : 'Leave a note for the next person', saved: 'Saved', near: 'Places near me', none: awake ? 'Open again' : 'Nothing open right now', roll: 'Roll together', hop: 'Roll a hop', home: '' }[view];
 		return { ...root, title: name || root.title, hide: view !== 'home' };
 	});
 </script>
@@ -687,6 +689,9 @@
 				<a class="link" href="{ROOT}?view=near" data-sveltekit-reset onclick={locate}>List places near me</a>
 				<!-- The link carries the start and nothing else: a neighborhood or the whole city, never where they are and never what they typed. -->
 				<button class="link js" onclick={async () => { location.hash = `roll=${(await import('#lib/how.ts')).freshRoll(hoods.has(start) ? start : '')}`; }}>Roll together</button>
+				<!-- The same start rides along, or only the word "me". Where they are is asked for by this press, and stays in the page. -->
+				<a class="link js" href="#hop={encodeURIComponent(start)}" onclick={() => { if (start === 'me') locate(); }}>Roll a hop</a>
+				<p class="quiet js">A hop is three places in a row, each a short walk from the last.</p>
 			</div>
 		</div>
 		<!-- Beside the button that needs them. -->
@@ -731,7 +736,7 @@
 	{/if}
 
 	<!-- Where the blanks were, so nothing above it moves. -->
-	{#if !(view === 'home' && bare) && !(view === 'roll' && areas.length)}{@render failure()}{/if}
+	{#if !(view === 'home' && bare) && !((view === 'roll' || view === 'hop') && areas.length)}{@render failure()}{/if}
 	{#if loading}
 		<noscript><p class="bare">This part needs JavaScript. <a href={ROOT}>Surprise me</a> works without it.</p></noscript>
 		<div class="blanks" aria-hidden="true"><div></div><div></div><div></div></div>
@@ -825,6 +830,8 @@
 		</section>{/if}
 	{:else if view === 'roll' && areas.length}
 		{#await import('#lib/Roll.svelte') then { default: Roll }}<Roll code={roll} {places} {now} onroll={() => rollOn()} onshare={() => share(`${ROOT}#roll=${roll}`, 'Roll with me. We get the same place.', 'plaza³')} />{/await}
+	{:else if view === 'hop' && hop !== undefined && areas.length}
+		{#await import('#lib/Hop.svelte') then { default: Hop }}<Hop code={hop} {places} {now} {me} {finding} {locate} {share} onkept={recall} />{/await}
 	{:else if view === 'tell' && (left || !lost)}
 		{#key `${first?.id} ${at.get('leave')}`}
 			<!-- The form came with the page's data. A change of address that loaded nothing fetches it here. -->
@@ -862,7 +869,7 @@
 		<div class="empty lost"><div><h1 tabindex="-1" data-focus>{at.get('story') || lost ? 'That note is not here.' : 'That place is not here.'}</h1>{#if at.get('story')}<p>It may have been taken down.</p>{/if}</div><div class="art"><Art drawing="globe" /></div><a class="pill" href={ROOT}>Back to plaza³</a></div>
 	{/if}
 </main>
-{#if view === 'home' || view === 'saved' || view === 'near' || view === 'roll'}<footer><a class="link" href="/about">About</a><p>Places and hours from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p></footer>{/if}
+{#if view === 'home' || view === 'saved' || view === 'near' || view === 'roll' || view === 'hop'}<footer><a class="link" href="/about">About</a><p>Places and hours from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p></footer>{/if}
 
 {#snippet key()}
 	<ul class="key">
@@ -901,6 +908,7 @@
 	.from select:hover { text-decoration-thickness: 2.5px; }
 	/* The same mark as beside the city's name, smaller. */
 	.from::after { content: ''; width: 7px; height: 7px; margin: -4px 0 0 2px; border: solid var(--quiet); border-width: 0 2px 2px 0; rotate: 45deg; pointer-events: none; }
+	.also > .quiet { flex-basis: 100%; margin-top: -6px; font-size: 15px; }
 	.other { margin-top: 28px; }
 	.quiet { color: var(--quiet); }
 	.quiet a { display: inline-block; padding: 10px 0; margin: -10px 0; }

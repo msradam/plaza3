@@ -1,0 +1,180 @@
+<script lang="ts" module>
+	/** A hop from where somebody is, by its code: where that was, and what this device had been dealt by then. Both stay in this page and are in no link, so such a hop lasts as long as the page does. */
+	let stood: { code: string; from: [number, number]; seen: string[] } | undefined;
+</script>
+
+<script lang="ts">
+	import { untrack } from 'svelte';
+	import { CITY, cityAt, ROOT } from './city.ts';
+	import type { Place } from './data.ts';
+	import { again, BETWEEN, fresh, hop, STAY } from './hop.ts';
+	import { FRESH, hood, onFoot, over, readRoll } from './how.ts';
+	import { check, cityTime, clock, doors } from './opening.ts';
+	import { trying } from './tries.ts';
+	import { about, feet, keepDealt, keepPlans, loadDealt, loadPlans, look, the, type Pair } from './ui.ts';
+	import Art from './Art.svelte';
+	import Die from './Die.svelte';
+
+	type Props = {
+		/** What follows "#hop=" in the address, which no browser sends anywhere: a whole code deals its hop, and a start alone asks for a fresh one from there. */
+		code: string;
+		places: Map<string, Place>;
+		now: Date;
+		/** Where the visitor is, when the page knows, and how asking the device went. */
+		me: [number, number] | null;
+		finding: string;
+		locate: () => unknown;
+		/** True when the link went on the clipboard. */
+		share: (path: string, text: string, title: string) => Promise<boolean>;
+		/** Plans and dealt places were written on this device, so the page reads them again. */
+		onkept: () => void;
+	};
+	let { code, places, now, me, finding, locate, share, onkept }: Props = $props();
+	const list = $derived([...places.values()]);
+	const draw = $derived(readRoll(code));
+	/** The start alone, when that is all the address has. */
+	const bare = $derived.by(() => { try { return draw ? null : decodeURIComponent(code); } catch { return null; } });
+	const known = (start: string) => !start || hood(list, start).length > 0;
+	const own = $derived(draw?.start === 'me' && stood?.code === code ? stood : undefined);
+	/** Null when the code deals nothing here. It does not go by the clock, so the hop stays as it is while somebody reads it. */
+	const stops = $derived(draw && (own || (draw.start !== 'me' && known(draw.start))) ? hop(list, { ...draw, start: own ? '' : draw.start }, own) : null);
+	/** Where a hop from "where I am" would start, or null when the device has not said or it is in another city. */
+	const here = $derived(me && cityAt(me) === CITY ? me : null);
+	const stage = $derived(stops ? (over(draw!, +now) ? 'over' : stops.length ? 'ready' : 'shut') : draw ? (draw.start === 'me' ? 'wait' : 'broken') : bare === 'me' ? (here ? 'wait' : finding === 'looking' ? 'looking' : me ? 'away' : 'where') : bare !== null && known(bare) ? 'wait' : 'broken');
+	const at = (minute: number) => clock(cityTime(new Date(minute * 60_000)).minute);
+	const walk = (far: number) => { const says = onFoot(far) || feet(far); return says[0].toUpperCase() + says.slice(1); };
+	const spots = $derived((stops ?? []).map((s) => s.found.place));
+	/** The map lays a string between the two places of a pair of notes, and reads only where those are. A leg is given to it as such a pair. No note is made up or shown. */
+	const legs = $derived(spots.slice(1).map((p, i) => ({ id: p.id, from: { place_id: spots[i].id }, to: { place_id: p.id } }) as Pair));
+	let copied = $state(''), took = $state.raw<{ code: string; kept: boolean } | null>(null);
+
+	/** Deals a fresh hop and puts its code in the address, in the place of what was there. What it deals counts as dealt on this device, so the next one goes elsewhere. */
+	function roll(start: string, from?: [number, number]) {
+		const seen = loadDealt(), got = fresh(list, start, { from, seen }), ids = got.stops.map((s) => s.found.place.id);
+		if (from) stood = { code: got.code, from, seen };
+		keepDealt([...seen.filter((id) => !ids.includes(id)), ...ids].slice(-3000));
+		onkept();
+		location.replace(`#hop=${got.code}`);
+	}
+	// A start alone is rolled from as soon as it can be. A hop from where somebody was, opened on a page that never knew where, starts over from where this one is.
+	$effect(() => {
+		if (stage !== 'wait') return;
+		if (draw) return void location.replace('#hop=me');
+		const go = () => untrack(() => roll(bare!, bare === 'me' ? here! : undefined));
+		// The page hears of a pressed link before the browser has followed it, and an address set in between would be lost under the link's own. So the roll waits for the browser.
+		if (location.hash === `#hop=${code}`) return go();
+		addEventListener('hashchange', go, { once: true });
+		return () => removeEventListener('hashchange', go);
+	});
+	/** Each stop becomes a plan of its own, in the order of the hop, where the plans of single cards are kept. */
+	function take() {
+		const at = Date.now(), mine = stops!.map(({ found: { place, name } }) => ({ id: `${name}@${place.id}`, place: place.id, text: trying(name, place)!, at, where: { name: place.name, street: place.street, area: place.area, hours: place.hours, at: place.at } }));
+		took = { code, kept: keepPlans([...loadPlans().filter((p) => !mine.some((m) => m.id === p.id)), ...mine]) };
+		onkept();
+	}
+	const focus = (h: HTMLElement) => { if (document.activeElement === document.body) h.focus(); };
+	/** What a page with no hop on it says: a heading, and a line under it. */
+	const said = $derived(({
+		looking: ['Looking for you.', ''],
+		where: ['Where from?', 'A hop from where you are needs your location. It stays on this device and is in no link.'],
+		away: [`You are not in ${CITY.name}.`, 'A hop from where you are would not be a short walk. It can start from the whole city.'],
+		broken: ['This hop link is not whole.', 'A part of it went missing on the way.'],
+		over: ['This hop is over.', `It was rolled at ${draw ? at(draw.minute) : ''}, and a hop is good for ${FRESH} minutes, since places close. Plans you took from it are still under Saved.`],
+		shut: ['Nothing is open long enough for a hop right now.', `It’s ${clock(cityTime(now).minute)} in ${CITY.name}.`]
+	} as Record<string, string[]>)[stage] ?? []);
+</script>
+
+{#if stage === 'ready' && draw && stops}
+	<div class="hop">
+		<div>
+			<div class="why">{#key code}<Die />{/key}<p class="plan">A hop from {own ? 'where you are' : draw.start ? the(draw.start) : `all of ${CITY.name}`}, rolled at {at(draw.minute)}</p></div>
+			<h1 tabindex="-1" data-focus {@attach focus}>{['One place this time.', 'Two places in a row.', 'Three places in a row.'][stops.length - 1]}</h1>
+			<p class="lead">{stops.length > 1 ? 'Each is a short walk from the last, with a little thing to try.' : 'No second stop fits right now, so this hop is one card.'}</p>
+		</div>
+		<ol aria-live="polite">
+			{#each stops as { found: { place, name }, minute, far } (place.id)}
+				<li>
+					{#if far !== undefined}<p class="walk">{walk(far)}</p>{/if}
+					<a href="{ROOT}?go={place.id}&try={name}">
+						<Art disc={look(place.kind, place.id).paint} kind={place.kind} />
+						<span>
+							<!-- What there is to try comes first, as it does on the card. -->
+							<b>{trying(name, place)}</b>
+							<span class="where">{place.name}<span class="sr">.</span></span>
+							<span class="quiet">{[about(place), place.street].filter(Boolean).join('. ')}</span>
+							<span class="quiet">Around {at(minute)}. {doors(place, new Date(minute * 60_000)).says}</span>
+						</span>
+					</a>
+				</li>
+			{/each}
+		</ol>
+		<div class="row">
+			{#if stops.length > 1}<button class="pill" onclick={take}>Take this hop with me</button>{:else}<a class="pill" href="{ROOT}?go={spots[0].id}&try={stops[0].found.name}">Open this card</a>{/if}
+			<button class="pill soft" onclick={() => roll(own ? 'me' : draw.start, own?.from)}>Roll again</button>
+			{#if !own}<button class="pill soft" onclick={async () => { const it = code; copied = (await share(`${ROOT}#hop=${it}`, `A hop of ${stops.length === 1 ? 'one place' : `${stops.length} places`}. Open it and you get the same.`, 'plaza³')) ? it : ''; }}>{copied === code ? 'Link copied' : 'Share'}</button>{/if}
+		</div>
+		<div role="status">{#if took?.code === code}<p>{took.kept ? `Got it. Your ${stops.length} little plans are under Saved, on this device.` : 'This browser cannot keep plans after you leave.'} <a href="{ROOT}?view=saved">See them</a></p>{/if}</div>
+		{#if stops.length > 1}
+			<p class="quiet">Times are a guess: {STAY} minutes at each stop and about {BETWEEN} to get to the next. Each walk is half a mile or less in a straight line, not a route.{stops.some((s) => doors(s.found.place, new Date(s.minute * 60_000)).guess) ? ` ${check(new Date(draw.minute * 60_000))}` : ''}</p>
+			<!-- The map is asked for by name, as the page's own map is, so the first page carries nothing more for it. -->
+			<div class="map">{#await import('./Map.svelte') then { default: Small }}<Small places={new Map(spots.map((p) => [p.id, p]))} stories={[]} focus={spots} show={spots.map((p) => p.at)} pairs={legs} />{:catch}<!-- Every stop is in the list beside it. -->{/await}</div>
+		{/if}
+		<p class="quiet">{own ? 'This hop went by where you are, which is in no link, so there is none to send.' : `The link is good until ${at(draw.minute + FRESH)}, and everybody who opens it gets the same hop. What follows the # stays in the browser, so plaza³ never sees it.`}</p>
+		<details class="how">
+			<summary>How this was picked</summary>
+			{#each stops as s, i (s.found.place.id)}<p class="steps"><b>Stop {i + 1}, {s.found.place.name}</b>{`\n${s.says}`}</p>{/each}
+			<p class="steps">{again(list, stops, { ...draw, start: own ? '' : draw.start }, own)}</p>
+		</details>
+		<a class="link" href={ROOT}>Back to plaza³</a>
+	</div>
+{:else if stage !== 'wait'}
+	<!-- The box an empty page has, since each of these is a question or a way out. -->
+	<div class="hop ask">
+		<div>
+			<h1 tabindex="-1" data-focus {@attach focus}>{said[0]}</h1>
+			<p class="lead">{said[1]}</p>
+		</div>
+		<div class="row">
+			{#if stage === 'where'}<button class="pill" onclick={locate}>Use my location</button>{/if}
+			{#if stage === 'over' && draw}<button class="pill" onclick={() => roll(own ? 'me' : draw.start, own?.from)}>Roll a fresh hop</button>
+			{:else if stage !== 'looking' && stage !== 'shut'}<a class={['pill', { soft: stage === 'where' }]} href="#hop=">Start from all of {CITY.name}</a>{/if}
+		</div>
+		<a class="link" href={ROOT}>Back to plaza³</a>
+	</div>
+{/if}
+
+<style>
+	.hop { display: grid; grid-template-columns: 1.15fr 1fr; justify-items: start; align-items: start; gap: 18px 40px; margin: 18px var(--edge) 48px; }
+	.hop > * { grid-column: 1; }
+	.ask { grid-template-columns: 1fr; align-content: space-between; min-height: 320px; padding: 26px; border-radius: var(--box); background: var(--pink); }
+	.why { display: flex; align-items: center; gap: 10px; }
+	.plan { font-weight: 700; line-height: 1.25; }
+	h1 { max-width: 11em; margin-top: 8px; font-size: clamp(38px, 4.4vw, 60px); }
+	p { max-width: 34em; text-wrap: pretty; }
+	.lead { margin-top: 14px; font-size: 21px; font-weight: 600; line-height: 1.3; }
+	ol { display: grid; gap: 4px; width: 100%; max-width: 34em; margin: 0; padding: 0; list-style: none; }
+	/* A stop is a row as every list has them, on a fill of its own so that three read as three. */
+	li a { display: grid; grid-template-columns: 50px 1fr; gap: 14px; align-items: start; padding: 14px 16px; border-radius: var(--inner); background: var(--soft); text-decoration: none; overflow-wrap: anywhere; }
+	li a:hover { background: var(--soft-hover); }
+	li a :global(svg) { width: 50px; height: 50px; }
+	span > span { display: block; }
+	b { display: block; font-size: 21px; font-weight: 750; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+	.where { margin-top: 4px; font-weight: 600; }
+	/* The walk stands between two stops, on the line that joins them. */
+	.walk { margin: 0 0 4px 40px; padding: 6px 0 6px 18px; border-left: 2.5px solid var(--ink); font-size: 15px; font-weight: 600; }
+	.quiet { color: var(--quiet); }
+	.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+	[role='status'] p { font-weight: 600; }
+	/* It stays in the page while it is empty, so that a screen reader hears it fill, and takes no room. */
+	[role='status']:empty { margin-top: -18px; }
+	.map { grid-area: 1 / 2 / span 8; justify-self: stretch; position: sticky; top: 18px; height: min(560px, calc(100svh - 150px)); border-radius: var(--box); overflow: hidden; }
+	summary { display: flex; align-items: center; width: fit-content; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+	.steps { margin-top: 14px; white-space: pre-line; }
+	/* The name of a stop is the first line of its counts. */
+	.steps b { display: inline; }
+	@media (max-width: 899px) {
+		.hop { grid-template-columns: minmax(0, 1fr); }
+		.map { grid-area: auto; position: static; height: 260px; }
+	}
+	@media (max-width: 599px) { .hop { margin: 8px var(--edge) 32px; } .ask { padding: 20px; } h1 { font-size: 36px; } .lead { font-size: 17px; } .row .pill { flex: 1 1 auto; } }
+</style>
