@@ -4,12 +4,12 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { visit } from './city.ts';
 import type { Place } from './data.ts';
-import { again, BETWEEN, fresh, hop, hops, REACH, STAY, type Stop } from './hop.ts';
+import { again, BETWEEN, fresh, hop, hops, REACH, route, STAY, type Stop } from './hop.ts';
 import { again as card, readRoll, redeal, upTo } from './how.ts';
 import { only, suited, type Moods } from './mood.ts';
 import { cityTime, openFor, openLikely } from './opening.ts';
 import { trying } from './tries.ts';
-import { deal, LEFT, miles, route, seeded, type Plan } from './ui.ts';
+import { deal, LEFT, miles, seeded, type Plan } from './ui.ts';
 
 visit('nyc');
 const places = (JSON.parse(readFileSync(new URL('../../static/places/nyc.json', import.meta.url), 'utf8')) as { places: Place[] }).places;

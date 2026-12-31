@@ -116,8 +116,6 @@ export function look(kind: Kind, id: string, tint?: string): { paint: string; dr
 
 /** Directions, leaving the way of travel to the map app. */
 export const directions = (p: Place) => `https://www.google.com/maps/dir/?api=1&destination=${p.at[1]},${p.at[0]}`;
-/** One walk through the stops of a hop in order: from the first to the last, by way of those between. Nobody's own whereabouts are in it. */
-export const route = (stops: [number, number][]) => { const [from, ...by] = stops.map(([lng, lat]) => `${lat},${lng}`); return `https://www.google.com/maps/dir/?api=1&origin=${from}&destination=${by.pop()}${by.length ? `&waypoints=${by.join('%7C')}` : ''}&travelmode=walking`; };
 
 export const WEEK = [LONG[6], ...LONG.slice(0, 6)];
 export const PARTS: Record<Part, string> = { morning: 'morning', afternoon: 'afternoon', evening: 'evening', late: 'late at night' };

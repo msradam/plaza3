@@ -4,6 +4,9 @@ import type { Place } from './data.ts';
 import { hood, how, proof, writeRoll, type Draw } from './how.ts';
 import { deal, miles, seeded, type Dealt, type Plan, type Want } from './ui.ts';
 
+/** One walk through the stops of a hop in order: from the first to the last, by way of those between. Nobody's own whereabouts are in it. */
+export const route = (stops: [number, number][]) => { const [from, ...by] = stops.map(([lng, lat]) => `${lat},${lng}`); return `https://www.google.com/maps/dir/?api=1&origin=${from}&destination=${by.pop()}${by.length ? `&waypoints=${by.join('%7C')}` : ''}&travelmode=walking`; };
+
 /** The farthest the next stop may be from the last, in miles in a straight line. At the pace the cards use, that is about ten minutes on foot. */
 export const REACH = 0.5;
 /** The minutes we suppose somebody stays at a stop, and the minutes we allow for getting to the next one. */

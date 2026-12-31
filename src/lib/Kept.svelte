@@ -1,9 +1,9 @@
 <script lang="ts">
 	// Loaded under Saved when a hop was taken whole, so the first page carries nothing for it.
 	import type { Snippet } from 'svelte';
-	import { hops } from './hop.ts';
+	import { hops, route } from './hop.ts';
 	import { cityTime, clock } from './opening.ts';
-	import { route, type Plan } from './ui.ts';
+	import type { Plan } from './ui.ts';
 
 	/** The plans under Saved, in the page's order, and the row the page draws for one. */
 	let { plans, row }: { plans: Plan[]; row: Snippet<[Plan]> } = $props();

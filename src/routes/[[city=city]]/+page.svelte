@@ -765,6 +765,8 @@
 				<button class="link js" onclick={async () => { location.hash = `roll=${(await import('#lib/how.ts')).freshRoll(hoods.has(start) ? start : '')}`; }}>Roll together</button>
 				<!-- The same start rides along, or only the word "me". Where they are is asked for by this press, and stays in the page. -->
 				<span class="js"><a class="link" href="#hop={encodeURIComponent(start)}" onclick={() => { if (start === 'me') locate(); }}>Roll a hop</a><span class="quiet">, three places in a row</span></span>
+				<!-- A later time is for one card. Said here, so that nobody rolls for Saturday and is dealt tonight. -->
+				{#if hence}<span class="quiet js">These two go by what is open now.</span>{/if}
 			</div>
 		</div>
 		<!-- Beside the button that needs them. -->
