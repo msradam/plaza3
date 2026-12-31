@@ -748,8 +748,10 @@
 			</div>
 			<Wish bind:text={wish} areas={known} {mood} {called} busy={dealing} onread={(want, mood, deaf) => (typed = { want, mood, deaf })} onsurprise={(near) => (near ? surprise('me') : surprise(start, true))} />
 			<div class="also">
+				<!-- Three choices, drawn as fields, and under them three ways to go elsewhere, drawn as links. -->
+				<div class="picks js">
 				<!-- It has no name and is in no form, so the choice is never sent. The device is asked only when they choose "Where I am". -->
-				<label class="from js">Start from
+				<label class="from">Start from
 					<select value={start === 'me' || hoods.has(start) ? start : ''} onchange={(e) => begin(e.currentTarget.value)}>
 						<option value="">All of {CITY.name}</option>
 						<option value="me">Where I am</option>
@@ -757,20 +759,20 @@
 					</select>
 				</label>
 				<!-- Like the start: no name, no form, and only the choice is kept on this device. -->
-				<label class="from js">I have
+				<label class="from">I have
 					<select value={spare} onchange={(e) => keepSpare((spare = +e.currentTarget.value))}>
 						{#each [0, ...SPARES] as n (n)}<option value={n}>{span(n)}</option>{/each}
 					</select>
 				</label>
 				<!-- Like the two before it: no name and no form. This one is not kept either, so it is in this page alone and starts at "Now" on the next visit. -->
-				<label class="from js">Going
+				<label class="from">Going
 					<select value={hence} onchange={(e) => (chosen = +e.currentTarget.value)}>
 						<option value={0}>Now</option>
 						{#each whens as w (w.at)}<option value={w.at}>{w.says}</option>{/each}
 					</select>
 				</label>
-				<!-- The choices keep a row to themselves where there is room, and the links start the next. -->
-				<span class="gap js"></span>
+				</div>
+				<div class="ways">
 				<a class="link" href="{ROOT}?view=near" data-sveltekit-reset onclick={locate}>List places near me</a>
 				<!-- The link carries the start and nothing else: a neighborhood or the whole city, never where they are and never what they typed. -->
 				<button class="link js" onclick={async () => { location.hash = `roll=${(await import('#lib/how.ts')).freshRoll(hoods.has(start) ? start : '')}`; }}>Roll together</button>
@@ -778,6 +780,7 @@
 				<span class="js"><a class="link" href="#hop={encodeURIComponent(start)}" onclick={() => { if (start === 'me') locate(); }}>Roll a hop</a><span class="quiet">, three places in a row</span></span>
 				<!-- A later time is for one card. Said here, so that nobody rolls for Saturday and is dealt tonight. -->
 				{#if hence}<span class="quiet js">These two go by what is open now.</span>{/if}
+				</div>
 			</div>
 		</div>
 		<!-- Beside the button that needs them. -->
@@ -845,16 +848,21 @@
 			<h2 class="first">Your little plans</h2>
 			<ul class="plans">
 				{#snippet row(p: Plan)}
+					{const at = $derived(places.get(p.place))}
+					<!-- Drawn as every list of places is: the picture, what to try, then where. What can be done with it is small, under it. -->
 					<li>
-						<a href={planHref(p)}><b dir="auto">{p.text}</b> {places.get(p.place)?.name}{#if soon(p)}<br />{@render time(p)}{/if}</a>
-						<span>
+						<a href={planHref(p)}>
+							<Art disc={look(at?.kind ?? 'cafe', p.id).paint} kind={at?.kind} />
+							<span><b dir="auto">{p.text}</b> <span class="where">{at?.name}</span>{#if soon(p)} <span class="quiet">{@render time(p)}</span>{/if}</span>
+						</a>
+						<span class="acts">
 							{#if p.told}You left a note{:else}{#if p.went}You went. {/if}<a class="link" href={noteHref(p)}>Leave a note</a>{/if}
 							<button class="link" onclick={() => finish(p.id)}>Remove<span class="sr"> the plan “{p.text}”</span></button>
 						</span>
 					</li>
 				{/snippet}
 				<!-- What draws a hop as one group comes only when there is one. Without it each stop is a plan like any other. -->
-				{#await hopped && import('#lib/Kept.svelte').catch(() => null) then m}{#if m}<m.default plans={going} {row} />{:else}{#each going as p (p.id)}{@render row(p)}{/each}{/if}{/await}
+				{#await hopped && import('#lib/Kept.svelte').catch(() => null) then m}{#if m}<m.default plans={going} {row} {now} />{:else}{#each going as p (p.id)}{@render row(p)}{/each}{/if}{/await}
 			</ul>
 		{/if}
 		{#if keeping.length}
@@ -926,7 +934,7 @@
 			{#await data.Tell ?? import('#lib/Tell.svelte').then((m) => m.default) then Tell}<Tell {first} {areas} {places} was={was ? places.get(was)?.name : undefined} bind:draft none={storiesDone && !faults.includes(NO_NOTES) && around.every((s) => s.example)} {left} {kept} {now} storyHref={hrefOf} onback={back} {onleft} {onheld} out={approved.some((s) => s.id === left?.id)} />{:catch}<div class="empty lost"><div><h1 tabindex="-1" data-focus>There is no connection right now.</h1><p>This part of plaza³ loads when it is first opened.</p></div><a class="pill" href={ROOT}>Back to plaza³</a></div>{/await}
 		{/key}
 	{:else if view === 'plenty' && Plenty}
-		<Plenty {Rows} cards={hand} {places} onpick={revisit} onroll={() => surprise()} />
+		<Plenty {Rows} cards={hand} {places} more={(p) => (hence ? [about(p)] : row(p, now))} onpick={revisit} onroll={() => surprise()} />
 	{:else if view === 'card' && place && card}
 		<!-- A translator puts its own words in place of ours, and those stay until the whole card is drawn again. -->
 		{#key `${card.href} ${at.has('card')}`}
@@ -987,8 +995,7 @@
 	.home, .saved, .near:is(main) { padding: 18px var(--edge) 40px; }
 	.hero { display: grid; grid-template: 1fr auto / 1.15fr 1fr; gap: 22px 40px; }
 	.hero > :global(.wish) { grid-area: 1 / 2 / 3; }
-	/* One row has 40px of room under it. A second row, on a screen too narrow for both choices and both links, takes that room and does not push the moods down. */
-	.hero > .also { align-self: start; align-content: start; min-height: 84px; }
+	.hero > .also { align-self: start; }
 	.hello { display: grid; align-content: end; justify-items: start; gap: 22px; }
 	/* Each sentence breaks at the same place, so the second reads as an answer to the first. */
 	.hello h1 { font-size: clamp(52px, 6.4vw, 104px); line-height: 0.98; letter-spacing: -0.04em; }
@@ -996,14 +1003,17 @@
 	.saved > h1, .near > h1 { font-size: clamp(49px, 5.6vw, 78px); line-height: 0.95; letter-spacing: -0.04em; margin-bottom: 30px; }
 	.line, .quiet { text-wrap: pretty; }
 	.line { max-width: 25em; font-size: 21px; line-height: 1.3; }
-	.also { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
-	/* As quiet as the link beside it: the words in grey, and the choice underlined like a link. */
-	.from { display: inline-flex; align-items: center; gap: 6px; color: var(--quiet); font-weight: 600; }
-	.from select { appearance: none; field-sizing: content; min-height: 44px; max-width: 14em; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-overflow: ellipsis; cursor: pointer; }
-	.from select:hover { text-decoration-thickness: 2.5px; }
+	.also { display: grid; gap: 6px; }
+	.picks, .ways { display: flex; flex-wrap: wrap; align-items: center; }
+	.picks { gap: 8px; }
+	.ways { gap: 0 18px; }
+	/* A choice is a field: a fill of its own, with the question small above the answer. Nothing else on the page is drawn so, and a link is never mistaken for one. */
+	.from { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; padding: 7px 34px 7px 12px; border-radius: var(--inner); background: var(--soft); color: var(--quiet); font-size: 15px; font-weight: 600; line-height: 19px; }
+	.from:hover { background: var(--soft-hover); }
+	/* The menu is as large as its field, so a press anywhere on the field opens it, and the ring goes round the whole of it. A menu cuts its words off at its padding, and a capital A leans past it, so the words start two pixels in. */
+	.from select { appearance: none; field-sizing: content; justify-self: stretch; min-width: 0; max-width: calc(14em + 46px); margin: -26px -34px -7px -12px; padding: 26px 34px 7px 10px; text-indent: 2px; border: 0; border-radius: inherit; background: none; color: var(--ink); font-size: 17px; font-weight: 600; line-height: 22px; text-overflow: ellipsis; cursor: pointer; }
 	/* The same mark as beside the city's name, smaller. */
-	.from::after { content: ''; width: 7px; height: 7px; margin: -4px 0 0 2px; border: solid var(--quiet); border-width: 0 2px 2px 0; rotate: 45deg; pointer-events: none; }
-	.also > .gap { flex-basis: 100%; height: 0; margin: -5px 0; }
+	.from::after { content: ''; position: absolute; right: 14px; top: 50%; width: 7px; height: 7px; margin-top: -6px; border: solid var(--quiet); border-width: 0 2px 2px 0; rotate: 45deg; pointer-events: none; }
 	.other { margin-top: 28px; }
 	.quiet { color: var(--quiet); }
 	.quiet a { display: inline-block; padding: 10px 0; margin: -10px 0; }
@@ -1021,12 +1031,15 @@
 	.going span { color: var(--quiet); }
 	.first { margin-bottom: 14px; }
 	.gone { position: fixed; bottom: 20px; left: 50%; z-index: 5; translate: -50%; padding: 12px 22px; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 700; white-space: nowrap; pointer-events: none; }
-	.plans { margin-bottom: 40px; max-width: 760px; }
-	.plans li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; padding: 12px 0; }
-	.plans li > a { flex: 1 1 300px; min-width: 0; padding: 4px 0; text-decoration: none; }
-	.plans b { display: block; font-size: 21px; line-height: 1.2; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+	.plans { margin-bottom: 40px; max-width: 620px; }
+	.plans li { padding: 6px 0; }
+	.plans li > a { display: grid; grid-template-columns: 50px 1fr; gap: 14px; align-items: start; padding: 6px 0; border-radius: 16px; text-decoration: none; overflow-wrap: anywhere; }
+	.plans li > a :global(svg) { width: 50px; height: 50px; }
+	.plans li > a span span { display: block; }
+	.plans b { display: block; font-size: 21px; font-weight: 750; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+	.plans .where { margin-top: 4px; font-weight: 600; }
 	.plans li > a:hover b { text-decoration: underline; text-underline-offset: 3px; }
-	.plans li > span { display: flex; align-items: center; gap: 22px; color: var(--quiet); }
+	.plans .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; margin: -6px 0 0 64px; color: var(--quiet); font-size: 15px; }
 	.plans .link { color: var(--ink); }
 	.row { display: flex; flex-wrap: wrap; gap: 10px; }
 	.empty .row .pill { min-height: 48px; }
@@ -1099,6 +1112,8 @@
 		.find, .strings { width: calc(100% - 32px); }
 		.hello { display: contents; }
 		.hello h1 { font-size: clamp(36px, 11.4vw, 52px); }
+		/* The choices fill the row between them, so it has no ragged end. */
+		.from { flex: 1 1 auto; }
 		.line { font-size: 17px; }
 		.hero { gap: 14px; }
 		.strings:not(:has(h2)) .link { font-size: 15px; }

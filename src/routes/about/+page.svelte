@@ -19,6 +19,12 @@
 		for (const q of QUESTIONS) got.push(await put(q));
 		asking = false;
 	}
+	/** How many answers are in, and how many are what was promised. A broken promise is said first. */
+	const tally = $derived.by(() => {
+		const n = (is: string) => got.filter((g, i) => verdict(QUESTIONS[i], g).is === is).length, all = QUESTIONS.length;
+		if (asking) return `${got.length} of ${all} answered so far.`;
+		return `${n('broken') ? `${n('broken')} of ${all} did not answer as promised. ` : ''}${n('kept')} of ${all} answered as promised.${n('silent') ? ' The database did not answer the rest just now.' : ''} Each answer is under its question.`;
+	});
 </script>
 
 <svelte:head>
@@ -36,6 +42,16 @@
 <main>
 	<h1>About</h1>
 	<p class="big">A little thing to try, somewhere you can walk in.</p>
+	<!-- The page is long, and what it can prove is far down it. Each link says what its heading says. -->
+	<nav aria-label="On this page">
+		<a class="link" href="#guess">How we guess your mood</a>
+		<a class="link" href="#stored">What is stored</a>
+		<a class="link" href="#built">How it is built</a>
+		<a class="link" href="#ask">Ask the database yourself</a>
+		<a class="link" href="#rules">What the safety model is told</a>
+		{#if data.tryIt}<a class="link" href="#try">Try the note check</a>{/if}
+		<a class="link" href="#sources">Sources</a>
+	</nav>
 	<p>Press “Surprise me” and plaza³ picks a place in your city that is open now, with something small to try there. We wrote the suggestions. Nobody checks whether you did them. It knows {CITIES.length} cities: {new Intl.ListFormat('en', { type: 'conjunction' }).format(CITIES.map((c) => c.name.replace(' and ', ' with ')))}. If you go, you can leave a note for the next person.</p>
 	<p>When somebody follows a note, has the same kind of moment in another place and writes about it, a string joins the two notes on the map. If you see a note marked “Made-up example”, plaza³ invented it to show what a note looks like, and it never gets a string.</p>
 
@@ -55,8 +71,10 @@
 	<h2>How a place earns its dot</h2>
 	<p>Anybody can walk in and stay a while, without booking or belonging. We work that out from OpenStreetMap, so takeaway counters, big chains, school libraries, members’ clubs, airports and anything inside a zoo or aquarium are left out, though a few mistakes will slip through. Many bars are 21 and over, and some museums charge, so the card says so. Outdoor chess tables are on the map but never picked, because nobody lists their hours.</p>
 
-	<h2>What is stored</h2>
-	<p>A note keeps the place, your words, the line you put on the cover, the mood they lean to, how and when it started if you say, the time you sent it and the note you followed. With it we keep what the safety model said, the code of the rules it was given and the model’s name. There is no name, email or account. An open safety model, gpt-oss-safeguard on Amazon Bedrock, reads your note first, and gets only your words. If it finds nothing wrong, the note is public at once. Anything it doubts is not put up, and you are told why. If the model cannot be reached, the note is not put up either. Nobody approves notes by hand. If you ask us to remove a note or tell us about a place, we store your reason and note, and only the people who look after the site see them. This browser keeps your saved places, your little plans, and a copy of your note for up to 14 days. An unfinished note and what you said you were in the mood for are kept until you close the tab. Nearby and Places near me use your location inside the page only, and forget it when you leave. Their miles are in a straight line, so a river may be in the way.</p>
+	<h2 id="stored">What is stored</h2>
+	<p>A note keeps the place, your words, the line you put on the cover, the mood they lean to, how and when it started if you say, the time you sent it and the note you followed. With it we keep what the safety model said, the code of the rules it was given and the model’s name. There is no name, email or account.</p>
+	<p>An open safety model, gpt-oss-safeguard on Amazon Bedrock, reads your note first, and gets only your words. If it finds nothing wrong, the note is public at once. Anything it doubts is not put up, and you are told why. If the model cannot be reached, the note is not put up either. Nobody approves notes by hand. If you ask us to remove a note or tell us about a place, we store your reason and note, and only the people who look after the site see them.</p>
+	<p>This browser keeps your saved places, your little plans, and a copy of your note for up to 14 days. An unfinished note and what you said you were in the mood for are kept until you close the tab. Nearby and Places near me use your location inside the page only, and forget it when you leave. Their miles are in a straight line, so a river may be in the way.</p>
 	<p>The streets on the map come from OpenFreeMap. Your browser asks it for the part of the map on your screen, so it can see your internet address and roughly which area you are looking at. It gets nothing you typed and not your location.</p>
 	<p>To stop one person sending hundreds of notes, we turn your internet address into a code that changes every day and keep the code with the hour. Codes older than two days are deleted the next time anybody sends something. We do not store the address itself with it, and the code is never stored with your note. The company that hosts this site may keep addresses in its own logs of visits. It also sets one cookie, so that a page you have open keeps working when we put up a new version. The cookie names that version, is the same for everybody, and is gone after a day.</p>
 
@@ -79,6 +97,8 @@
 	<p>plaza³ runs on AWS Amplify. Amplify serves the pages, keeps the notes in its Postgres database, and signs in the person who looks after the site. A safety model on Amazon Bedrock reads each new note. The database itself decides who may read what, and visitors get approved notes and nothing else. The places and their moods are plain files, so Surprise me and the map still work when the database is asleep. How to run it yourself is <a href="https://github.com/msradam/plaza3#run-it">with the code</a>.</p>
 	<p id="ask">You do not have to take our word for that. Here are five things any browser can ask the database with the key that every page of this site carries, and the line of the database’s own rules that answers each. Your browser sends them itself, and they do not pass through our server.</p>
 	<button class="pill soft ask" aria-disabled={asking} onclick={ask}>{asking ? 'Asking' : 'Ask the database yourself'}</button>
+	<!-- The answers land far below the button, one under each question, so the count is said here. -->
+	<div role="status">{#if got.length}<p class="said">{tally}</p>{/if}</div>
 	<p class="quiet plain">Asking needs JavaScript. Without it, this is what the database answers.</p>
 	<ol class="asked">
 		{#each QUESTIONS as q, i (q.path)}
@@ -126,7 +146,7 @@
 		<p id="kept" class="quiet">Your words go to the model and come back with its answer. We do not keep them, and no note is made. We do count the try, under the same daily code of your internet address that counts notes, so one connection gets five tries an hour and fifteen a day. All visitors together get 200 a day, because each try is a paid call to the model.</p>
 	{/if}
 
-	<h2>Sources</h2>
+	<h2 id="sources">Sources</h2>
 	<ul>
 		<li>Places and map: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL, with tiles from <a href="https://openfreemap.org">OpenFreeMap</a>. The positions of landmarks come from Wikipedia.</li>
 		<li>Moods of places and what people have mentioned: averages and counts from Google Local Data 2021, UC San Diego (Li, Shang and McAuley 2022; Yan et al. 2023).</li>
@@ -139,6 +159,9 @@
 	h1 { font-size: clamp(49px, 5.6vw, 78px); line-height: 0.95; letter-spacing: -0.04em; margin-bottom: 24px; }
 	.big { font-size: 24px; font-weight: 650; line-height: 1.25; }
 	h2 { margin-top: 36px; font-size: 26px; }
+	nav { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 14px; font-size: 15px; }
+	/* A heading that was jumped to keeps a little air above it. */
+	[id] { scroll-margin-top: 18px; }
 	p, li { margin-top: 10px; text-wrap: pretty; }
 	li:first-child { margin-top: 0; }
 	ul { margin-top: 10px; }

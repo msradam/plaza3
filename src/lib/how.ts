@@ -18,8 +18,6 @@ export function how({ steps, rested, unmet }: Pick<Dealt, 'steps' | 'rested' | '
 	const sat = rested && `${MANY[rested][0].toUpperCase()}${MANY[rested].slice(1)} sat this one out, after two in a row`;
 	return `${[...steps.map(({ what, n, as }) => `${n.toLocaleString('en-US')} ${says[what](as as never, n)}`), sat, unmet && `${unmet.toLocaleString('en-US')} not dealt on this device before`, 'One drawn'].filter(Boolean).join('.\n')}.`;
 }
-/** Each line of `how` as its number and the rest, so that a page can stand the numbers in a column of their own. A line with no number has none. */
-export const tally = (says: string): string[][] => says.split('\n').map((line) => /^([\d,]+|One)( .*)$/.exec(line)?.slice(1) ?? ['', line]);
 /** Past a mile and a half, which is half an hour on foot, few would call it a walk, so only the miles are said. */
 const STROLL = 1.5;
 /** How far a card's place is from where deals start, with the walk when it is one: "0.4 miles from you, about 8 minutes on foot". `from` is "you", or "the middle of NoHo". */

@@ -108,7 +108,9 @@ test('three cards in a row are plenty: the fourth press shows the three, a row o
 	await expect(page).toHaveTitle('Three is plenty, plaza³');
 	await expect(rows.locator('b')).toHaveText(tries);
 	await expect(rows.locator('.where')).toHaveText(names.map((n) => `${n}.`));
-	await expect(rows.locator('.quiet')).toHaveText(kinds);
+	await expect(rows.locator('.where + .quiet')).toHaveText(kinds);
+	// Each says when it is open, as the rows of the front page do.
+	await expect(rows.locator('.quiet + .quiet')).toHaveText(Array(3).fill(/open/i));
 	await expect(page.getByRole('main').getByRole('button')).toHaveText(['Keep rolling']);
 	// The heading, the three and the button are all there is: no count of presses is shown, and none is kept.
 	await expect(page.locator('div.plenty > *')).toHaveCount(3);

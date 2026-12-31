@@ -9,10 +9,10 @@
 	import { CITY, cityAt, ROOT } from './city.ts';
 	import type { Place } from './data.ts';
 	import { again, also, BETWEEN, fresh, hop, route, STAY } from './hop.ts';
-	import { FRESH, hood, onFoot, over, readRoll, tally } from './how.ts';
+	import { FRESH, hood, onFoot, over, readRoll } from './how.ts';
 	import { check, cityTime, clock, doors } from './opening.ts';
 	import { trying } from './tries.ts';
-	import { about, feet, keepDealt, keepPlans, loadDealt, loadPlans, look, the, type Pair } from './ui.ts';
+	import { about, feet, keepDealt, keepPlans, loadDealt, loadPlans, look, tally, the, type Pair } from './ui.ts';
 	import Art from './Art.svelte';
 	import Die from './Die.svelte';
 

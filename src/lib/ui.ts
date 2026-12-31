@@ -533,3 +533,5 @@ export const seen = (lng: number, lat: number) => `https://www.google.com/maps/s
 
 /** Something to look for on the way to a place. Come too late, it would push the buttons out from under a finger, so then it stays away until the next time. */
 export const sight = async (p: Place) => (typeof document === 'undefined' ? null : within(700, import('./Nearby.svelte').then(async (m) => ({ Nearby: m.default, found: await m.nearby(p) }))));
+/** Each line of a count as its number and the rest, so that a page can stand the numbers in a column of their own. A line with no number has none. Here and not with the count itself, which is fetched with the first card. */
+export const tally = (says: string): string[][] => says.split('\n').map((line) => /^([\d,]+|One)( .*)$/.exec(line)?.slice(1) ?? ['', line]);

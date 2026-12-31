@@ -150,7 +150,7 @@ test('a hop that was taken is one group under Saved, with one walk through it, u
 	// The hop is one thing in the list, under a heading of its own, and the older plan is as it was.
 	const rows = page.locator('ul.plans > li'), group = rows.first(), remove = group.getByRole('button', { name: /^Remove/ });
 	await expect(rows).toHaveCount(2);
-	await expect(group.getByRole('heading', { level: 3 })).toHaveText('A hop of 3, from 2 pm');
+	await expect(group.getByRole('heading', { level: 3 })).toHaveText('A hop of 3, today from 2 pm');
 	await expect(group.locator('li b')).toHaveText(tries);
 	await expect(group.getByRole('link', { name: 'Leave a note' })).toHaveCount(3);
 	await expect(remove).toHaveCount(3);
@@ -167,7 +167,7 @@ test('a hop that was taken is one group under Saved, with one walk through it, u
 	await expect(group.locator('li b')).toHaveText(tries);
 	// Without its first stop it is a hop of two, from the next one, and the walk has no stop in the middle.
 	await remove.first().click();
-	await expect(group.getByRole('heading', { level: 3 })).toHaveText('A hop of 2, from 2:55 pm');
+	await expect(group.getByRole('heading', { level: 3 })).toHaveText('A hop of 2, today from 2:55 pm');
 	await expect(group.locator('li b')).toHaveText(tries.slice(1));
 	await expect(walk).toHaveAttribute('href', `https://www.google.com/maps/dir/?api=1&origin=${/waypoints=([^&]+)/.exec(href!)![1]}&${/destination=[^&]+/.exec(href!)![0]}&travelmode=walking`);
 	// With one stop left it is a plan like any other.

@@ -2,12 +2,12 @@
 	import { admits, fact } from './fact.ts';
 	import { ROOT } from './city.ts';
 	import { within, type Place } from './data.ts';
-	import { tally, type Run } from './how.ts';
+	import type { Run } from './how.ts';
 	import { doors, hoursOf } from './opening.ts';
 	import Art from './Art.svelte';
 	import Die from './Die.svelte';
 	import { mentioned, THINGS } from './things.ts';
-	import { about, directions, heads, look, sight, way } from './ui.ts';
+	import { about, directions, heads, look, sight, tally, way } from './ui.ts';
 
 	type Props = {
 		place: Place;
