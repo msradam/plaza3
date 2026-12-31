@@ -74,3 +74,31 @@ test('a later visit does not start with the places of the last one', async ({ pa
 	expect(second.filter((name) => first.includes(name))).toEqual([]);
 	expect(await page.evaluate(() => JSON.parse(localStorage.getItem('third-plaza:dealt')!).length)).toBe(6);
 });
+test('the counts of a deal run down where "How this was picked" is, and nothing moves', async ({ page }) => {
+	await open(page);
+	await page.getByRole('button', { name: 'Surprise me', exact: true }).click();
+	const line = page.locator('.count'), shown = () => line.evaluate((el) => [...el.children].filter((c) => getComputedStyle(c).opacity === '1').map((c) => c.textContent));
+	// On a phone the line is under the fold, and the counts wait there until it is seen.
+	const see = async () => { await line.scrollIntoViewIfNeeded(); await expect(line).toHaveClass(/go/); };
+	await see();
+	// Held still, so each moment can be looked at.
+	const at = (ms: number) => page.evaluate((ms) => document.getAnimations().filter((a) => (a.effect as KeyframeEffect).target?.closest('.count')).forEach((a) => { a.pause(); a.currentTime = ms; }), ms);
+	const said = (await page.locator('.steps').textContent())!.split('\n'), box = async () => JSON.stringify(await page.locator('.step').boundingBox());
+	expect(said.length).toBeGreaterThan(2);
+	const before = await box();
+	for (const [i, says] of said.entries()) {
+		await at(((i + 0.5) * 1000) / said.length);
+		expect(await shown()).toEqual([says === 'One drawn.' ? 'One drawn' : `${says.split(' ')[0]} place${says.startsWith('1 ') ? '' : 's'}`]);
+		expect(await box()).toBe(before);
+	}
+	await at(1000);
+	expect(await shown()).toEqual(['How this was picked']);
+	expect(await box()).toBe(before);
+	await expect(page.locator('summary')).toHaveAccessibleName('How this was picked');
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	const was = page.url();
+	await page.getByRole('button', { name: 'Try another place' }).click();
+	await expect(page).not.toHaveURL(was);
+	await see();
+	expect(await shown()).toEqual(['How this was picked']);
+});
