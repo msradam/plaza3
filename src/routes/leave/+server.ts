@@ -5,7 +5,7 @@ import { BEDROCK_MODEL_ID, BEDROCK_REGION, STORY_SECRET } from '$app/env/private
 import { STEPS, type Step } from '#lib/checked.ts';
 import { NO_NOTES, UNSURE } from '#lib/data.ts';
 import { check } from '#lib/server/check.ts';
-import { firstLook, look, type Found } from '#lib/server/look.ts';
+import { firstLook, look, RULES, type Found } from '#lib/server/look.ts';
 import { cityOf, placesOf } from '#lib/server/places.ts';
 import { addressOf, gate, visitors } from '#lib/server/visitor.ts';
 import type { RequestHandler } from './$types';
@@ -60,12 +60,12 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress }) =
 	}
 	/**
 	 * Lets the model read a note that was just kept. 'clear' when it is public now, else what stopped it, or null when nobody could look.
-	 * `say` hears each step with the time it took. Only times and the answer the writer gets anyway: never the note, the rules or what the model thought.
+	 * `say` hears each step with the time it took. Only times, the answer the writer gets anyway, and which rules and model gave it: never the note or what the model thought.
 	 */
 	async function looked({ id, place_id }: { id: string; place_id: string }, say: (step: Step) => void): Promise<Found | null> {
 		const since = (from: number) => Math.round(performance.now() - from);
-		/** Whether anything has been said yet, and whether anything has said how the note was judged. */
-		let begun = false, judged = false;
+		/** Whether anything has been said yet, whether anything has said how the note was judged, and whether the model was the judge. */
+		let begun = false, judged = false, read = false;
 		const tell = (step: Step) => {
 			// A note that was sent again was kept the first time, and may be public by now.
 			if (!begun && step.did !== 'again') say({ did: 'kept', ms: kept });
@@ -79,7 +79,8 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress }) =
 				// An answer with no model before it came from our own word lists.
 				if (name === 'answer_about' && !judged) tell({ did: 'lists' });
 				const from = performance.now();
-				const r = await db.rpc(name, { gate: gate(STORY_SECRET), ...args }).abortSignal(AbortSignal.timeout(ms));
+				// An answer the model gave is kept with the rules and the model that gave it, as the receipt names them.
+				const r = await db.rpc(name, { gate: gate(STORY_SECRET), ...args, ...(name === 'answer_about' && read && { rules: `${RULES} ${BEDROCK_MODEL_ID}`.slice(0, 120) }) }).abortSignal(AbortSignal.timeout(ms));
 				if (r.error) throw new Error(r.error.code);
 				if (name === 'look_of') tell({ did: 'again', kept: typeof r.data === 'string' });
 				else if (name === 'answer_about') tell({ did: 'put', ms: since(from), open: r.data === true });
@@ -90,6 +91,8 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress }) =
 				const from = performance.now();
 				const said = await look(words, { region: BEDROCK_REGION, model: BEDROCK_MODEL_ID, ms }).catch((e) => { tell({ did: 'model' }); throw e; });
 				tell({ did: 'model', ms: since(from), said });
+				tell({ did: 'rules', code: RULES, model: BEDROCK_MODEL_ID });
+				read = true;
 				return said;
 			});
 		if (!judged) tell({ did: 'model' });

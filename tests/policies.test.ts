@@ -173,6 +173,7 @@ test('the first look makes a waiting note public or declines it, once, and nothi
 	assert.equal(await answer(WAITING, 'fine'), '23514');
 	assert.equal(await answer(WAITING, 'clear'), true);
 	assert.deepEqual(await now(WAITING), { status: 'approved', checked: 'clear' });
+	assert.deepEqual((await db.query(`select rules from public.stories where id = '${WAITING}'`)).rows, [{ rules: null }], 'an answer that names no rules keeps none');
 	assert.equal(await kept(WAITING), 'clear');
 	for (const n of [APPROVED, DECLINED]) { assert.equal(await ask(n), null); await answer(n, 'clear'); }
 	assert.deepEqual(await now(DECLINED), { status: 'declined', checked: null });
@@ -181,8 +182,11 @@ test('the first look makes a waiting note public or declines it, once, and nothi
 	for (const n of [60, 61, 62]) assert.equal((await leave(db, KEY, entry(n, { started: 'I asked to sit.' }))).rows[0].said, 'saved');
 	assert.equal(await ask(id(60)), 'I tried it, and it was about snails.\nI asked to sit.');
 	assert.equal(await kept(id(60)), null, 'asked, and not answered yet');
-	assert.equal(await answer(id(60), 'person'), false);
+	// The model's answer comes with the rules and the model that gave it, and those are kept with the note.
+	assert.equal(await said('answer_about($1, $2, $3, $4)', 'wrong', id(60), 'person', 'a guess'), '42501');
+	assert.equal(await said('answer_about($1, $2, $3, $4)', KEY, id(60), 'person', '0a1b2c3d a-model'), false);
 	assert.deepEqual(await now(id(60)), { status: 'declined', checked: 'person' });
+	assert.deepEqual((await db.query(`select rules from public.stories where id = '${id(60)}'`)).rows, [{ rules: '0a1b2c3d a-model' }]);
 	assert.equal(await answer(id(60), 'clear'), false, 'an answer is not changed');
 	assert.equal(await kept(id(60)), 'person');
 	await leave(db, KEY, { id: id(63), story_id: id(61), reason: 'wrote' }, 'request');
@@ -194,6 +198,9 @@ test('the first look makes a waiting note public or declines it, once, and nothi
 	assert.equal(await ask(id(62)), null);
 	assert.equal(await kept(id(62)), null);
 	assert.equal((await as(db, 'anon', null, 'select checked from public.stories')).code, '42501', 'a visitor does not see what the model said');
+	assert.equal((await as(db, 'anon', null, 'select rules from public.stories')).code, '42501', 'or which rules it was given');
+	assert.equal((await as(db, 'authenticated', 'stranger', `select public.answer_about($1, $2, $3, $4)`, [KEY, id(62), 'clear', 'x'])).code, '42501', 'only the site itself may answer');
+	assert.equal((await as(db, 'authenticated', 'reviewer', `select rules from public.stories where id = '${id(60)}'`)).rows[0].rules, '0a1b2c3d a-model', 'a reviewer does');
 });
 
 test('a try of the note check is counted and nothing more, five an hour for one visitor and 200 a day for everybody', async () => {

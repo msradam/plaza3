@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Sha256 } from '@aws-crypto/sha256-js';
 import { defaultProvider } from '@aws-sdk/credential-provider-node';
 import { SignatureV4 } from '@smithy/signature-v4';
@@ -36,6 +37,13 @@ If in doubt between CLEAR and any other word, do not return CLEAR.
 
 Return exactly one word: CLEAR, PERSON, INSULT, CLAIM, SEXUAL, AD or UNSURE.`;
 
+/** A short code for those rules: change one letter and it is another. A receipt carries it, the note keeps it, and About prints the rules it stands for. */
+export const RULES = createHash('sha256').update(POLICY).digest('hex').slice(0, 8);
+/** Stands where a note's words go when About prints the request. */
+export const WORDS = 'THE WORDS OF THE NOTE GO HERE';
+/** All that is sent for one note, to the letter. About prints it from here, so the page cannot say anything else. */
+export const asks = (model: string, words: string) => JSON.stringify({ model, temperature: 0, max_tokens: 1000, messages: [{ role: 'system', content: POLICY }, { role: 'user', content: words }] });
+
 /** One of the answers the site knows, or null. */
 const found = (word: unknown): Found | null => (typeof word === 'string' && (word === 'clear' || Object.hasOwn(HELD, word)) ? (word as Found) : null);
 
@@ -53,7 +61,7 @@ const credentials = defaultProvider();
  */
 export async function look(words: string, { region, model, ms }: { region: string; model: string; ms: number }): Promise<Found | null> {
 	const at = new URL('/v1/chat/completions', process.env.AWS_ENDPOINT_URL_BEDROCK_MANTLE ?? `https://bedrock-mantle.${region}.api.aws`);
-	const body = JSON.stringify({ model, temperature: 0, max_tokens: 1000, messages: [{ role: 'system', content: POLICY }, { role: 'user', content: words }] });
+	const body = asks(model, words);
 	const { headers } = await new SignatureV4({ service: 'bedrock-mantle', region, credentials, sha256: Sha256 })
 		.sign({ method: 'POST', protocol: at.protocol, hostname: at.hostname, port: Number(at.port) || undefined, path: at.pathname, headers: { host: at.host, 'content-type': 'application/json' }, body });
 	const answer = await fetch(at, { method: 'POST', headers, body, signal: AbortSignal.timeout(ms) });

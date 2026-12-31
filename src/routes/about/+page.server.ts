@@ -6,14 +6,15 @@ import { tried } from '#lib/checked.ts';
 import { worrying } from '#lib/hints.ts';
 import { person } from '#lib/person.ts';
 import { text } from '#lib/server/check.ts';
-import { look } from '#lib/server/look.ts';
+import { asks, look, POLICY, RULES, WORDS } from '#lib/server/look.ts';
 import { addressOf, gate, visitors } from '#lib/server/visitor.ts';
 import { hasContact } from '#lib/ui.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 /** The owner turns the box on for each environment, by setting TRY_CHECK to `on`. Anything else is off: no box on the page, and no answer to a post. */
 const on = () => TRY_CHECK === 'on';
-export const load: PageServerLoad = () => ({ tryIt: on() });
+/** The rules, their code and the request come from the constants the server sends, so the page cannot say anything else. */
+export const load: PageServerLoad = () => ({ tryIt: on(), rules: POLICY, code: RULES, model: BEDROCK_MODEL_ID, words: WORDS, sent: asks(BEDROCK_MODEL_ID, WORDS) });
 
 export const actions: Actions = {
 	/**

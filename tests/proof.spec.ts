@@ -1,3 +1,4 @@
+import { asks, POLICY, RULES, WORDS } from '../src/lib/server/look.ts';
 import { expect, fits, test } from './page.ts';
 
 /** The server as Amplify runs it, which knows the model's name. The stand-in in backend.ts answers from a real Postgres with every migration in it. */
@@ -47,4 +48,42 @@ test('without scripts About lists the same four with the answers to expect, and 
 		'It should answer: HTTP 401, and the database says 42501: permission denied for table stories.', 'It should answer: HTTP 401, and the database says 42501: permission denied for table admins.']);
 	await expect(page.locator('.asked li').nth(2)).toContainText('revoke insert on public.stories from anon, authenticated;');
 	await page.context().close();
+});
+
+test('About prints the rules the safety model is given, word for word, with their code and the exact request', async ({ page }) => {
+	await page.goto(`${BUNDLED}/about`);
+	const rules = page.locator('#rules ~ pre').first();
+	expect(await rules.textContent()).toBe(POLICY);
+	await expect(page.getByText('The model is a-model, an open model that Amazon Bedrock runs.')).toBeVisible();
+	// Anybody can work the code out from what the page shows.
+	const code = await rules.evaluate(async (pre) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pre.textContent!)))].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 8));
+	expect(code).toBe(RULES);
+	await expect(page.locator('#rules ~ p b').first()).toHaveText(code);
+	await page.getByText('The exact request for one note').click();
+	expect(await page.locator('details pre').textContent()).toBe(asks('a-model', WORDS));
+	await expect(page.getByText(`put your own words where it says ${WORDS}`)).toBeVisible();
+	expect(await fits(page)).toBe(true);
+});
+test('a receipt names the rules by the code About shows, and the note is kept with it', async ({ page, request }) => {
+	const kept = async (): Promise<(string | null)[]> => (await request.get('http://127.0.0.1:9099/rules')).json();
+	const leave = async (words: string) => {
+		await page.goto(`${BUNDLED}/?leave=new&place=n1853451181`);
+		await expect(page.getByLabel(/Where around/)).toHaveValue(/^Think Coffee/);
+		await page.getByLabel('What happened?', { exact: false }).fill(words);
+		await page.locator('form button.pill', { hasText: 'Leave a note' }).click();
+	};
+	await leave('We sat a while and it rained.');
+	await expect(page.getByText('Your note is public now.')).toBeVisible();
+	await expect(page.locator('.checked li').nth(4)).toHaveText(`The rules it was given have the code ${RULES}, and the model is a-model.Read the rules`);
+	expect((await kept()).at(-1)).toBe(`${RULES} a-model`);
+	expect(await fits(page)).toBe(true);
+	// Our own word lists stopped this one, so no model's rules are named on the receipt or kept with the note.
+	await leave('My friend named Zed sat here while it rained.');
+	await expect(page.getByRole('alert')).toContainText('It seems to be about a particular person.');
+	await expect(page.locator('.checked')).not.toContainText('rules');
+	expect((await kept()).at(-1)).toBeNull();
+	await leave('We sat a while longer and it rained.');
+	await page.getByRole('link', { name: 'Read the rules' }).click();
+	await expect(page).toHaveURL(/\/about#rules$/);
+	await expect(page.getByRole('heading', { name: 'What the safety model is told' })).toBeInViewport();
 });

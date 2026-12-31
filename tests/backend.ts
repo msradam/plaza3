@@ -1,5 +1,6 @@
 // Stands in for the database's web address in browser tests. POST /mode/up, /mode/refuse or /mode/hang changes how it behaves.
 // POST /tries/199 says how many tries of the note check the day has had, so a test can stand one short of the 200 that try_check allows.
+// GET /rules lists which rules and model each answer was kept with, as answer_about was told, so a test can tell that the receipt and the note agree.
 import http from 'node:http';
 import { database, rest } from './db.ts';
 
@@ -15,6 +16,7 @@ const db = await database();
 for (const [i, n] of NOTES.entries()) await db.query("insert into public.stories (id, place_id, moment, body, quote, joins, example, created_at, started, day, part, status) values ($1, $2, $3, $4, $5, $6, $7, $8::timestamptz - $12::int * interval '1 microsecond', $9, $10, $11, 'approved')", [...Object.values(n), i]);
 await db.exec("insert into public.stories (place_id, moment, body, quote) values ('n1', 'other', 'Nobody has read this one yet, so it waits.', 'it waits'); insert into public.admins values ('keeper')");
 let mode = 'up', tries = 0;
+const rules: (string | null)[] = [];
 /** Notes the form itself sent, by the id it made up: the words, and what the look found once there was one. */
 const sent: Record<string, { words: string; said?: string }> = {};
 /** What the database would answer for such a note: kept, handed over once, then public only when it was cleared. */
@@ -33,6 +35,7 @@ http.createServer(async (q, r) => {
 	if (to) { mode = to; r.writeHead(200, free).end('{}'); return; }
 	const had = /^\/tries\/(\d+)$/.exec(url)?.[1];
 	if (had) { tries = Number(had); r.writeHead(200, free).end('{}'); return; }
+	if (url === '/rules') { r.writeHead(200, free).end(JSON.stringify(rules)); return; }
 	if (mode === 'hang') return;
 	if (mode === 'refuse') { r.writeHead(503, free).end('{"message":"paused"}'); return; }
 	// Notes are refused, except the three from bundle.spec.ts: one the model clears, one it stops, and one sent again after it was stopped.
@@ -42,6 +45,7 @@ http.createServer(async (q, r) => {
 		let body = '';
 		for await (const part of q) body += part;
 		const args = await Promise.try(JSON.parse, body).then((a) => a ?? {}, () => ({}));
+		if (rpc === 'answer_about') rules.push(args.rules ?? null);
 		if (rpc === 'try_check') { r.writeHead(200, free).end(JSON.stringify(tries >= 200 ? 'full' : (tries++, 'go'))); return; }
 		const kept: Record<string, Record<string, unknown>> = {
 			'11111111-1111-4111-8111-111111111111': { leave_entry: 'saved', ask_about: 'We sat a while and it rained.', answer_about: true },

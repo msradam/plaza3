@@ -17,14 +17,14 @@ test('a note that goes up shows how it was checked, with the time each step took
 	await expect(page.getByText('Your note is public now.')).toBeVisible();
 	await expect(page.getByText('How this was checked')).toBeVisible();
 	await expect(steps).toHaveText(['Contact details looked for: none.', new RegExp(`^Kept where no visitor can see it: ${TIME}\\.$`), new RegExp(`^Marked so that it is read only once: ${TIME}\\.$`),
-		new RegExp(`^Read by a safety model on Amazon Bedrock: ${TIME}\\. It said: clear\\.$`), new RegExp(`^Made public: ${TIME}\\.$`)]);
+		new RegExp(`^Read by a safety model on Amazon Bedrock: ${TIME}\\. It said: clear\\.$`), /^The rules it was given have the code [0-9a-f]{8}, and the model is a-model\.Read the rules$/, new RegExp(`^Made public: ${TIME}\\.$`)]);
 });
 test('a note that is refused shows the same steps under the reason, and no more than the reason says', async ({ page }) => {
 	const steps = await send(page, 'Two for one at my shop all week.');
 	await expect(page.getByRole('alert')).toContainText('Your note was not put up. It reads as an ad.');
-	await expect(steps).toHaveCount(5);
+	await expect(steps).toHaveCount(6);
 	await expect(steps.nth(3)).toHaveText(new RegExp(`^Read by a safety model on Amazon Bedrock: ${TIME}\\. It reads as an ad\\.$`));
-	await expect(steps.nth(4)).toHaveText(new RegExp(`^Declined, and kept out of view: ${TIME}\\.$`));
+	await expect(steps.nth(5)).toHaveText(new RegExp(`^Declined, and kept out of view: ${TIME}\\.$`));
 	await expect(page.locator('.checked')).not.toContainText(/\bAD\b|reasoning|Nothing here/);
 	// Changing the words takes the old answer away with its steps.
 	await page.getByLabel('What happened?', { exact: false }).fill('We sat a while.');
@@ -34,7 +34,8 @@ test('a note our own word lists stop says that the model was not asked', async (
 	const steps = await send(page, 'My friend named Zed sat here while it rained.');
 	await expect(page.getByRole('alert')).toContainText('It seems to be about a particular person.');
 	await expect(steps.nth(3)).toHaveText('Before any model, our own word lists stopped it, so the safety model was not asked.');
-	await expect(page.locator('.checked')).not.toContainText('Read by');
+	// No model read it, so no rules of a model are named.
+	await expect(page.locator('.checked')).not.toContainText(/Read by|rules/);
 });
 
 const STAND_IN = 'http://127.0.0.1:9099', MODEL = 'http://127.0.0.1:9097';

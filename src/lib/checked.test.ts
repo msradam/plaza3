@@ -14,6 +14,7 @@ test('each step is one plain sentence with the time that was measured', () => {
 	assert.match(line({ did: 'model', ms: 300, said: null }), /300 ms\. It gave no answer we could use\.$/);
 	assert.match(line({ did: 'lists' }), /our own word lists stopped it, so the safety model was not asked\.$/);
 	assert.notEqual(line({ did: 'again', kept: true }), line({ did: 'again', kept: false }));
+	assert.equal(line({ did: 'rules', code: '0a1b2c3d', model: 'openai.gpt-oss-safeguard-20b' }), 'The rules it was given have the code 0a1b2c3d, and the model is openai.gpt-oss-safeguard-20b.');
 });
 test('what a look found is said in the words of the refusal, and in no others', () => {
 	assert.deepEqual(Object.keys(SAID), ['clear', ...Object.keys(HELD)]);
