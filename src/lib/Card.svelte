@@ -53,9 +53,11 @@
 		onplan: () => void;
 		onfinish: () => void;
 		onanother: () => void;
+		/** What the button for another card says, when it is not "Try another place". */
+		again?: string;
 		onshare: () => Promise<boolean>;
 	};
-	let { place, text, label, by, seed, tint, rolled, pocket, town, how, other, far, reach, prior, onprior, planned, on, onpick, got, kept, now, back, card, href, onback, onplan, onfinish, onanother, onshare }: Props = $props();
+	let { place, text, label, by, seed, tint, rolled, pocket, town, how, other, far, reach, prior, onprior, planned, on, onpick, got, kept, now, back, card, href, onback, onplan, onfinish, onanother, again = 'Try another place', onshare }: Props = $props();
 	const { paint, drawing } = $derived(look(place.kind, seed, tint));
 	const open = $derived(doors(place, now).open);
 	/** Where to look, when the sight close by is what this is about. */
@@ -103,7 +105,7 @@
 			<p class="quiet under">Keeps it under Saved, on this device.</p>
 			<div class="two">
 				<a class="pill soft" href={directions(place)} target="_blank" rel="noopener">Get directions</a>
-				<button class="pill soft js" onclick={onanother}>Try another place</button>
+				<button class="pill soft js" onclick={onanother}>{again}</button>
 			</div>
 			{#if reach}<button class="link reach js" onclick={reach.go}>{reach.says}</button>{/if}
 			{#if prior}<button class="link prior" onclick={onprior}>Back to {prior}</button>{/if}

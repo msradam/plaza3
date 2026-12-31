@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { visit } from './city.ts';
 import type { Place } from './data.ts';
-import { again, hood, how, redeal, upTo, type Draw } from './how.ts';
+import { again, freshRoll, hood, how, over, readRoll, redeal, rolled, upTo, writeRoll, type Draw } from './how.ts';
 import { deal, seeded, type Want } from './ui.ts';
 
 visit('nyc');
@@ -66,4 +66,41 @@ test('a card says how to run its draw again, or what else had a part so that nob
 	// A place dealt earlier on this visit is memory too. Places it would not have dealt anyway had no part, and are not blamed.
 	assert.match(none({ not: seen }), /went by the places this device was dealt before\./);
 	assert.equal(none({ ...me, ...bar, seen: places.filter((p) => p.kind === 'cafe').map((p) => p.id) }, true), 'Nobody else can run this draw again. It also went by where you are and the words you typed. We leave those out of any code, so this draw has none.');
+});
+test('a roll link is read back as it was written, and anything else is not a roll', () => {
+	for (const start of ['', 'NoHo', 'St. Bens', "Hell's Kitchen", 'Bedford-Stuyvesant']) {
+		const draw = { seed: 4294967295, minute: MINUTE, rolls: 7, start };
+		assert.deepEqual(readRoll(writeRoll(draw)), draw);
+		assert.match(writeRoll(draw), /^[0-9a-z.]+\.7\.[\w.'%-]*$/);
+	}
+	for (const bad of ['', 'new.NoHo', '1x9k2f3', '1x9k2f3.htg4s', 'zzzzzzz.htg4s.0.', '1x9k2f3.htg4s.100.', '1x9k2f3.htg4s.0.%E0%A4%A', 'ABC.htg4s.0.']) assert.equal(readRoll(bad), null, bad);
+	const made = readRoll(freshRoll('NoHo', MINUTE * 60_000 + 59_000))!;
+	assert.deepEqual([made.minute, made.rolls, made.start], [MINUTE, 0, 'NoHo']);
+	assert.notEqual(freshRoll(''), freshRoll(''));
+});
+test('everybody with a roll link gets the same card, whenever they press', () => {
+	const code = writeRoll({ seed: 2024, minute: MINUTE, start: 'NoHo' }), now = MINUTE * 60_000;
+	const a = rolled(places, code, 0, now)!, b = rolled(places, code, 0, now + 29 * 60_000)!;
+	assert.deepEqual(a, b);
+	assert.match(a.href, /^\/\?go=\w+&try=[a-z]+-\w+#roll=1k8\.\w+\.0\.NoHo$/);
+	assert.equal(a.because.says, 'Rolled together at 2:07 pm. Everybody with the link gets this card.');
+	assert.match(a.count.again, /^Anybody with the link gets the same place and the same counts\.\nSeed 1k8\.\nMinute 2027-01-11T19:07Z, which was 2:07 pm on January 11, 2027 in New York\.\nStarted from NoHo\./);
+	// Rolling again from the card's own address is the next card of the first link, on any phone.
+	const next = rolled(places, a.because.roll, 1, now)!, direct = rolled(places, writeRoll({ seed: 2024, minute: MINUTE, start: 'NoHo', rolls: 1 }), 0, now)!;
+	assert.deepEqual(next, direct);
+	assert.notEqual(next.because.place, a.because.place);
+	assert.match(next.count.again, /Seed 1k8, rolled on 1 time\./);
+});
+test('an old roll, one from a clock far ahead, one rolled forty times and one from nowhere deal nothing', () => {
+	const draw = { seed: 5, minute: MINUTE, start: '' }, now = MINUTE * 60_000, min = 60_000;
+	assert.deepEqual([0, 30, 31, -10, -11].map((age) => over(draw, now + age * min)), [false, false, true, false, true]);
+	assert.equal(rolled(places, writeRoll(draw), 0, now + 31 * min), null);
+	assert.equal(rolled(places, writeRoll(draw), 0, now - 11 * min), null);
+	assert.ok(rolled(places, writeRoll({ ...draw, rolls: 39 }), 1, now));
+	assert.equal(over({ ...draw, rolls: 40 }, now), true);
+	assert.equal(rolled(places, writeRoll({ ...draw, rolls: 40 }), 1, now), null);
+	assert.equal(rolled(places, writeRoll({ ...draw, start: 'Nowhere' }), 0, now), null);
+	assert.equal(rolled(places, 'not a roll', 0, now), null);
+	// Four in the morning on a Tuesday: whatever is open is dealt, and when nothing is, nothing.
+	assert.equal(rolled([], writeRoll(draw), 0, now), null);
 });
