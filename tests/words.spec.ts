@@ -32,7 +32,7 @@ test('the line under the mood box shows how the words were read, and none of the
 	await expect(how.locator('dl')).toHaveText(/Kind\s*a bookstore\s*Wants\s*window seats or big windows\s*Does not want\s*live music/);
 	await expect(how).toContainText('It could not tell a mood.');
 	await box.fill('qwxz zzzk');
-	await expect(how).toContainText('No word here says a mood to the word list.');
+	await expect(how).toContainText('No word here says a mood to the word model.');
 	await expect(how).toHaveAttribute('open');
 	expect(await fits(page)).toBe(true);
 	await box.fill('');

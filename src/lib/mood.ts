@@ -1,15 +1,15 @@
 import type { Asked } from './ask.ts';
 import { MOMENT_KEYS, type Eight } from './moments.ts';
 
-/** Made by classifier/words.py: what each known word or pair adds to each mood, in hundredths, and how much moods usually vary. */
-export type Words = { keys: Eight[]; spread: number[]; words: Record<string, number[]> };
+/** Made by classifier/words.py: what each known word or pair adds to each mood, in hundredths, and how much moods usually vary. `near` is made by classifier/neighbors.py: words the model never learned, each with the listed word that reviews use most like it. */
+export type Words = { keys: Eight[]; spread: number[]; words: Record<string, number[]>; near?: Record<string, string> };
 /** Each place's moods from 0 to 100, in the order of `keys`. Made by classifier/profiles.py. */
 export type Moods = { keys: Eight[]; places: Record<string, number[]> };
 export type Lean = Record<Eight, number>;
 
 let words: Promise<Words> | undefined;
-/** Fetched when somebody first types. Reading happens here, in the page. */
-export const loadWords = (): Promise<Words> => (words ??= import('./words.json').then((m) => m.default as unknown as Words, (e) => { words = undefined; throw e; }));
+/** Fetched when somebody first types. Reading happens here, in the page. Without the neighbors the listed words are still read. */
+export const loadWords = (): Promise<Words> => (words ??= Promise.all([import('./words.json'), import('./neighbors.json').catch(() => null)]).then(([m, n]) => ({ ...(m.default as unknown as Words), near: n?.default.near }), (e) => { words = undefined; throw e; }));
 
 type Reader = typeof import('./read.ts');
 let reader: Promise<Reader> | undefined;

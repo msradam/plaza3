@@ -7,7 +7,7 @@ import { either, inside, MANY, moodless, ONE, the } from './ui.ts';
 
 export { ask, elsewhere, lacks } from './ask.ts';
 
-/** What a word means that the reviews never taught the list. The owner of the site decided each one, and no model may. */
+/** What a word means that the reviews never taught the model. The owner of the site decided each one, and no model may. */
 const OWN: Record<string, Eight> = { lonely: 'relationship_initiation' };
 /** The owner's word for any place at all, so nobody is told that it was not understood. */
 const ANY = 'bored';
@@ -50,38 +50,42 @@ export function says(text: string, asks: Asked, felt: boolean): string {
 const FILLER = new Set(('a about am an and any anyone anything anywhere are around as at be bit by can cause could did do does else even ever feel feeling find for from get getting give go going good got great guys have having help here hey hi hoping how id if ill im in into is it its ive just kind kinda know let lets like little ll look looking love lot lots maybe me might mood more much my near need needs of off ok okay on one or our out perfect place places please pretty probably really recommend recommendation recommendations right so some someone something sometime sometimes somewhere sort spot spots suggest suggestion suggestions super than thank thanks that thats the their them then there these they thing things think this those to today tonight too town try trying up us very want wanna wanting was we well were what whats when where which while who will with would you your zone').split(' '));
 /** Names for a kind of place, or for paying nothing there. Somebody who asks for "a library" has said where, and not yet what for. */
 const WHERE = /^(?:board|games?|chess|librar(?:y|ies)|books|book ?(?:shops?|stores?)|shops?|stores?|coffee|cafes?|espresso|tea|bars?|pubs?|taverns?|beers?|wine|cocktails?|alcohol|drink(?:s|ing)?|museums?|exhibits?|exhibitions?|galler(?:y|ies)|art|records?|vinyls?|music|free|restaurants?|pizza|parks?|movies?|theat(?:er|re)s?|beach(?:es)?|gyms?)$/;
-/** What each known word or pair of a sentence adds to each mood, in hundredths, and taken away after a "no". `feeling` is false when every one of them only names a kind of place. Neighborhoods in `areas` are places, not moods. */
-function weighed(text: string, { keys, spread, words }: Words, areas: Area[]): { parts: Map<string, number[]>; feeling: boolean } {
-	const parts = new Map<string, number[]>();
+/** What each known word or pair of a sentence adds to each mood, in hundredths, and taken away after a "no". `feeling` is false when every one of them only names a kind of place. Neighborhoods in `areas` are places, not moods. `typed` has, for each listed word that stood in for a neighbor of it, the word they wrote. */
+function weighed(text: string, { keys, spread, words, near = {} }: Words, areas: Area[]): { parts: Map<string, number[]>; feeling: boolean; typed: Map<string, string> } {
+	const parts = new Map<string, number[]>(), typed = new Map<string, string>();
 	const own = (word: string) => Object.hasOwn(OWN, word);
 	const add = (word: string, way: number) => { const w = own(word) ? way > 0 && keys.map((k, i) => (k === OWN[word] ? spread[i] * 100 : 0)) : Object.hasOwn(words, word) && words[word]; if (w && !parts.has(word)) parts.set(word, w.map((x) => x * way)); };
 	const known = [...FILLER, ...Object.keys(OWN), ...Object.keys(words)];
 	let before = '', refused = 0, feeling = false;
-	for (const { word: typed, no } of ask(text, areas).rest) {
-		const word = own(typed) || Object.hasOwn(words, typed) || FILLER.has(typed) ? typed : meant(typed, known), dull = FILLER.has(word);
+	for (const { word: wrote, no } of ask(text, areas).rest) {
+		const sure = own(wrote) || Object.hasOwn(words, wrote) || FILLER.has(wrote);
+		// A word the model never learned is read as its neighbor, and alone: the pairs were learned from the neighbor's own sentences.
+		const kin = !sure && Object.hasOwn(near, wrote) && Object.hasOwn(words, near[wrote]) ? near[wrote] : '';
+		const word = sure ? wrote : kin || meant(wrote, known), dull = FILLER.has(word);
 		if (!no) refused = 0;
 		if (word.length < 2) { before = ''; continue; }
 		// "No talking" leans away from talking. What else is refused after that counts for nothing, rather than for its opposite.
 		const way = !no ? 1 : refused ? 0 : -1;
-		if (before && !(dull && FILLER.has(before))) add(`${before} ${word}`, way);
-		if (!dull) { add(word, way); if (no) refused++; feeling ||= own(word) ? !no : !WHERE.test(word) && Object.hasOwn(words, word); }
-		before = word;
+		if (before && !kin && !(dull && FILLER.has(before))) add(`${before} ${word}`, way);
+		if (!dull) { if (kin && !parts.has(kin)) typed.set(kin, wrote); add(word, way); if (no) refused++; feeling ||= own(word) ? !no : !WHERE.test(word) && Object.hasOwn(words, word); }
+		before = kin ? '' : word;
 	}
-	return { parts, feeling };
+	return { parts, feeling, typed };
 }
 /** How far a sentence leans to each mood, in the usual spread of that mood. Null when it has no word we know. */
 export function lean(text: string, list: Words, areas: Area[] = []): Lean | null {
 	const { parts, feeling } = weighed(text, list, areas), n = parts.size, all = [...parts.values()];
 	return n && feeling ? (Object.fromEntries(list.keys.map((k, i) => [k, all.reduce((sum, w) => sum + w[i], 0) / 100 / Math.sqrt(n) / list.spread[i]])) as Lean) : null;
 }
-export type Pull = { word: string; mood: Eight; toward: boolean };
+/** `as` is the listed word whose weight was used, when `word` is one the model never learned. */
+export type Pull = { word: string; mood: Eight; toward: boolean; as?: string };
 /** One reading, as the panel under the mood box shows it: what moved it, the plain asks, the mood, how long `lean` took here and how many words and pairs the list holds. */
 export type Reading = { pulls: Pull[]; asks: [string, string][]; mood: Eight | null; chose?: boolean; ms: number; holds: number };
 /** The words and pairs that moved `lean` most, strongest first, each with the mood it moved most and which way. A weight is measured in the usual spread of its mood, as the sum is. Empty when `lean` is null. */
 export function strongest(text: string, list: Words, areas: Area[] = [], most = 5): Pull[] {
-	const { parts, feeling } = weighed(text, list, areas), far = (w: number[], i: number) => Math.abs(w[i] / list.spread[i]);
+	const { parts, feeling, typed } = weighed(text, list, areas), far = (w: number[], i: number) => Math.abs(w[i] / list.spread[i]);
 	if (!feeling) return [];
 	return [...parts].map(([word, w]) => { const i = w.reduce((top, _, j) => (far(w, j) > far(w, top) ? j : top), 0); return { word, mood: list.keys[i], much: w[i] / list.spread[i] }; })
-		.filter((p) => p.much).sort((a, b) => Math.abs(b.much) - Math.abs(a.much) || a.word.localeCompare(b.word)).slice(0, most).map(({ word, mood, much }) => ({ word, mood, toward: much > 0 }));
+		.filter((p) => p.much).sort((a, b) => Math.abs(b.much) - Math.abs(a.much) || a.word.localeCompare(b.word)).slice(0, most).map(({ word, mood, much }) => ({ word: typed.get(word) ?? word, mood, toward: much > 0, ...(typed.has(word) && { as: word }) }));
 }
 export const reading = (text: string, list: Words, areas: Area[], mood: Eight | null, ms: number): Reading => ({ pulls: strongest(text, list, areas), asks: picked(ask(text, areas)), mood, ms, holds: Object.keys(list.words).length });

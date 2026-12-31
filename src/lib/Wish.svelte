@@ -47,7 +47,15 @@
 	let since = $state(0);
 	/** What shows a reading. Only somebody who types needs it. */
 	let Panel = $state.raw<typeof import('./Reading.svelte').default>();
-	const hear = () => { listen(); if (!Panel) import('./Reading.svelte').then((m) => (Panel = m.default), () => {}); };
+	/** The button for saying it out loud. It comes with the first use of the box, and only draws itself where the browser can hear on the device. */
+	let Mic = $state.raw<typeof import('./Mic.svelte').default>();
+	/** What the microphone says about itself: that it listens, or why it cannot. */
+	let ear = $state('');
+	/** The words that were last spoken into the box. */
+	let spoke = $state('');
+	const hear = () => { listen(); if (!Panel) import('./Reading.svelte').then((m) => (Panel = m.default), () => {}); if (!Mic) import('./Mic.svelte').then((m) => (Mic = m.default), () => {}); };
+	/** Spoken words join the box as if they were typed, after what is there. */
+	const heard = (words: string) => { text = `${text.trim()} ${words}`.trim().slice(0, 240); spoke = words; typing(); };
 	const heavy = $derived(grave(text));
 	const press = $derived(text.trim() ? 'Find me a place' : 'Surprise me');
 	// app.html holds a press that came before this could hear it.
@@ -112,9 +120,10 @@
 	<textarea
 		id="wish" rows="2" maxlength="240" enterkeyhint="go" dir="auto" autocomplete="off" placeholder={SHOW[0][0]} aria-describedby="wish-note" bind:value={text}
 		onfocus={hear}
-		oninput={typing}
+		oninput={() => { ear = ''; typing(); }}
 		onkeydown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
 	></textarea>
+	{#if Mic}<Mic onheard={heard} onsay={(line) => (ear = line)} />{/if}
 	{#if shown}<p class="ghost" aria-hidden="true">{shown.text}</p>{/if}
 	<div class="art">
 		{#key drawing}<div class={{ fresh: cover }}><Art {drawing} /></div>{/key}
@@ -123,7 +132,7 @@
 		<div class="mood">
 			<p role="status" class={{ puzzled: !mood }}>{#if heavy}That sounds heavy. You can call or text 988 at any hour. It is free and private.{:else if text.trim() && mood}Sounds like <b>{MOMENTS[mood].wants}</b>{:else if mood && !text}You picked <b>{MOMENTS[mood].wants}</b>{:else if puzzled && puzzled === text && !called}We could not tell the mood, but we’ll find you somewhere.{/if}</p>
 			{#if !called && text.trim() && mood && other && !heavy}<button type="button" class="link" onclick={() => swap(other!)}>or {MOMENTS[other].wants.toLowerCase()}?</button>{/if}
-			<div class="echo" role="status">{#if called && !heavy}<p class="called">Do you mean <a href="{ROOT}?place={called.id}">{called.name}</a>?</p>{:else if echo?.says && text.trim() && !heavy}<p class="called">{echo.says}{#if echo.city}{' '}<a data-sveltekit-reload href={rootOf(echo.city)}>Go to {echo.city.name}</a>{/if}</p>{/if}</div>
+			<div class="echo" role="status">{#if ear && !heavy}<p class="called">{ear}</p>{:else if called && !heavy}<p class="called">Do you mean <a href="{ROOT}?place={called.id}">{called.name}</a>?</p>{:else if echo?.says && text.trim() && !heavy}<p class="called">{echo.says}{#if echo.city}{' '}<a data-sveltekit-reload href={rootOf(echo.city)}>Go to {echo.city.name}</a>{/if}</p>{/if}</div>
 		</div>
 		<div class="go">
 			{#if heavy}
@@ -135,7 +144,7 @@
 			{/if}
 		</div>
 		<p id="wish-note">Your words and your location stay on this device.</p>
-		{#if Panel}<Panel how={text.trim() && !heavy ? how : null} {since} />{/if}
+		{#if Panel}<Panel how={text.trim() && !heavy ? how : null} {since} heard={!!spoke && text.includes(spoke)} />{/if}
 		<noscript><p class="plain">Without JavaScript we cannot read it, so any place may come up.</p></noscript>
 	</div>
 </form>
@@ -145,7 +154,10 @@
 	/* No bright cover and no drawing beside the number. */
 	.heavy { background: var(--soft) !important; }
 	.heavy .art { visibility: hidden; }
-	label { font-weight: 700; }
+	/* It shares its place with the button for speaking, which sits at the end of the row. */
+	label { grid-area: 1 / 1; font-weight: 700; }
+	/* On a narrow phone the question takes a second line sooner than run under the button. */
+	.wish:has(> :global(button[aria-pressed])) label { padding-right: 76px; }
 	textarea, .ghost { grid-area: 2 / 1; font-size: clamp(32px, 3.3vw - 8px, 44px); font-weight: 750; line-height: 1.04; letter-spacing: -0.03em; }
 	/* Over the box and as if it were not there: it takes no room and no taps. */
 	.ghost { height: 0; margin-top: 20px; pointer-events: none; opacity: 0.72; }
