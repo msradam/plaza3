@@ -12,7 +12,7 @@
 	import { holds } from '#lib/things.ts';
 	import { pickTry, trying } from '#lib/tries.ts';
 	import {
-		about, access, arrive, beginning, blank, deal, due, daily, few, followers, LEFT, headline, inside, keepDraft, keepMine, keepPlans, keepSaved, keepStart, loadDraft, loadMine, loadPlans, loadSaved, loadStart, look, middles, MOOD_LOOK, miles, moodless, nearest, ONE, openFirst, pairs, planHref, shuffled, the, titled, together,
+		about, access, arrive, beginning, blank, deal, due, daily, few, followers, LEFT, headline, inside, keepDealt, keepDraft, keepMine, keepPlans, keepSaved, keepStart, loadDealt, loadDraft, loadMine, loadPlans, loadSaved, loadStart, look, middles, MOOD_LOOK, miles, moodless, nearest, ONE, openFirst, pairs, planHref, shuffled, the, titled, together,
 		type Draft, type Mine, type Plan
 	} from '#lib/ui.ts';
 	import Art from '#lib/Art.svelte';
@@ -60,6 +60,8 @@
 	let dealing = $state(false), seen = $state(false);
 	/** Places already dealt, so another try is another place. */
 	let dealt = $state.raw<string[]>([]), tried: string[] = [];
+	/** Places dealt on this device before, the newest last. A visit starts with nothing dealt, and would open with the same places without it. */
+	let met: string[] = [];
 	/** Why the last place was dealt, when what they asked for had a part in it. */
 	let because = $state.raw<{ place: string; says: string; paint?: string; other?: { name: string; href: string } } | null>(null);
 	/** How it was picked, in counts. */
@@ -354,7 +356,7 @@
 		keepPlans(plans);
 	}
 	/** Another tab, or another city before Back, may have changed what is kept. */
-	const recall = () => { plans = loadPlans(); saved = loadSaved(); mine = loadMine(); };
+	const recall = () => { plans = loadPlans(); saved = loadSaved(); mine = loadMine(); met = loadDealt(); };
 	const GONE = 'That plan is gone';
 	/** The only thing that takes a plan away. */
 	async function finish(id: string) {
@@ -458,7 +460,7 @@
 			close = nearby;
 			// A neighborhood they start from is dealt like one they typed: inside it first, then next to it.
 			const from = !near ? null : hood ?? (away ? null : me), wants = { ...asks, mood: felt, order, from, ...(close && from && { areas: hood ? [[close, ...hood] as Area] : [], borough: undefined }) };
-			const found = deal(places.values(), new Date(), { ...wants, not: dealt, tried });
+			const found = deal(places.values(), new Date(), { ...wants, not: dealt, seen: met, tried });
 			const lack = reader?.lacks(asks), odd = reader?.sorry(wish, asks);
 			const strange = reader?.astray(wish, asks, CITY.name), other = reader?.elsewhere(wish, asks, CITY.slug), plain = !!reader?.plainly(asks);
 			const scope = named ? 'goes by the place you typed' : `is from ${!me ? `all of ${CITY.name}` : closer ? `anywhere in ${CITY.name}` : 'anywhere there'}`;
@@ -482,6 +484,8 @@
 				if (newest) passed = [...passed, newest].filter((p) => p.place !== found.place.id).slice(-40);
 				newest = { place: found.place.id, name: found.place.name, href: `${ROOT}?go=${found.place.id}&try=${found.name}`, because, count };
 				dealt = [...dealt, found.place.id].slice(-40); tried = [...tried, found.name].slice(-40);
+				// More than anybody is dealt in a season, and small enough to keep.
+				keepDealt(met = [...met.filter((id) => id !== found.place.id), found.place.id].slice(-3000));
 			}
 			await goto(found ? newest!.href : `${ROOT}?go=none`, { replaceState: replacing });
 		} finally {
@@ -559,6 +563,7 @@
 		mine = loadMine();
 		plans = loadPlans();
 		start = close = loadStart();
+		met = loadDealt();
 		looked = true;
 		draft = loadDraft();
 		load();

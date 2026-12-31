@@ -56,3 +56,21 @@ test('a card names the street, with scripts or without', async ({ page }) => {
 	await page.goto('/?go=n3785231766&try=bar-9');
 	await expect(page.locator('.step')).toContainText('738 10th Avenue');
 });
+test('a later visit does not start with the places of the last one', async ({ page }) => {
+	const three = async () => {
+		await open(page);
+		await page.getByLabel('Start from').selectOption('NoHo');
+		await page.getByRole('button', { name: 'Surprise me', exact: true }).click();
+		const names: string[] = [];
+		for (let i = 0; i < 3; i++) {
+			await expect(page.locator('.step h2')).not.toHaveText(names.at(-1) ?? '');
+			names.push(await page.locator('.step h2').innerText());
+			await look(page);
+			if (i < 2) await page.getByRole('button', { name: 'Try another place' }).click();
+		}
+		return names;
+	};
+	const first = await three(), second = await three();
+	expect(second.filter((name) => first.includes(name))).toEqual([]);
+	expect(await page.evaluate(() => JSON.parse(localStorage.getItem('third-plaza:dealt')!).length)).toBe(6);
+});

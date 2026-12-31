@@ -136,3 +136,12 @@ test('Chicago’s libraries close on two days that others do not keep', () => {
 		assert.equal(doors({ ...books, kind: 'cafe' }, on('02-12T12:00')).says, 'Open until 5 pm', 'a cafe does not close for it');
 	} finally { visit('nyc'); }
 });
+
+test('a list and a place page say the same of hours nobody has checked for years', () => {
+	const bar = { kind: 'bar', hours: 'Mo-Su 17:00-02:00', edited: '2023-04' } as const, at = new Date('2027-01-19T21:00:00-05:00');
+	assert.equal(doors(bar, at).says, 'Probably open until 2 am');
+	assert.equal(hoursOf(bar, at), 'Probably open until 2 am. These hours are from 2023 or before.');
+	assert.ok(hoursOf(bar, at).startsWith(doors(bar, at).says));
+	assert.equal(doors({ ...bar, edited: '2026-06' }, at).says, 'Open until 2 am', 'fresh hours are stated plainly');
+	assert.equal(doors(bar, new Date('2027-01-19T12:00:00-05:00')).says, 'Opens at 5 pm', 'and only being open is in doubt');
+});

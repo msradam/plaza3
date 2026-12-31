@@ -248,6 +248,9 @@ export function loadMine(): Mine[] {
 /** Where deals start from: "me", or a neighborhood of the city it was chosen in. Only the choice is kept, never where they are. */
 export function loadStart(): string { const [from, city] = load<string>('third-plaza:from'); return typeof from === 'string' && (from === 'me' || city === CITY.slug) ? from : ''; }
 export const keepStart = (from: string) => keep('third-plaza:from', from ? [from, CITY.slug] : []);
+/** Places dealt on this device, the newest last, so that the next visit does not start with the same ones. */
+export const loadDealt = () => load<string>('third-plaza:dealt');
+export const keepDealt = (ids: string[]) => keep('third-plaza:dealt', ids);
 export const loadSaved = () => load<string>('third-plaza:saved');
 export const keepSaved = (ids: string[]) => keep('third-plaza:saved', ids);
 
@@ -289,8 +292,10 @@ export type Want = Partial<Pick<Asked, 'kinds' | 'refused' | 'areas' | 'avoid' |
 	order?: string[];
 	/** Where the person is, if they pressed for it. A neighborhood they name comes before it. */
 	from?: [number, number] | null;
-	/** Places already dealt. */
+	/** Places already dealt on this visit, the newest last. */
 	not?: string[];
+	/** Places dealt on this device before. They wait until the rest of what fits has been dealt. */
+	seen?: string[];
 	/** Names of the suggestions already dealt. */
 	tried?: string[];
 	random?: () => number;
@@ -317,10 +322,12 @@ export type Dealt = {
 	able: boolean;
 	/** How many places were left after each thing that had a part in this pick, in the order they were looked at. */
 	steps: Step[];
+	/** The kind that sat out after coming up twice in a row, and how many of the last ones this device had not been dealt before, when that left fewer. */
+	rested?: Kind; unmet?: number;
 };
 
 /** One place that is surely open for a while, and something to try there. Null when no place is. What they refused is never dealt. */
-export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused = [], areas = [], avoid = [], borough, things = [], without = [], mood, order, from, not = [], tried = [], random = Math.random }: Want = {}): Dealt | null {
+export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused = [], areas = [], avoid = [], borough, things = [], without = [], mood, order, from, not = [], seen = [], tried = [], random = Math.random }: Want = {}): Dealt | null {
 	const centers = areas.length ? areas.map(([name, lng, lat]) => ({ name, at: [lng, lat] as [number, number] })) : from ? [{ name: undefined, at: from }] : [];
 	const dry = early(now) && !kinds.includes('bar');
 	const heard = new Set<string>();
@@ -394,20 +401,31 @@ export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused =
 	let pool = got.from;
 	/** One more thing that left fewer. */
 	const fewer = (what: Step['what'], next: One[], as?: string) => { if (next.length < pool.length) trail.push({ what, n: next.length, as }); pool = next; };
+	// A visit starts with nothing dealt, so without this the next one could open with the same places. Those wait until the others that fit have had their turn.
+	const met = new Set(seen), unmet = (some: One[]) => { const left = some.filter((x) => !met.has(x.place.id)); return left.length ? left : some; };
+	// Each kind is drawn afresh, so one could come up six times running. After two in a row it sits out a turn, when another kind fits.
+	const [a, b] = not.slice(-2).map((id) => list.find((p) => p.id === id)?.kind);
+	const varied = (some: One[]) => { const left = some.filter((x) => !a || a !== b || x.place.kind !== b); return left.length ? left : some; };
+	let rested = false;
 	if (got.mood) fewer('best', [...pool].sort((a, b) => rank.get(a.place.id)! - rank.get(b.place.id)!).slice(0, 8));
 	else {
-		// There are ten times as many cafes as bookstores, so the kind is drawn first.
-		const some = [...new Set(pool.map((x) => x.place.kind))];
+		// There are ten times as many cafes as bookstores, so the kind is drawn first, from the kinds that still have something new.
+		const first = unmet(pool), live = varied(first), some = [...new Set(live.map((x) => x.place.kind))];
+		rested = live.length < first.length;
 		// The only bookstore open at eight in the morning would come up every morning.
-		const often = (k: Kind) => OFTEN[k] * Math.min(1, pool.filter((x) => x.place.kind === k).length / 4);
+		const often = (k: Kind) => OFTEN[k] * Math.min(1, live.filter((x) => x.place.kind === k).length / 4);
 		let r = random() * some.reduce((s, k) => s + often(k), 0);
 		const kind = some.find((k) => (r -= often(k)) < 0) ?? some[0];
 		fewer('drawn', pool.filter((x) => x.place.kind === kind), kind);
 	}
 	// Among the eight that suit best, the better ones come up more often.
 	// Another branch of the place they just saw feels like the same place again.
-	const other = pool.filter((x) => !heard.has(x.place.name));
-	if (other.length) fewer('branch', other);
+	const apart = pool.filter((x) => !heard.has(x.place.name));
+	if (apart.length) fewer('branch', apart);
+	// What the device has had, and the kind that came up twice, bear on the last draw too. The counts above stay as they are, since each is true.
+	const whole = pool.length, last = unmet(pool);
+	pool = varied(last);
+	rested ||= pool.length < last.length;
 	const draw = () => pool[Math.floor(random() * pool.length)];
 	let one = draw();
 	// Hours nobody has looked at for years get a second draw, so they come up less often.
@@ -419,7 +437,7 @@ export function deal(places: Iterable<Place>, now: Date, { kinds = [], refused =
 	// Nobody wants the patio on a January night or the fire in July, unless they asked for one.
 	const wish = [...things, ...play], name = pickTry(one.place, random(), mood, wish, [...unkind(now), ...(late(one.place, now) ? ['near-1', 'near-2'] : []), ...tried]);
 	const spurned = nowhere.length > 0 && !!choose(every.filter((x) => refused.includes(x.place.kind) && nowhere.every((k) => holds(x.place, k))));
-	return { place: one.place, name, steps: trail, spurned, able, things: [...here, ...play], lacking, nowhere, barred: dry && !kinds.length && nowhere.length > 0 && nowhere.every((k) => choose(open.filter((x) => x.place.kind === 'bar' && holds(x.place, k)))), gone: lacking.length > 0 && !!choose(likely.filter((x) => held(x) === things.length)), kind: named(one), mood: got.mood, ...(centers.length && { area: one.area, far: one.far }), missing: named(one) ? [] : kinds, spent: !named(one) && !!choose(asked) };
+	return { place: one.place, name, steps: trail, ...(rested && { rested: b }), ...(last.length < whole && { unmet: last.length }), spurned, able, things: [...here, ...play], lacking, nowhere, barred: dry && !kinds.length && nowhere.length > 0 && nowhere.every((k) => choose(open.filter((x) => x.place.kind === 'bar' && holds(x.place, k)))), gone: lacking.length > 0 && !!choose(likely.filter((x) => held(x) === things.length)), kind: named(one), mood: got.mood, ...(centers.length && { area: one.area, far: one.far }), missing: named(one) ? [] : kinds, spent: !named(one) && !!choose(asked) };
 }
 
 export const ONE: Record<Kind, string> = { book: 'a bookstore', cafe: 'a cafe', library: 'a library', game: 'a game cafe', bar: 'a bar', museum: 'a museum', gallery: 'a gallery', music: 'a record store', chess: 'a chess table' }, MANY: Record<Kind, string> = { book: 'bookstores', cafe: 'cafes', library: 'libraries', game: 'game cafes', bar: 'bars', museum: 'museums', gallery: 'galleries', music: 'record stores', chess: 'chess tables' };
