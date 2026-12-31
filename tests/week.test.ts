@@ -14,6 +14,7 @@ import { holds } from '../src/lib/things.ts';
 import { trying } from '../src/lib/tries.ts';
 import { times } from '../src/lib/when.ts';
 import { how, reason } from '../src/lib/how.ts';
+import { hop, REACH } from '../src/lib/hop.ts';
 import { deal, miles, type Step } from '../src/lib/ui.ts';
 
 const ASKED = ['', 'coffee', 'a library', 'chess', 'not a cafe', 'I dont want a cafe', 'books, no coffee', 'anywhere but a library', 'a bar', 'a museum', 'records', 'sober', 'a fireplace', 'a bar with a pool table', 'no cats', 'coffee outside', 'a wheelchair accessible library', 'no cafes, bars or museums', 'a pool table', 'a cat and a fireplace', 'an art gallery'];
@@ -179,4 +180,32 @@ test('no time is offered when a place is closed, or closes within 45 minutes', (
 	}
 	console.log(`${offered} times offered at ${some} of ${all} places`);
 	assert.ok(offered > 250);
+});
+
+test('a hop keeps the dealer\'s rules in seven cities, and most have a second stop by day', () => {
+	for (const { slug } of CITIES.filter((c) => !process.env.CITY || c.slug === process.env.CITY)) {
+		visit(slug);
+		const { places } = read(slug) as { places: Place[] }, shares: string[] = [];
+		// Ten in the morning, three in the afternoon and nine at night by this city's clock, on a plain Wednesday, from the whole city.
+		for (const hour of [10, 15, 21]) {
+			let minute = Date.UTC(2027, 0, 13, 10) / 60_000;
+			while (cityTime(new Date(minute * 60_000)).minute !== hour * 60) minute += 60;
+			const lengths = [0, 0, 0, 0];
+			for (let seed = 1; seed <= 200; seed++) {
+				const got = hop(places, { seed, minute, start: '' });
+				lengths[got.length]++;
+				assert.equal(new Set(got.map((s) => s.found.place.kind)).size, got.length);
+				for (const [i, { found: { place }, minute: at, far }] of got.entries()) {
+					const then = new Date(at * 60_000), left = openFor(place.hours, then);
+					assert.ok(left !== null && left >= 45, `${slug} ${place.name} ${place.hours} at ${then.toISOString()}: ${left}`);
+					if (i) assert.ok(far! <= REACH && far === miles(got[i - 1].found.place.at, place.at));
+					if (place.kind === 'bar') assert.ok(cityTime(then).minute >= 1020 && i === got.length - 1, `${slug} ${place.name} is a bar at stop ${i + 1} of ${got.length}`);
+				}
+			}
+			assert.equal(lengths[0], 0);
+			if (hour < 21) assert.ok(lengths[3] + lengths[2] > 80, `${slug} at ${hour}: ${lengths}`);
+			shares.push(`${hour > 12 ? hour - 12 : hour} ${hour < 12 ? 'am' : 'pm'} ${[3, 2, 1].map((n) => `${Math.round(lengths[n] / 2)}%`).join(' ')}`);
+		}
+		console.log(`${slug}: hops of three, two and one stop at ${shares.join(', ')}`);
+	}
 });

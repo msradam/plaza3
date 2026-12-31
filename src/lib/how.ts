@@ -90,7 +90,7 @@ export function upTo(places: Iterable<Place>): string {
 	return m && new Date(`${m}-15`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 }
 /** What anybody needs to deal the same card, in words. scripts/redeal.ts takes the seed, the minute, the start and the time limit. */
-function proof(list: Place[], { seed, minute, start, rolls, spare }: Draw): string {
+export function proof(list: Place[], { seed, minute, start, rolls, spare }: Draw): string {
 	const at = new Date(minute * 60_000), { date, minute: m } = cityTime(at);
 	return `Seed ${seed.toString(36)}${rolls ? `, rolled on ${rolls} ${rolls === 1 ? 'time' : 'times'}` : ''}.\nMinute ${at.toISOString().slice(0, 16)}Z, which was ${clock(m)} on ${new Date(date).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' })} in ${CITY.name}.\nStarted from ${start ? the(start) : `all of ${CITY.name}`}.${spare ? `\nTime limit ${spare} minutes.` : ''}\nPlaces file with map changes up to ${upTo(list)}.`;
 }

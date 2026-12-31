@@ -16,8 +16,8 @@ export default defineConfig({
 	timeout: 40_000,
 	use: { baseURL: 'http://localhost:4317', trace: 'retain-on-failure' },
 	projects: [
-		{ name: 'chromium', testMatch: ['app.spec.ts', 'axe.spec.ts', 'door.spec.ts', 'hour.spec.ts', 'map3d.spec.ts', 'hear.spec.ts', 'near.spec.ts', 'offline.spec.ts', 'roll.spec.ts', 'same.spec.ts', 'show.spec.ts', 'tags.spec.ts', 'when.spec.ts', 'words.spec.ts'], use: { ...devices['Desktop Chrome'], ...gl } },
-		{ name: 'chromium phone', testMatch: ['app.spec.ts', 'axe.spec.ts', 'door.spec.ts', 'hour.spec.ts', 'map3d.spec.ts', 'hear.spec.ts', 'near.spec.ts', 'roll.spec.ts', 'show.spec.ts', 'tags.spec.ts', 'when.spec.ts', 'words.spec.ts'], use: { ...devices['Desktop Chrome'], ...gl, ...phone } },
+		{ name: 'chromium', testMatch: ['app.spec.ts', 'axe.spec.ts', 'door.spec.ts', 'hour.spec.ts', 'map3d.spec.ts', 'hear.spec.ts', 'hop.spec.ts', 'near.spec.ts', 'offline.spec.ts', 'roll.spec.ts', 'same.spec.ts', 'show.spec.ts', 'tags.spec.ts', 'when.spec.ts', 'words.spec.ts'], use: { ...devices['Desktop Chrome'], ...gl } },
+		{ name: 'chromium phone', testMatch: ['app.spec.ts', 'axe.spec.ts', 'door.spec.ts', 'hour.spec.ts', 'map3d.spec.ts', 'hear.spec.ts', 'hop.spec.ts', 'near.spec.ts', 'roll.spec.ts', 'show.spec.ts', 'tags.spec.ts', 'when.spec.ts', 'words.spec.ts'], use: { ...devices['Desktop Chrome'], ...gl, ...phone } },
 		{ name: 'webkit phone', testMatch: ['app.spec.ts', 'offline.spec.ts', 'show.spec.ts', 'when.spec.ts'], use: { ...devices['Desktop Safari'], ...phone } },
 		{ name: 'bundle', testMatch: 'bundle.spec.ts' },
 		{ name: 'receipt', testMatch: ['proof.spec.ts', 'receipt.spec.ts'], use: { ...devices['Desktop Chrome'], ...gl } },
