@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { visit } from './city.ts';
 import type { Place } from './data.ts';
-import { again, how, on, opens, proof, redeal } from './how.ts';
+import { afresh, how, on, opens, picked, proof, redeal } from './how.ts';
 import { laters } from './later.ts';
 import { cityTime, dated, openFor } from './opening.ts';
 import { deal, LEFT, seeded } from './ui.ts';
@@ -89,10 +89,12 @@ test('the same seed and later minute deal the same card again, and the card says
 	const open = (d: object) => Number(/^([\d,]+) open long enough/m.exec(card({ ...draw, ...d }))![1].replace(',', ''));
 	assert.ok(open({}) < open({ ahead: false }));
 	// The minute is still to come, so the card says what it is and not what it was.
-	const found = deal(places, new Date(minute * 60_000), { ahead: true, random: seeded(draw.seed) })!, says = again(places, found, draw, { ahead: true }, false);
+	const found = deal(places, new Date(minute * 60_000), { ahead: true, random: seeded(draw.seed) })!, { again: says, draw: run } = picked(places, found, draw, { ahead: true }, false);
 	assert.equal(says, `Anybody can run this draw again and get the same place and the same counts.\n${proof(places, draw)}`);
 	assert.match(says, /\nMinute 2027-01-16T19:00Z, which is 2 pm on January 16, 2027 in New York\.\nStarted from all of New York\.\nDealt ahead of time, by listed hours alone\.\nPlaces file/);
 	assert.doesNotMatch(proof(places, { ...draw, ahead: false }), /ahead/);
+	// Dealt again on the card, a later deal still goes by listed hours alone and comes out the same.
+	assert.equal(afresh(places, run!), `Dealt again in this browser just now: ${found.place.name}, with the same counts.`);
 	// The script takes the same word and gives the same card.
 	const out = execFileSync(process.execPath, ['scripts/redeal.ts', 'nyc', draw.seed.toString(36), '2027-01-16T19:00Z', '', '0', '', 'ahead'], { cwd: new URL('../..', import.meta.url), encoding: 'utf8' });
 	assert.ok(out.includes(`${found.place.name} (${found.place.id})`) && out.includes(`(${found.name})`) && out.endsWith(`${how(found, 'New York')}\n`));

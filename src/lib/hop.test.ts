@@ -5,7 +5,7 @@ import test from 'node:test';
 import { visit } from './city.ts';
 import type { Place } from './data.ts';
 import { again, BETWEEN, fresh, hop, hops, REACH, route, STAY, type Stop } from './hop.ts';
-import { again as card, readRoll, redeal, upTo } from './how.ts';
+import { picked, readRoll, redeal, upTo } from './how.ts';
 import { only, suited, type Moods } from './mood.ts';
 import { cityTime, openFor, openLikely } from './opening.ts';
 import { trying } from './tries.ts';
@@ -171,7 +171,7 @@ test('a hop by a mood has no code, and says so in the words a card uses', () => 
 	assert.equal(said, 'Nobody else can run this hop again. It also went by the mood you chose. We leave that out of any code, so this hop has none.');
 	assert.doesNotMatch(said, /Seed|Minute/);
 	const one = deal(places, new Date(MINUTE * 60_000), { ...LAUGH, random: seeded(99) })!;
-	assert.equal(said, card(places, one, { ...draw, start: '' }, LAUGH, false).replaceAll('draw', 'hop'));
+	assert.equal(said, picked(places, one, { ...draw, start: '' }, LAUGH, false).again.replaceAll('draw', 'hop'));
 	// Where somebody is comes first, as on a card.
 	assert.equal(again(places, hop(places, draw, { ...LAUGH, from }), draw, { ...LAUGH, from }), 'Nobody else can run this hop again. It also went by where you are and the mood you chose. We leave that out of any code, so this hop has none.');
 	// A mood that changed nothing is not named, and then anybody can deal the hop.

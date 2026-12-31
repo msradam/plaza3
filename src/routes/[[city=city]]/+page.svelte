@@ -70,10 +70,14 @@
 	/** Why the last place was dealt, when what they asked for had a part in it. */
 	let because = $state.raw<{ place: string; says: string; paint?: string; other?: { name: string; href: string }; /** The roll it came from, when it was rolled together. */ roll?: string } | null>(null);
 	/** How it was picked, in counts, and what it takes to run the draw again. */
-	let count = $state.raw<{ place: string; says: string; guess: boolean; again?: string; /** The walk and the stay, when they said how long they have. */ time?: string } | null>(null);
+	let count = $state.raw<{ place: string; says: string; guess: boolean; again?: string; /** The draw itself, when anybody can run it again. */ draw?: import('#lib/how.ts').Run; /** The walk and the stay, when they said how long they have. */ time?: string } | null>(null);
 	/** The last card dealt, and those they passed on, so that a quick tap loses nothing. */
 	type Past = { place: string; name: string; href: string; because: typeof because; count: typeof count };
 	let newest = $state.raw<Past | null>(null), passed = $state.raw<Past[]>([]);
+	/** The cards dealt in a row by "Surprise me" and "Try another place", three at most. After three, they are shown before a fourth is dealt. It is in this page only: nothing counts the presses, and nothing of it is kept or sent. */
+	let hand = $state.raw<Past[]>([]);
+	/** The list they pick from, fetched when it is first needed. */
+	let Plenty = $state.raw<typeof import('#lib/Plenty.svelte').default>();
 	// A phone may throw a tab away and load it again. What was asked for is still there then, in this tab only.
 	snapshot({
 		id: 'wish',
@@ -123,7 +127,7 @@
 	const roll = $derived((looked && /^#roll=(.+)/.exec(page.url.hash)?.[1]) || '');
 	/** A hop: what follows "#hop=" in the address, read the same way. */
 	const hop = $derived(looked ? /^#hop=(.*)/.exec(page.url.hash)?.[1] : undefined);
-	const view = $derived(at.get('leave') ? 'tell' : at.get('go') === 'none' ? 'none' : at.get('go') || (at.get('story') && (at.get('do') || at.get('card'))) ? 'card' : at.get('story') || at.get('place') ? 'place' : at.get('view') === 'map' ? 'map' : at.get('view') === 'saved' ? 'saved' : at.get('view') === 'near' ? 'near' : roll ? 'roll' : hop !== undefined ? 'hop' : 'home');
+	const view = $derived(at.get('leave') ? 'tell' : at.get('go') === 'none' ? 'none' : at.get('go') || (at.get('story') && (at.get('do') || at.get('card'))) ? 'card' : at.get('story') || at.get('place') ? 'place' : at.get('view') === 'map' ? 'map' : at.get('view') === 'saved' ? 'saved' : at.get('view') === 'near' ? 'near' : at.get('view') === 'plenty' && hand[2] ? 'plenty' : roll ? 'roll' : hop !== undefined ? 'hop' : 'home');
 
 	/** The notes from this city. Every city's arrive together. */
 	const local = $derived(approved.filter((s) => places.has(s.place_id)));
@@ -329,7 +333,8 @@
 		said = '';
 		if (view !== 'map') picked = null;
 		// A place opened from the map leads back to the same part of town.
-		if (view === 'home') show = spot = null;
+		// The front page is where the words, the mood, the start and the time limit are changed, so three in a row start again from there.
+		if (view === 'home') { show = spot = null; hand = []; }
 		now = new Date();
 		if (type !== 'popstate') asOf = now;
 		await tick();
@@ -375,6 +380,8 @@
 		// Taken again, it is a new plan for today, or for the later time the card was dealt for.
 		plans = [...plans.filter((p) => p.id !== card.id), { where: { name, street, area, hours, at }, id: card.id, place: place.id, text: card.text, story: card.story, at: Date.now(), ...(opens && { on: set * 60_000 }) }];
 		planKept = keepPlans(plans);
+		// One was picked, so three in a row start again.
+		hand = [];
 	}
 	function change(plan: Pick<Plan, 'id'>, to: Partial<Plan>) {
 		plans = plans.map((p) => (p.id === plan.id ? { ...p, ...to } : p));
@@ -463,6 +470,9 @@
 		const where = () => { const u = new URL(page.url.href); u.searchParams.delete('moment'); return u.href; };
 		const here = where();
 		if (dealing && pending === here) return;
+		// Only "Try another place" asks from a card without naming a start. After three in a row it gets the three to pick from, in the place of the card as another card would be. With no connection to fetch the list, the fourth is dealt as ever: this is a nudge, and never a wall.
+		const another = choice === undefined && view === 'card';
+		if (another && hand[2] && (Plenty ??= (await import('#lib/Plenty.svelte').catch(() => null))?.default)) { replacing = true; return goto(`${ROOT}?view=plenty`, { replaceState: true }); }
 		const mine = ++turn;
 		pending = here;
 		// Those words are not a wish, so whoever asks for a place somewhere else on the site gets any.
@@ -508,7 +518,7 @@
 			const why = found && told?.reason(found, { ...wants, city: CITY.name, rough, slot, has: new Set([...places.values()].map((p) => p.kind)) });
 			const says = found ? [lost, odd, order?.length && !found.mood && !plain && !asks.refused.length && `Nothing new that we would guess for that mood is open long enough ${hood ? `near ${the(close)}` : from ? 'near you' : slot || 'right now'}.`, found.missing.length && !wants.ahead && isHoliday(new Date()) && 'It’s a holiday.', why || (lack && `Here is ${ONE[found.place.kind]}.`)].filter(Boolean).join(' ') : '';
 			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined, other: other && { name: other.name, href: rootOf(other) } } : null;
-			count = found && told && { place: found.place.id, says: told.how(found, CITY.name, wants), guess: found.mood, again: told.again(places.values(), found, { seed, minute, start: hood ? close : '', spare: wants.spare, ahead: wants.ahead }, given, !!wish.trim()), time: found.time && told.timed(found.time) };
+			count = found && told && { place: found.place.id, says: told.how(found, CITY.name, wants), guess: found.mood, ...told.picked(places.values(), found, { seed, minute, start: hood ? close : '', spare: wants.spare, ahead: wants.ahead }, given, !!wish.trim()), time: found.time && told.timed(found.time) };
 			// The word list may have come since, so only the first card says it did not.
 			if (typed.deaf) typed = { ...typed, deaf: false };
 			// Only when something they said no to is what is open.
@@ -520,7 +530,7 @@
 			tight = more === undefined ? null : { spare: wants.spare!, more };
 			reply = null;
 			// A card they were sent stays one step back. One they were dealt here does not.
-			replacing = view === 'card' && dealt.includes(at.get('go') ?? '');
+			replacing = view === 'plenty' || (view === 'card' && dealt.includes(at.get('go') ?? ''));
 			if (found) {
 				if (newest) passed = [...passed, newest].filter((p) => p.place !== found.place.id).slice(-40);
 				newest = { place: found.place.id, name: found.place.name, href: `${ROOT}?go=${found.place.id}${wants.ahead ? `&at=${minute.toString(36)}` : ''}&try=${found.name}`, because, count };
@@ -529,6 +539,8 @@
 				keepDealt(met = [...met.filter((id) => id !== found.place.id), found.place.id].slice(-3000));
 			}
 			await goto(found ? newest!.href : `${ROOT}?go=none`, { replaceState: replacing });
+			// Once the card is up, so that the three stay on the screen until the fourth is.
+			if (found) hand = another ? [...hand, newest!].slice(-3) : [newest!];
 		} finally {
 			if (mine === turn) dealing = false;
 		}
@@ -573,10 +585,9 @@
 		await goto(found.href);
 		return true;
 	}
-	/** Goes back to the card before this one. This one waits at the far end, so pressing on goes round them all. */
-	async function revisit() {
-		const to = passed.at(-1)!;
-		passed = [newest!, ...passed.slice(0, -1)];
+	/** Goes back to the card before this one, or to one of the three they pick from. This one waits at the far end, so pressing on goes round them all. */
+	async function revisit(to = passed.at(-1)!) {
+		if (to !== newest) passed = [newest!, ...passed.filter((p) => p !== to)];
 		newest = to;
 		({ because, count } = to);
 		replacing = true;
@@ -673,7 +684,7 @@
 			return place && !asked ? { title: place.name, says: `${[about(place), place.street, town()].filter(Boolean).join(', ')}. ${TAGLINE}`, path: `${ROOT}?place=${place.id}`, hide: false } : { ...root, title: place?.name ?? root.title, hide: true };
 		}
 		if (view === 'map') return { ...root, title: moment ? `Places ${MOMENTS[moment].good} in ${CITY.name}` : `Map of ${CITY.name}`, path: `${ROOT}?view=map${moment ? `&moment=${moment}` : ''}` };
-		const name = { tell: left ? 'Thank you' : 'Leave a note for the next person', saved: 'Saved', near: 'Places near me', none: never ? 'Nothing open then' : awake ? 'Open again' : 'Nothing open right now', roll: 'Roll together', hop: 'Roll a hop', home: '' }[view];
+		const name = { tell: left ? 'Thank you' : 'Leave a note for the next person', saved: 'Saved', near: 'Places near me', none: never ? 'Nothing open then' : awake ? 'Open again' : 'Nothing open right now', roll: 'Roll together', hop: 'Roll a hop', plenty: 'Three is plenty', home: '' }[view];
 		return { ...root, title: name || root.title, hide: view !== 'home' };
 	});
 </script>
@@ -914,17 +925,19 @@
 			<!-- The form came with the page's data. A change of address that loaded nothing fetches it here. -->
 			{#await data.Tell ?? import('#lib/Tell.svelte').then((m) => m.default) then Tell}<Tell {first} {areas} {places} was={was ? places.get(was)?.name : undefined} bind:draft none={storiesDone && !faults.includes(NO_NOTES) && around.every((s) => s.example)} {left} {kept} {now} storyHref={hrefOf} onback={back} {onleft} {onheld} out={approved.some((s) => s.id === left?.id)} />{:catch}<div class="empty lost"><div><h1 tabindex="-1" data-focus>There is no connection right now.</h1><p>This part of plaza³ loads when it is first opened.</p></div><a class="pill" href={ROOT}>Back to plaza³</a></div>{/await}
 		{/key}
+	{:else if view === 'plenty' && Plenty}
+		<Plenty {Rows} cards={hand} {places} onpick={revisit} onroll={() => surprise()} />
 	{:else if view === 'card' && place && card}
 		<!-- A translator puts its own words in place of ours, and those stay until the whole card is drawn again. -->
 		{#key `${card.href} ${at.has('card')}`}
 			<Card
 				{place} text={card.text} label={spared?.says ?? (!card.story && because?.place === place.id ? because.says : card.label)} by={card.by} seed={card.story ?? card.id}
-				how={spared?.count ?? (!card.story && count?.place === place.id ? count : undefined)}
+				how={spared?.count ?? (!card.story && count?.place === place.id ? count : undefined)} onagain={(draw) => words?.afresh(places.values(), draw)}
 				tint={!card.story && because?.place === place.id ? because.paint : undefined} rolled={!card.story && !spared} pocket={at.has('card') && (!looked || plans.some((p) => p.id === card.id))} {now} kept={planKept}
 				other={!card.story && because?.place === place.id ? because.other : undefined}
 				far={spared?.far ?? howFar(place)} {opens} onspare={nextDoor}
 				reach={card.story || at.has('card') || shared ? undefined : close && (hoods.has(close) || (me && !away)) ? { says: `Anywhere in ${CITY.name}`, go: () => surprise('') } : hoods.has(start) ? { says: `Somewhere near ${the(start)}`, go: () => surprise(start) } : { says: 'Somewhere closer to me', go: () => surprise('me') }}
-				prior={newest?.place === place.id ? passed.at(-1)?.name : undefined} onprior={revisit}
+				prior={newest?.place === place.id ? passed.at(-1)?.name : undefined} onprior={() => revisit()}
 				planned={plans.some((p) => p.id === card.id)} on={plans.find((p) => p.id === card.id)?.on} onpick={(on) => { const plan = plans.find((p) => p.id === card.id); if (plan) change(plan, { on }); }} got={plans.some((p) => p.id === card.id && +now - p.at < 5 * 60_000)} town={dealt.includes(place.id) ? '' : town()} back={card.story ? `${ROOT}?story=${card.story}` : ROOT} card={`${card.href}&card=1`} href={card.href} tail={shared ? `#roll=${roll}` : ''}
 				onback={back} onplan={take} onfinish={() => finish(card.id)} again={shared ? 'Roll again' : undefined} onelse={card.story || shared ? undefined : swap} drew={newest?.place === place.id && !newest.href.endsWith(`=${at.get('try')}`) ? (trying(newest.href.split('try=')[1], place) ?? undefined) : undefined} onanother={() => (shared ? rollOn(1) : surprise())} onshare={() => share(card.href + (shared ? `#roll=${roll}` : ''), `${card.text} ${place.name}`, place.name)}
 			/>

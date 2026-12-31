@@ -24,6 +24,8 @@ test('the card says only what had a part in it', async ({ page }) => {
 		const was = page.url();
 		await page.getByRole('button', { name: 'Try another place' }).click();
 		await expect(page).not.toHaveURL(was);
+		// After three in a row the three are shown to pick from. The fourth still goes by the words.
+		if (i === 2) { await page.getByRole('button', { name: 'Keep rolling' }).click(); await page.waitForURL(/go=/); }
 	}
 	await open(page);
 	expect(await wish(page, 'laughing')).toBe('Something that may be good for a laugh.');
