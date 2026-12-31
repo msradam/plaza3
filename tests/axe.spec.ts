@@ -39,6 +39,25 @@ test('axe finds nothing wrong: how a card was picked', async ({ page }) => {
 	await page.locator('summary', { hasText: 'How this was picked' }).click();
 	await clean(page);
 });
+test('axe finds nothing wrong: three cards to pick from, and a draw dealt again', async ({ page }) => {
+	await open(page);
+	await page.locator('form.wish button.pill:not(.white)').click();
+	await page.waitForURL(/[?&]go=/);
+	await look(page);
+	await page.locator('summary', { hasText: 'How this was picked' }).click();
+	await look(page);
+	await page.getByRole('button', { name: 'Deal it again here' }).click();
+	await expect(page.locator('details [role=status]')).toHaveText(/with the same counts\.$/);
+	await clean(page);
+	for (let i = 0; i < 3; i++) {
+		const was = page.url();
+		await page.getByRole('button', { name: 'Try another place' }).click();
+		await expect(page).not.toHaveURL(was);
+		await look(page);
+	}
+	await expect(page.getByRole('heading', { name: 'Three is plenty. Pick one.' })).toBeVisible();
+	await clean(page);
+});
 test('axe finds nothing wrong: picking a time', async ({ page }) => {
 	await open(page);
 	await page.locator('form.wish button.pill:not(.white)').click();

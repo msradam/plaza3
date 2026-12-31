@@ -47,6 +47,8 @@ test('with half an hour from where they are every card fits, its numbers add up,
 		if (!shut) expect(2 * walk + there).toBe(30);
 		await look(page);
 		if (i < 4) await page.getByRole('button', { name: 'Try another place' }).click();
+		// After three in a row the three are shown to pick from. The fourth keeps to the time they have.
+		if (i === 2) await page.getByRole('button', { name: 'Keep rolling' }).click();
 	}
 	await page.locator('summary').click();
 	await expect(page.locator('.steps')).toContainText(/\d that fit in your 30 minutes, with the walk there and back and 20 minutes or more there\./);
