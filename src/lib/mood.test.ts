@@ -3,7 +3,7 @@ import test from 'node:test';
 import raw from './words.json' with { type: 'json' };
 import list from './neighbors.json' with { type: 'json' };
 import { ask, lean, picked, reading, strongest } from './read.ts';
-import { CALM, only, settle, suited, type Lean, type Words } from './mood.ts';
+import { CALM, only, second, settle, suited, type Lean, type Words } from './mood.ts';
 import { grave } from './grave.ts';
 
 const words = raw as unknown as Words;
@@ -85,6 +85,22 @@ test('a mood changes only when another is sure, or leads twice', () => {
 	assert.equal(settle(calm, at({ playful_mood: 0.25 })).mood, 'playful_mood');
 	assert.equal(settle(calm, at({ playful_mood: 0.1 })).mood, null);
 	assert.equal(settle(calm, null).mood, null);
+});
+test('the mood that came second is offered only when it is close', () => {
+	// More than three quarters of the one that is shown, and enough to be shown by itself.
+	assert.equal(second(at({ playful_mood: 1, equalizer: 0.8 }), 'playful_mood'), 'equalizer');
+	assert.equal(second(at({ playful_mood: 1, equalizer: 0.75 }), 'playful_mood'), null);
+	assert.equal(second(at({ playful_mood: 0.4, equalizer: 0.35 }), 'playful_mood'), null);
+	assert.equal(second(at({ playful_mood: 0.4, equalizer: 0.36 }), 'playful_mood'), 'equalizer');
+	// After they pick the second one, the first is the one that is offered.
+	assert.equal(second(at({ playful_mood: 1, equalizer: 0.8 }), 'equalizer'), 'playful_mood');
+});
+test('moods that lean the same are taken in the order of the list', () => {
+	const even = at({ playful_mood: 0.5, equalizer: 0.5 }), first = (Object.keys(even) as (keyof Lean)[]).find((m) => even[m] === 0.5)!;
+	assert.equal(settle(CALM, even).mood, first);
+	assert.equal(second(even, first), first === 'equalizer' ? 'playful_mood' : 'equalizer');
+	// The one that is shown already keeps its place in a tie.
+	assert.equal(settle({ mood: 'playful_mood', rival: null }, even).mood, 'playful_mood');
 });
 test('places are ordered by what sets them apart', () => {
 	const moods = { keys: words.keys, places: { a: [90, 10, 0, 0, 0, 0, 0, 0], b: [90, 60, 0, 0, 0, 0, 0, 0], c: [20, 20, 0, 0, 0, 0, 0, 0] } };

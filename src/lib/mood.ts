@@ -35,6 +35,12 @@ export function settle(was: Calm, now: Lean | null): Calm {
 	return !stays || much >= SURE || was.rival === top ? { mood: top, rival: null } : { mood: stays, rival: top };
 }
 
+/** The mood that came second, when it is close: strong enough to be shown by itself, and more than three quarters as strong as the one that is shown. Null when none is. */
+export function second(now: Lean, mood: Eight): Eight | null {
+	const near = (Object.entries(now) as [Eight, number][]).filter(([m]) => m !== mood).sort((a, b) => b[1] - a[1])[0];
+	return near && near[1] > SHOW && near[1] > 0.75 * now[mood] ? near[0] : null;
+}
+
 /** Places in the order they suit a lean, best first. Each mood is measured against the other places, so a common mood does not win everywhere. */
 export function suited(ids: string[], want: Lean, { keys, places }: Moods): string[] {
 	const all = Object.values(places), mean = keys.map((_, i) => all.reduce((s, p) => s + p[i], 0) / all.length);

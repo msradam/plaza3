@@ -3,7 +3,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { grave } from './grave.ts';
-	import { CALM, listen, loadReader, loadWords, only, settle, type Lean } from './mood.ts';
+	import { CALM, listen, loadReader, loadWords, only, second, settle, type Lean, type Words } from './mood.ts';
 	import { MOMENTS, type Eight } from './moments.ts';
 	import type { Reading } from './read.ts';
 	import { within, type Area, type Place } from './data.ts';
@@ -56,6 +56,14 @@
 	const hear = () => { listen(); if (!Panel) import('./Reading.svelte').then((m) => (Panel = m.default), () => {}); if (!Mic) import('./Mic.svelte').then((m) => (Mic = m.default), () => {}); };
 	/** Spoken words join the box as if they were typed, after what is there. */
 	const heard = (words: string) => { text = `${text.trim()} ${words}`.trim().slice(0, 240); spoke = words; typing(); };
+	/** What answers "Why this mood?", with the word list it goes by. It is fetched when somebody first asks. */
+	let told = $state.raw<{ why: typeof import('./why.ts').why; list: Words }>();
+	let open = $state(false);
+	/** The words as they were last read, which the mood on show belongs to. */
+	let said = $state('');
+	const explain = async () => { open = !open; if (open && !told) try { const [{ why }, list] = await Promise.all([import('./why.ts'), loadWords()]); told = { why, list }; } catch { open = false; } };
+	/** From the same parts that the reader added up. */
+	const why = $derived(open && told && how?.mood ? told.why(said, told.list, areas, how.mood, how.chose) : null);
 	const heavy = $derived(grave(text));
 	const press = $derived(text.trim() ? 'Find me a place' : 'Surprise me');
 	// app.html holds a press that came before this could hear it.
@@ -82,8 +90,9 @@
 		// A cleared box is a fresh start, not a mood that lingers.
 		calm = settle(asked.trim() ? calm : CALM, now);
 		if (stopped) calm = settle(calm, now);
-		const near = now && calm.mood ? (Object.entries(now) as [Eight, number][]).filter(([m]) => m !== calm.mood).sort((a, b) => b[1] - a[1])[0] : null;
-		other = near && near[1] > 0.35 && near[1] > 0.75 * now![calm.mood!] ? near[0] : null;
+		other = now && calm.mood ? second(now, calm.mood) : null;
+		said = asked;
+		if (!calm.mood) open = false;
 		onread(calm.mood ? now : null, calm.mood, !words || !reader);
 		clearTimeout(wait);
 		puzzled = '';
@@ -144,6 +153,20 @@
 			{/if}
 		</div>
 		<p id="wish-note">Your words and your location stay on this device.</p>
+		{#if text.trim() && mood && !heavy}
+			<!-- A quiet line at the foot, like the one after it, so the button that finds a place stays where it is. What opens changes as they type, so it is no status. -->
+			<button type="button" class="link more" aria-expanded={open} onclick={explain}>Why this mood?</button>
+			{#if why}
+				<!-- Beside the headline it has one height and scrolls, and the arrow keys can only scroll what they can reach. -->
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+				<div class="why" role="group" aria-label="Why this mood" tabindex="0">
+					<p>{why.lead}</p>
+					{#if why.rows.length}<ul>{#each why.rows as [word, much] (word)}<li><b>{word}</b> {much}</li>{/each}</ul>{/if}
+					{#each why.notes as note (note)}<p class="fact">{note}</p>{/each}
+					{#if other && !called}<p class="fact">It was close. <button type="button" class="link" onclick={() => swap(other!)}>Switch to {MOMENTS[other].wants}</button></p>{/if}
+				</div>
+			{/if}
+		{/if}
 		{#if Panel}<Panel how={text.trim() && !heavy ? how : null} {since} heard={!!spoke && text.includes(spoke)} />{/if}
 		<noscript><p class="plain">Without JavaScript we cannot read it, so any place may come up.</p></noscript>
 	</div>
@@ -174,7 +197,7 @@
 	.foot { position: relative; display: grid; gap: 8px; margin-top: 12px; }
 	.mood { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; min-height: 44px; }
 	/* Nothing to say yet, so the drawing gets the room. */
-	.mood:not(:has(button, .called)):has(p:empty) { min-height: 0; }
+	.mood:not(:has(button, .called)):has(p:empty) { min-height: 0; margin-bottom: -8px; }
 	/* Kept for what it may say next, without the gap beside it. */
 	.mood > p:empty { margin-right: -12px; }
 	.mood > p { font-weight: 600; }
@@ -188,6 +211,19 @@
 	/* Only the page can ask the device where it is. */
 	@media (scripting: none) { .go { grid-template-columns: 1fr; } [data-near] { display: none; } }
 	#wish-note, .plain { text-wrap: balance; font-size: 15px; font-weight: 550; text-align: center; }
+	/* The line that opens it is small print, with the same mark as every line that opens. */
+	.more { justify-self: center; font-size: 15px; }
+	.more::after { content: ''; flex: none; width: 9px; height: 9px; margin: -5px 0 0 10px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; rotate: 45deg; }
+	.more[aria-expanded='true']::after { margin-top: 5px; rotate: 225deg; }
+	/* The facts panel: one line in ink, what counted in quiet type, and small print. */
+	.why { display: grid; gap: 8px; padding: 18px 20px; border-radius: var(--inner); background: #fff; text-wrap: pretty; overflow-wrap: anywhere; }
+	.why > p:first-child { font-weight: 600; }
+	.why ul { display: grid; gap: 4px; }
+	.why li, .fact { color: var(--quiet); }
+	.why li b { margin-right: 6px; font-weight: 600; }
+	.why .link { color: var(--ink); }
+	/* The headline sits against the foot of the box there, so a box that grew and shrank with every word would move it about. */
+	@media (min-width: 900px) { .why { align-content: start; height: 240px; overflow-y: auto; } }
 	@media (max-width: 599px) {
 		/* The drawing gives up room here, so the button is on the first screen under a phone browser's own bars. */
 		.wish { grid-template-rows: auto auto minmax(100px, 1fr) auto; min-height: 322px; padding: 18px 18px 14px; }
