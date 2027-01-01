@@ -9,12 +9,13 @@ test('About asks the database five things from the visitor’s own browser, and 
 	const sent: string[] = [];
 	page.on('request', (r) => { const at = new URL(r.url()); if (at.pathname.startsWith('/rest/') && r.method() !== 'OPTIONS') sent.push(`${r.method()} ${at.host} ${at.pathname}${at.search} ${r.postData() ?? ''}`.trim()); });
 	await page.goto(`${BUNDLED}/about`);
-	const answers = page.locator('.asked [role=status]');
-	await expect(answers.locator('p')).toHaveCount(0);
+	const did = page.locator('.asked .did');
+	await expect(did).toHaveCount(0);
 	await page.getByRole('button', { name: ASK }).click();
-	await expect(answers).toHaveText(['Your browser got: HTTP 200. A list of one. As promised.', 'Your browser got: HTTP 200. An empty list. As promised.',
-		'Your browser got: HTTP 401. The database says 42501: permission denied for table stories. As promised.', 'Your browser got: HTTP 401. The database says 42501: permission denied for table admins. As promised.',
-		'Your browser got: HTTP 401. The database says 42501: Not allowed. As promised.']);
+	// What the database did, and what it said, are read from its own answers.
+	await expect(did).toHaveText(['Answered with 1 row', 'Answered with an empty list', 'Refused', 'Refused', 'Refused']);
+	await expect(page.locator('.asked .heard')).toHaveText(['HTTP 200', 'HTTP 200', 'HTTP 401, code 42501: permission denied for table stories', 'HTTP 401, code 42501: permission denied for table admins', 'HTTP 401, code 42501: Not allowed']);
+	await expect(page.locator('.tally')).toHaveText('5 of 5 answered as promised.');
 	// Straight to the database's own address, and not through the site.
 	expect(sent).toEqual(['GET 127.0.0.1:9099 /rest/stories?select=id&status=eq.approved&limit=1', 'GET 127.0.0.1:9099 /rest/stories?select=id&status=neq.approved&limit=1',
 		'POST 127.0.0.1:9099 /rest/stories {"place_id":"n1","moment":"other","body":"x","quote":"x"}', 'GET 127.0.0.1:9099 /rest/admins?select=user_id&limit=1',
@@ -31,17 +32,21 @@ test('a database that took the row, or showed a hidden note, is called out loudl
 		: r.request().url().includes('neq.approved') ? r.fulfill({ status: 200, headers: open, json: [{ id: 'one' }] }) : r.fallback()));
 	await page.goto(`${BUNDLED}/about`);
 	await page.getByRole('button', { name: ASK }).click();
-	await expect(page.locator('.broken')).toHaveText(['Your browser got: HTTP 200. A list of one. Something came back that a visitor must never see.', 'Your browser got: HTTP 201. The database took a row from a visitor. That must never happen.']);
+	await expect(page.locator('.broken')).toHaveText(['Something came back that a visitor must never see.', 'The database took a row from a visitor. That must never happen.']);
+	await expect(page.locator('.tally')).toHaveText('2 of 5 did not answer as promised. 3 of 5 answered as promised.');
 });
 test('with the database asleep the page says that nothing can be told, and blames no rule', async ({ page }) => {
 	await page.route('**/rest/**', (r) => r.abort());
 	await page.goto(`${BUNDLED}/about`);
 	await page.getByRole('button', { name: ASK }).click();
-	await expect(page.locator('.asked [role=status] p')).toHaveText(Array(5).fill(/^Your browser got: No answer\. The database did not answer just now/));
+	await expect(page.locator('.asked .did')).toHaveText(Array(5).fill('Did not answer'));
+	await expect(page.locator('.tally')).toHaveText(/^The database did not answer just now/);
 	await expect(page.locator('.broken')).toHaveCount(0);
 });
 test('without scripts About lists the same five with the answers to expect, and no button that does nothing', async ({ browser }) => {
 	const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
+	// The styles are files, which Amplify's CDN serves. Here the preview has them.
+	await page.route(`${BUNDLED}/_app/**`, (r) => r.continue({ url: r.request().url().replace(BUNDLED, 'http://localhost:4317') }));
 	await page.goto(`${BUNDLED}/about`);
 	await expect(page.getByRole('button', { name: ASK })).toBeHidden();
 	await expect(page.getByText('Asking needs JavaScript.')).toBeVisible();
