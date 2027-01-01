@@ -584,6 +584,8 @@ test('a holiday goes by the usual hours and says to check them', async ({ page }
 	await places;
 	await page.getByRole('button', { name: 'Surprise me', exact: true }).click();
 	await expect(page.locator('.card .step')).toContainText(/Usually open .*It’s a holiday, so check before you go/);
+	// Only the age of the hours is set quietly. A warning for today stays as loud as the hours.
+	expect(await page.locator('.card .open .aside', { hasText: 'holiday' }).count()).toBe(0);
 	// The other screens say the same: a bar that opens later, a library, and the map.
 	const says = async (at: string, text: string | RegExp) => { await page.goto(at); await expect(page.getByRole('main')).toContainText(text); };
 	await says('/sf?place=n366713190', 'Usually opens at 5 pm. It’s a holiday, so check before you go.');

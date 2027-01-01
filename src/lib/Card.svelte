@@ -3,7 +3,7 @@
 	import { ROOT } from './city.ts';
 	import { within, type Place } from './data.ts';
 	import type { Run } from './how.ts';
-	import { doors, hoursOf } from './opening.ts';
+	import { doors, hoursOf, dated } from './opening.ts';
 	import Art from './Art.svelte';
 	import Die from './Die.svelte';
 	import { mentioned, THINGS } from './things.ts';
@@ -91,8 +91,8 @@
 	$effect(() => { within(700, onspare(true)).then((any) => { if (any === false) spare ||= 'lone'; }); });
 	const counts = $derived(how?.says.match(/^(?:[\d,]+|One drawn)/gm) ?? []);
 	/** What is good to know and decides nothing, as one small line. A happy hour or a late night is about today, so a card for a later time leaves that out. */
-	// The first sentence says whether it is open. What follows says how old that is, which is a quieter thing.
-	const [first, ...aside] = $derived((opens || hours).split(/(?<=\.) /));
+	// How old the hours are is a quieter thing than the hours. A warning for today, such as a holiday, is not, and stays with them.
+	const age = $derived(opens ? '' : dated(place, now)), first = $derived(age && hours.endsWith(age) ? hours.slice(0, -age.length).trimEnd() : opens || hours);
 	const more = $derived([!opens && fact(place, now), admits(place, heads(place))].filter(Boolean).map((says) => String(says).replace(/\.$/, '')).join('. '));
 </script>
 
@@ -124,7 +124,7 @@
 		<!-- It was true at the minute of the deal, so a plan taken along does not carry it. It gives the walk each way, so the line above leaves its own walk out. -->
 		{#if how?.time && !pocket}<p>{how.time}</p>{/if}
 		<!-- The one line that decides whether to go, so it alone is in ink. -->
-		<p class="open">{first}{#if aside.length}{' '}<span class="aside">{aside.join(' ')}</span>{/if}{#if spare !== 'lone' && !opens}{hours.endsWith('.') ? ' ' : '. '}<button class="link door js" onclick={async () => { spare = 'asked'; if (!(await onspare())) spare = 'none'; }}>If the door is shut</button>{/if} <span role="status">{#if spare === 'none'}Nothing close by is open now.{/if}</span></p>
+		<p class="open">{first}{#if first !== (opens || hours)}{' '}<span class="aside">{age}</span>{/if}{#if spare !== 'lone' && !opens}{hours.endsWith('.') ? ' ' : '. '}<button class="link door js" onclick={async () => { spare = 'asked'; if (!(await onspare())) spare = 'none'; }}>If the door is shut</button>{/if} <span role="status">{#if spare === 'none'}Nothing close by is open now.{/if}</span></p>
 		{#if more}<p class="more">{more}</p>{/if}
 		{#if place.has}<p class="told">{mentioned(place, place.has.filter((k) => THINGS[k]?.try === text))}</p>{/if}
 		{#if pocket}
