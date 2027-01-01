@@ -108,6 +108,8 @@ test('a roll link is over after half an hour, and a fresh one takes its place', 
 	await late.getByRole('button', { name: 'Start a fresh roll' }).click();
 	await expect(late.locator('div.roll')).toContainText('as things stood at 2:31 pm.');
 	expect(late.url()).not.toBe(link);
+	// Roll is now where the last button was, and a second press on the same spot is taken for a slip until they have had time to look.
+	await look(late);
 	await roll(late).click();
 	await expect(late.locator('.plan')).toHaveText(/^Rolled together at 2:31 pm\./);
 	// A card from the old link is still a card, and says nothing of a roll that nobody could join now.

@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { visit } from './city.ts';
 import type { Place } from './data.ts';
-import { afresh, freshRoll, hood, how, over, picked, readRoll, redeal, rolled, timed, upTo, writeRoll, type Draw } from './how.ts';
-import { deal, seeded, type Want } from './ui.ts';
+import { afresh, answered, fitting, freshMeet, freshRoll, hood, how, over, picked, readMeet, readRoll, redeal, rolled, timed, trace, upTo, writeRoll, type Draw } from './how.ts';
+import { deal, miles, seeded, type Want } from './ui.ts';
 
 visit('nyc');
 const places = (JSON.parse(readFileSync(new URL('../../static/places/nyc.json', import.meta.url), 'utf8')) as { places: Place[] }).places;
@@ -152,4 +152,80 @@ test('the receipt says that bars were left out for a child, and not that the vis
 	assert.match(how({ steps }, 'New York', { refused: ['bar'], young: true }), /^5 after leaving out bars, since a child is coming along\.$/m);
 	assert.match(how({ steps }, 'New York', { refused: ['bar', 'cafe'], young: true }), /^5 after leaving out what you said no to, and bars, since a child is coming along\.$/m);
 	assert.match(how({ steps }, 'New York', { refused: ['bar'] }), /^5 after leaving out what you said no to\.$/m);
+});
+
+test('where each place went adds up to the counts, and the lines stand for the steps', () => {
+	const found = redeal(places, { seed: 42, minute: MINUTE, start: 'NoHo', spare: 30 })!, shown = trace(found, 'New York', { areas: hood(places, 'NoHo') });
+	assert.equal(shown.place, found.place.id);
+	assert.equal(shown.steps, found.steps.length);
+	assert.equal(shown.lines.at(-1), 'One drawn');
+	assert.equal(`${shown.lines.join('.\n')}.`, how(found, 'New York', { areas: hood(places, 'NoHo') }));
+	// At every step a map shows as many places as the count beside it says, and at the end the one that was dealt.
+	found.steps.forEach(({ n }, at) => assert.equal(places.filter((p) => !((found.out.get(p.id) ?? Infinity) <= at)).length, n));
+	assert.deepEqual(places.filter((p) => !found.out.has(p.id)), [found.place]);
+});
+test('a deal that finds nothing still says where the places went, and claims no draw', () => {
+	let miss: Parameters<NonNullable<Want['missed']>>[0] | undefined;
+	// Four in the morning on a Monday, with half an hour, from a neighborhood.
+	const late = new Date(Date.parse('2027-01-11T09:00Z'));
+	const found = deal(places, late, { areas: hood(places, 'NoHo'), spare: 30, kinds: ['museum'], random: seeded(1), missed: (m) => (miss = m) });
+	assert.equal(found, null);
+	assert.ok(miss && miss.steps.length > 1 && miss.steps.at(-1)!.n === 0);
+	const shown = trace(miss, 'New York', { areas: hood(places, 'NoHo') });
+	assert.equal(shown.place, '');
+	assert.doesNotMatch(shown.lines.join('\n'), /One drawn/);
+	assert.equal(miss.out.size, places.length);
+});
+test('three cards in a row with 30 minutes from NoHo all stay within the walk', () => {
+	for (let seed = 1; seed <= 40; seed++) for (let rolls = 0; rolls < 3; rolls++) {
+		const found = redeal(places, { seed, minute: MINUTE, start: 'NoHo', spare: 30, rolls })!;
+		// Thirty minutes leaves five each way at the most, with twenty there. Five minutes is a fifth of a mile.
+		assert.ok(found.time && 2 * (found.time.walk ?? 0) + found.time.there <= 30 && found.time.there >= 20, `${seed} ${rolls} ${found.place.name}`);
+		assert.ok(miles(hood(places, 'NoHo')[0].slice(1) as [number, number], found.place.at) < 0.25, `${seed} ${rolls} ${found.place.name} is too far`);
+	}
+});
+test('a place for two fits both people, and is the same for both', () => {
+	const draw: Draw = { seed: 77, minute: MINUTE, start: 'NoHo', spare: 90, both: { start: 'Chelsea', spare: 90 }, size: places.length };
+	const found = redeal(places, draw)!, a = hood(places, 'NoHo')[0], b = hood(places, 'Chelsea')[0];
+	assert.ok(found.time && found.their);
+	for (const [t, from] of [[found.time, a], [found.their, b]] as const) {
+		assert.equal(t.walk, Math.round(Number(miles([from[1], from[2]], found.place.at).toFixed(1)) * 25));
+		assert.ok(t.there >= 20 && 2 * t.walk! + t.there <= 90);
+	}
+	// Every place the deal could have given fits both, counted here from the places alone.
+	const fits = (p: Place, from: typeof a) => 90 - 2 * Math.round(Number(miles([from[1], from[2]], p.at).toFixed(1)) * 25) >= 20;
+	assert.ok(places.filter((p) => !((found.out.get(p.id) ?? Infinity) <= found.steps.findIndex((s) => s.what === 'both'))).every((p) => fits(p, a) && fits(p, b)));
+	assert.match(how(found, 'New York', { areas: [a], both: { name: 'Chelsea', at: [b[1], b[2]], spare: 90 } }), /that fit in 90 minutes from NoHo,[^\n]+\n[\d,]+ that also fit in 90 minutes from Chelsea\./);
+	// The link carries all of it, and gives the same card wherever it is opened.
+	const code = writeRoll(draw);
+	assert.deepEqual(readRoll(code), { seed: 77, minute: MINUTE, rolls: 0, start: 'NoHo', spare: 90, both: { start: 'Chelsea', spare: 90 }, size: places.length });
+	const one = rolled(places, code, 0, MINUTE * 60_000)!, two = rolled(places, code, 0, MINUTE * 60_000 + 60_000)!;
+	assert.equal(one.href, two.href);
+	assert.match(one.because.says, /^Rolled for two at \d+:\d\d [ap]m\. From the middle of NoHo: .+ From the middle of Chelsea: .+ minutes there/);
+	assert.equal(one.trace.place, found.place.id);
+	// With another list of places the same link would give another card, so it gives none.
+	assert.equal(rolled(places.slice(1), code, 0, MINUTE * 60_000), null);
+	// A part that went missing is no link at all.
+	for (const bad of [`${code}~x`, code.replace('~90~', '~45~'), code.split('~').slice(0, 3).join('~')]) assert.equal(readRoll(bad), null, bad);
+});
+test('with no place for two, it says how much time would find one, by dealing again', () => {
+	const ask = readMeet(freshMeet('NoHo', 30))!;
+	assert.deepEqual({ spare: ask.spare, start: ask.start }, { spare: 30, start: 'NoHo' });
+	assert.equal(readMeet('zz.45.NoHo'), null);
+	const near = fitting(places, answered(ask, 'East Village', 30, places.length, MINUTE * 60_000));
+	assert.ok(near.reach > 0 && near.more === undefined);
+	// Too far for half an hour on either side, however long the other has.
+	const far = fitting(places, answered(ask, 'Upper West Side', 30, places.length, MINUTE * 60_000));
+	assert.deepEqual(far, { reach: 0, more: undefined });
+	// The count is the deal's own: the first roll from it has that many to choose from.
+	const draw = answered(ask, 'East Village', 30, places.length, MINUTE * 60_000);
+	assert.equal(redeal(places, draw)!.reach, near.reach);
+});
+test('somebody who asked for free is not dealt a place the map says charges, while another is within reach', () => {
+	const areas = hood(places, 'Midtown');
+	for (let seed = 1; seed <= 60; seed++) {
+		const found = deal(places, AT, { areas, kinds: ['museum'], things: ['free'], random: seeded(seed) })!;
+		assert.notEqual(found.place.fee, 'yes', `${seed} ${found.place.name}`);
+		if (found.steps.some((s) => s.what === 'paid')) assert.match(how(found, 'New York', { areas }), /\n[\d,]+ after leaving out places that charge to get in\.\n/);
+	}
 });

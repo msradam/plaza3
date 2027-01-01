@@ -86,7 +86,7 @@ test('a card dealt here says how it was picked, and a card from a link does not'
 	await expect(how.locator('.again')).toHaveText(/^Nobody else can run this draw again\./);
 	await expect(how.getByRole('button', { name: 'Deal it again here' })).toHaveCount(0);
 	await expect(how).toContainText('A small model we trained read reviews up to 2021, once.');
-	await expect(how.getByRole('link')).toHaveAttribute('href', '/about#guess');
+	await expect(how.getByRole('link', { name: 'How we guess' })).toHaveAttribute('href', '/about#guess');
 });
 test('three cards in a row are plenty: the fourth press shows the three, a row opens its card, and Keep rolling deals on', async ({ page }) => {
 	await open(page);
@@ -151,7 +151,7 @@ test('three cards in a row are plenty: the fourth press shows the three, a row o
 	// Taking a plan starts them again too, and the plan still says that it binds nobody.
 	await look(page);
 	await page.getByRole('link', { name: 'Take this with me' }).click();
-	await expect(page.locator('.easy')).toHaveText('You can change your mind.');
+	await expect(page.locator('.saved')).toHaveText('Saved on this device.');
 	await look(page);
 	await page.getByRole('link', { name: 'Back', exact: true }).click();
 	await page.waitForURL((u) => !u.searchParams.has('card'));

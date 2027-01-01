@@ -70,7 +70,9 @@
 	/** Why the last place was dealt, when what they asked for had a part in it. */
 	let because = $state.raw<{ place: string; says: string; paint?: string; other?: { name: string; href: string }; /** The roll it came from, when it was rolled together. */ roll?: string } | null>(null);
 	/** How it was picked, in counts, and what it takes to run the draw again. */
-	let count = $state.raw<{ place: string; says: string; guess: boolean; again?: string; /** The draw itself, when anybody can run it again. */ draw?: import('#lib/how.ts').Run; /** The walk and the stay, when they said how long they have. */ time?: string } | null>(null);
+	let count = $state.raw<{ place: string; says: string; guess: boolean; again?: string; /** The draw itself, when anybody can run it again. */ draw?: import('#lib/how.ts').Run; /** The walk and the stay, when they said how long they have. */ time?: string; /** The same as numbers, for a card's rows. */ budget?: { spare: number; walk: number | null; there: number; shut: boolean }; } | null>(null);
+	/** The newest deal as a map can show it: its counts a line at a time, and the step that left each place out. It is in this page only and never kept, since it is as long as the list of places. `live` is the seed and the minute, while the deal can still be dealt again here with other minutes. */
+	let drawn = $state.raw<(import('#lib/how.ts').Trace & { live?: { seed: number; minute: number } }) | null>(null);
 	/** The last card dealt, and those they passed on, so that a quick tap loses nothing. */
 	type Past = { place: string; name: string; href: string; because: typeof because; count: typeof count };
 	let newest = $state.raw<Past | null>(null), passed = $state.raw<Past[]>([]);
@@ -87,7 +89,7 @@
 	/** True when nothing was left after what they said no to. */
 	let picky = $state(false);
 	/** Set when the minutes they have are what left nothing: those minutes, and the least that finds a place, where 0 is no limit. */
-	let tight = $state.raw<{ spare: number; more: number } | null>(null);
+	let tight = $state.raw<{ spare: number; more: number; reach: number } | null>(null);
 	/** The borough they named, when nothing in it is open. */
 	let shut = $state('');
 	/** The later time they asked for, in words, when nothing was found for it. */
@@ -127,7 +129,11 @@
 	const roll = $derived((looked && /^#roll=(.+)/.exec(page.url.hash)?.[1]) || '');
 	/** A hop: what follows "#hop=" in the address, read the same way. */
 	const hop = $derived(looked ? /^#hop=(.*)/.exec(page.url.hash)?.[1] : undefined);
-	const view = $derived(at.get('leave') ? 'tell' : at.get('go') === 'none' ? 'none' : at.get('go') || (at.get('story') && (at.get('do') || at.get('card'))) ? 'card' : at.get('story') || at.get('place') ? 'place' : at.get('view') === 'map' ? 'map' : at.get('view') === 'saved' ? 'saved' : at.get('view') === 'near' ? 'near' : at.get('view') === 'plenty' && hand[2] ? 'plenty' : roll ? 'roll' : hop !== undefined ? 'hop' : 'home');
+	/** Somebody asking a friend where they start, so that one place can fit them both: what follows "#meet=" in the address, read the same way. */
+	const meet = $derived(looked ? /^#meet=(.*)/.exec(page.url.hash)?.[1] : undefined);
+	/** A deal on the map, while this page still has the deal the address is about. Without it the card is shown as ever. */
+	const watching = $derived(at.get('view') === 'draw' && !!drawn && drawn.place === (at.get('go') === 'none' ? '' : at.get('go')));
+	const view = $derived(at.get('leave') ? 'tell' : watching ? 'draw' : at.get('go') === 'none' ? 'none' : at.get('go') || (at.get('story') && (at.get('do') || at.get('card'))) ? 'card' : at.get('story') || at.get('place') ? 'place' : at.get('view') === 'map' ? 'map' : at.get('view') === 'saved' ? 'saved' : at.get('view') === 'near' ? 'near' : at.get('view') === 'plenty' && hand[2] ? 'plenty' : roll ? 'roll' : meet !== undefined ? 'meet' : hop !== undefined ? 'hop' : 'home');
 
 	/** The notes from this city. Every city's arrive together. */
 	const local = $derived(approved.filter((s) => places.has(s.place_id)));
@@ -465,13 +471,15 @@
 	let since = $state(0);
 	let turn = 0, pending = '';
 	/** Deals a place that is surely open, and something small to try there. Nothing about it is sent anywhere. `choice` is where to start from, and `soft` says it is only the start they keep, which gives way to a place they typed. */
-	async function surprise(choice?: string, soft = false) {
+	async function surprise(choice?: string, soft = false, same = false) {
 		// A mood chosen while they wait changes the address, and they are still on the same page.
 		const where = () => { const u = new URL(page.url.href); u.searchParams.delete('moment'); return u.href; };
 		const here = where();
 		if (dealing && pending === here) return;
 		// Only "Try another place" asks from a card without naming a start. After three in a row it gets the three to pick from, in the place of the card as another card would be. With no connection to fetch the list, the fourth is dealt as ever: this is a nudge, and never a wall.
-		const another = choice === undefined && view === 'card';
+		const another = !same && choice === undefined && view === 'card';
+		/** The draw on the map, dealt again with other minutes: the same seed and the same minute. */
+		const redo = same ? (drawn?.live ?? null) : null;
 		if (another && hand[2] && (Plenty ??= (await import('#lib/Plenty.svelte').catch(() => null))?.default)) { replacing = true; return goto(`${ROOT}?view=plenty`, { replaceState: true }); }
 		const mine = ++turn;
 		pending = here;
@@ -504,21 +512,27 @@
 			// A neighborhood they start from is dealt like one they typed: inside it first, then next to it.
 			const from = !near ? null : hood ?? (away ? null : me), wants = { ...asks, mood: felt, order, from, spare: spare || undefined, ahead: !!hence, rough, ...(close && from && { areas: hood ? [[close, ...hood] as Area] : [], borough: undefined }) };
 			// The seed is made afresh for each deal and the clock is read to the minute, so that the same seed, minute and start give the same card anywhere. A later time is a minute like any other.
-			const seed = crypto.getRandomValues(new Uint32Array(1))[0], minute = hence || Math.floor(Date.now() / 60_000), given = { ...wants, not: dealt, seen: met, tried };
-			const found = deal(places.values(), new Date(minute * 60_000), { ...given, random: seeded(seed) });
+			const seed = redo?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0], minute = redo?.minute ?? (hence || Math.floor(Date.now() / 60_000));
+			// Dealt again with other minutes, it is the same draw, so what it gave the first time is not held against it.
+			const given = redo ? { ...wants, not: dealt.slice(0, -1), seen: met.filter((id) => id !== dealt.at(-1)), tried: tried.slice(0, -1) } : { ...wants, not: dealt, seen: met, tried };
+			let miss: Pick<import('#lib/ui.ts').Dealt, 'steps' | 'out'> | undefined;
+			const found = deal(places.values(), new Date(minute * 60_000), { ...given, random: seeded(seed), missed: (m) => (miss = m) });
 			const lack = reader?.lacks(asks), odd = reader?.sorry(wish, asks, wants.ahead);
 			const strange = reader?.astray(wish, asks, CITY.name), other = reader?.elsewhere(wish, asks, CITY.slug), plain = !!reader?.plainly(asks);
 			const scope = named ? 'goes by the place you typed' : `is from ${!me ? `all of ${CITY.name}` : closer ? `anywhere in ${CITY.name}` : 'anywhere there'}`;
 			const lost = near && !from ? (me ? `You ${closer ? `look closer to ${closer.name}` : `are not in ${CITY.name}`}, so this ${scope}.` : `We do not know where you are, so this ${scope}.${named ? '' : ' You can name a neighborhood instead.'}`) : other ? `This page is for ${CITY.name}.` : strange && !(close && from) ? strange : (want && !moods) || (wish.trim() && typed.deaf && !plain) ? 'The moods did not load, so this is a guess in the dark.' : wish.trim() && !felt && !plain && !odd ? 'We could not tell which mood that is, so here is somewhere open.' : from && !hood && rough ? ROUGH : '';
-			const told = found || wants.spare || wants.ahead ? await within(3000, telling) : null;
+			const told = await within(3000, telling);
 			words = told || words;
+			// What a map can show of this deal, or of where the places went when it found none.
+			const went = found ?? miss;
+			drawn = told && went ? { ...told.trace(went, CITY.name, wants), live: { seed, minute } } : null;
 			/** The later time in words, as "tomorrow at 10:30 am". */
 			const slot = wants.ahead && told ? told.on(minute, new Date()) : '';
 			if (mine !== turn || where() !== here) return;
 			const why = found && told?.reason(found, { ...wants, city: CITY.name, rough, slot, has: new Set([...places.values()].map((p) => p.kind)) });
 			const says = found ? [lost, odd, order?.length && !found.mood && !plain && !asks.refused.length && `Nothing new that we would guess for that mood is open long enough ${hood ? `near ${the(close)}` : from ? 'near you' : slot || 'right now'}.`, found.missing.length && !wants.ahead && isHoliday(new Date()) && 'It’s a holiday.', why || (lack && `Here is ${ONE[found.place.kind]}.`)].filter(Boolean).join(' ') : '';
 			because = says ? { place: found!.place.id, says, paint: found!.mood && mood ? MOOD_LOOK[mood].paint : undefined, other: other && { name: other.name, href: rootOf(other) } } : null;
-			count = found && told && { place: found.place.id, says: told.how(found, CITY.name, wants), guess: found.mood, ...told.picked(places.values(), found, { seed, minute, start: hood ? close : '', spare: wants.spare, ahead: wants.ahead }, given, !!wish.trim()), time: found.time && told.timed(found.time) };
+			count = found && told && { place: found.place.id, says: told.how(found, CITY.name, wants), guess: found.mood, ...told.picked(places.values(), found, { seed, minute, start: hood ? close : '', spare: wants.spare, ahead: wants.ahead }, given, !!wish.trim()), time: found.time && told.timed(found.time), budget: found.time ?? undefined };
 			// The word list may have come since, so only the first card says it did not.
 			if (typed.deaf) typed = { ...typed, deaf: false };
 			// Only when something they said no to is what is open.
@@ -526,25 +540,27 @@
 			shut = found ? '' : (asks.borough ? inside(asks.borough.name) : '');
 			never = found ? '' : slot;
 			// More time is the nearest thing that helps. When no amount of it does, the minutes were not what left nothing.
-			const more = found || !wants.spare ? undefined : told?.roomier(places.values(), new Date(minute * 60_000), given);
-			tight = more === undefined ? null : { spare: wants.spare!, more };
+			const more = found || !wants.spare ? undefined : told?.roomy(places.values(), new Date(minute * 60_000), given);
+			tight = more === undefined ? null : { spare: wants.spare!, ...more };
 			reply = null;
 			// A card they were sent stays one step back. One they were dealt here does not.
-			replacing = view === 'plenty' || (view === 'card' && dealt.includes(at.get('go') ?? ''));
+			replacing = same || view === 'plenty' || (view === 'card' && dealt.includes(at.get('go') ?? ''));
 			if (found) {
-				if (newest) passed = [...passed, newest].filter((p) => p.place !== found.place.id).slice(-40);
+				if (newest && !redo) passed = [...passed, newest].filter((p) => p.place !== found.place.id).slice(-40);
 				newest = { place: found.place.id, name: found.place.name, href: `${ROOT}?go=${found.place.id}${wants.ahead ? `&at=${minute.toString(36)}` : ''}&try=${found.name}`, because, count };
-				dealt = [...dealt, found.place.id].slice(-40); tried = [...tried, found.name].slice(-40);
+				dealt = [...(redo ? dealt.slice(0, -1) : dealt), found.place.id].slice(-40); tried = [...(redo ? tried.slice(0, -1) : tried), found.name].slice(-40);
 				// More than anybody is dealt in a season, and small enough to keep.
 				keepDealt(met = [...met.filter((id) => id !== found.place.id), found.place.id].slice(-3000));
 			}
-			await goto(found ? newest!.href : `${ROOT}?go=none`, { replaceState: replacing });
-			// Once the card is up, so that the three stay on the screen until the fourth is.
-			if (found) hand = another ? [...hand, newest!].slice(-3) : [newest!];
+			await goto(`${found ? newest!.href : `${ROOT}?go=none`}${same && drawn ? '&view=draw' : ''}`, { replaceState: replacing });
+			// Once the card is up, so that the three stay on the screen until the fourth is. The same draw with other minutes takes the place of the card it was.
+			if (found) hand = redo && hand.length ? [...hand.slice(0, -1), newest!] : another ? [...hand, newest!].slice(-3) : [newest!];
 		} finally {
 			if (mine === turn) dealing = false;
 		}
 	}
+	/** Deals the draw on the map again with other minutes, and stays on the map. The choice is kept as it is on the front page. */
+	const redraw = (minutes: number) => { keepSpare((spare = minutes)); surprise(undefined, false, true); };
 	/** Goes to the card of the roll in the address, or with `more` to the one after it. Each phone works it out alone from the link, and all get the same. A roll that is over says so on its own page. */
 	async function rollOn(more = 0) {
 		if (!areas.length) await load();
@@ -555,7 +571,7 @@
 	/** True on a card this phone has worked out from the roll in its address. */
 	const shared = $derived(!!roll && because?.roll === roll);
 	// A card says that it was rolled together only once this phone has dealt the same one from the link.
-	$effect(() => { if (roll && view === 'card' && areas.length && !shared) import('#lib/how.ts').then((m) => { const got = m.rolled(places.values(), roll); if (got && got.because.place === place?.id) ({ because, count } = got); }, () => {}); });
+	$effect(() => { if (roll && view === 'card' && areas.length && !shared) import('#lib/how.ts').then((m) => { const got = m.rolled(places.values(), roll); if (got && got.because.place === place?.id) { ({ because, count } = got); drawn = got.trace; } }, () => {}); });
 	/** What each place has been given to try on this visit, the one on the screen last, so that something else is new until all that fits has had its turn. It is in this page only. */
 	const offered = new Map<string, string[]>();
 	/** Swaps what to try on this card and keeps the place. */
@@ -684,7 +700,7 @@
 			return place && !asked ? { title: place.name, says: `${[about(place), place.street, town()].filter(Boolean).join(', ')}. ${TAGLINE}`, path: `${ROOT}?place=${place.id}`, hide: false } : { ...root, title: place?.name ?? root.title, hide: true };
 		}
 		if (view === 'map') return { ...root, title: moment ? `Places ${MOMENTS[moment].good} in ${CITY.name}` : `Map of ${CITY.name}`, path: `${ROOT}?view=map${moment ? `&moment=${moment}` : ''}` };
-		const name = { tell: left ? 'Thank you' : 'Leave a note for the next person', saved: 'Saved', near: 'Places near me', none: never ? 'Nothing open then' : awake ? 'Open again' : 'Nothing open right now', roll: 'Roll together', hop: 'Roll a hop', plenty: 'Three is plenty', home: '' }[view];
+		const name = { tell: left ? 'Thank you' : 'Leave a note for the next person', saved: 'Saved', near: 'Places near me', none: never ? 'Nothing open then' : awake ? 'Open again' : 'Nothing open right now', roll: 'Roll together', hop: 'Roll a hop', meet: 'A place for two', draw: drawn?.place ? 'How this was picked' : 'Where the places went', plenty: 'Three is plenty', home: '' }[view];
 		return { ...root, title: name || root.title, hide: view !== 'home' };
 	});
 </script>
@@ -707,7 +723,7 @@
 </svelte:head>
 
 <!-- Another tab may take or finish a plan, so this one keeps up instead of writing over it. -->
-<svelte:window onkeydowncapture={() => (keys = true)} onpointerdowncapture={() => (keys = false)} onclickcapture={twice} onstorage={recall} onpageshow={(e) => { if (e.persisted) recall(); }} onkeydown={(e) => { if (e.key !== 'Escape' || e.defaultPrevented) return; if (view === 'map' && picked) unpick(); else if (!(view === 'place' && (e.target as Element).closest('form')) && (view === 'place' || view === 'tell' || view === 'card')) back(); }} />
+<svelte:window onkeydowncapture={() => (keys = true)} onpointerdowncapture={() => (keys = false)} onclickcapture={twice} onstorage={recall} onpageshow={(e) => { if (e.persisted) recall(); }} onkeydown={(e) => { if (e.key !== 'Escape' || e.defaultPrevented) return; if (view === 'map' && picked) unpick(); else if (!(view === 'place' && (e.target as Element).closest('form')) && (view === 'place' || view === 'tell' || view === 'card' || view === 'draw')) back(); }} />
 
 {#snippet time(p: Plan)}{#await import('#lib/when.ts') then { named }}{named(p.on!, now)}{/await}{/snippet}
 <svelte:document onvisibilitychange={() => { seen = !document.hidden; if (!seen) return; now = new Date(); if (now.getTime() - asOf.getTime() > 30 * 60_000) asOf = now; }} />
@@ -744,7 +760,7 @@
 		<div class="hero">
 			<div class="hello">
 				<h1 tabindex="-1" data-focus><span>A little thing</span> <span>to try.</span> <span>A real place</span> <span>to try it.</span></h1>
-				<div class="line"><span>No big plan required. {KINDS} around{' '}</span><Cities inline /></div>
+				<div class="line"><span>{KINDS} around{' '}</span><Cities inline /></div>
 			</div>
 			<Wish bind:text={wish} areas={known} {mood} {called} busy={dealing} onread={(want, mood, deaf) => (typed = { want, mood, deaf })} onsurprise={(near) => (near ? surprise('me') : surprise(start, true))} />
 			<div class="also">
@@ -775,11 +791,14 @@
 				<!-- "Where I am" asks the device, and this is where it was asked, so the answer is said here. -->
 				<div role="status">{#if start === 'me' && (finding === 'refused' || finding === 'failed')}<p class="quiet">{finding === 'refused' ? 'That is fine, you do not have to share it.' : 'We could not find where you are.'}</p>{/if}</div>
 				<div class="ways">
-				<a class="link" href="{ROOT}?view=near" data-sveltekit-reset onclick={locate}>List places near me</a>
 				<!-- The link carries the start and nothing else: a neighborhood or the whole city, never where they are and never what they typed. -->
-				<span class="js"><button class="link" onclick={async () => { location.hash = `roll=${(await import('#lib/how.ts')).freshRoll(hoods.has(start) ? start : '')}`; }}>Roll together</button><span class="quiet">, the same card for friends</span></span>
+				<span class="js"><button class="link" onclick={async () => { location.hash = `roll=${(await import('#lib/how.ts')).freshRoll(hoods.has(start) ? start : '')}`; }}>Roll together</button><span class="quiet"><span class="sr">,</span>{' '}the same card for friends</span></span>
+				<!-- The link it makes carries a neighborhood and a number of minutes, and never where the device is. -->
+				<span class="js"><a class="link" href="#meet=">A place for two</a><span class="quiet"><span class="sr">,</span>{' '}one you can both reach</span></span>
 				<!-- The same start rides along, or only the word "me". Where they are is asked for by this press, and stays in the page. -->
-				<span class="js"><a class="link" href="#hop={encodeURIComponent(start)}" onclick={() => { if (start === 'me') locate(); }}>Roll a hop</a><span class="quiet">, three places in a row</span></span>
+				<span class="js"><a class="link" href="#hop={encodeURIComponent(start)}" onclick={() => { if (start === 'me') locate(); }}>Roll a hop</a><span class="quiet"><span class="sr">,</span>{' '}three places in a row</span></span>
+				<!-- Last, since it is the one that needs no script and says itself. -->
+				<span><a class="link" href="{ROOT}?view=near" data-sveltekit-reset onclick={locate}>List places near me</a></span>
 				<!-- A later time is for one card. Said here, so that nobody rolls for Saturday and is dealt tonight. -->
 				{#if hence}<span class="quiet js">These two go by what is open now.</span>{/if}
 				</div>
@@ -817,8 +836,10 @@
 	{:else if view === 'none'}
 		<div class="empty lost" role="alert">
 			<h1 tabindex="-1" data-focus>{tight ? `Nothing open ${never && `${never} `}fits in your ${tight.spare} minutes, with the walk there and back.` : never ? `We know of nothing with listed hours that is open long enough ${never}.` : awake ? `Nothing fit when you asked. Some places are ${isHoliday(now) ? 'usually ' : ''}open now.` : picky ? 'Nothing else is open right now, apart from what you said no to.' : shut && !isHoliday(now) ? `We know of nothing ${shut} that stays open long enough right now.` : isHoliday(now) ? 'It’s a holiday, so we can’t be sure what is open.' : 'We know of nothing that stays open long enough right now.'}</h1>
-			<p>It’s {clock(cityTime(now).minute)} in {CITY.name}.</p>
+			<p>It’s {clock(cityTime(now).minute)} in {CITY.name}.{#if tight?.reach} {tight.more ? `With ${span(tight.more)}` : 'With no limit on time'}, {tight.reach === 1 ? 'one place fits' : `${tight.reach.toLocaleString('en-US')} places fit`}.{/if}</p>
 			<div class="row">{#if tight}<button class="pill" onclick={() => { keepSpare((spare = tight!.more)); surprise(); }}>I have {span(tight.more)}</button>{#if close}<button class="pill white" onclick={() => surprise('')}>Anywhere in {CITY.name}</button>{/if}{:else if awake}<a class="pill" href={ROOT}>Start again</a>{/if}<a class={['pill', { white: awake || tight }]} href="{ROOT}?view=map">Browse places anyway</a>{#if shut}<a class="pill white" href="{ROOT}?view=near">Try another area</a>{:else}<Cities />{/if}</div>
+			<!-- The same counts a card has, for a deal that gave none. -->
+			{#if drawn && !drawn.place}<a class="link" href="{ROOT}?go=none&view=draw">See where the places went</a>{/if}
 		</div>
 	{:else if view === 'map'}
 		<h1 class="sr" tabindex="-1" data-focus>Map</h1>
@@ -827,7 +848,7 @@
 	{/if}
 
 	<!-- Where the blanks were, so nothing above it moves. -->
-	{#if !(view === 'home' && bare) && !((view === 'roll' || view === 'hop') && areas.length)}{@render failure()}{/if}
+	{#if !(view === 'home' && bare) && !((view === 'roll' || view === 'hop' || view === 'meet' || view === 'draw') && areas.length)}{@render failure()}{/if}
 	{#if loading}
 		<noscript><p class="bare">This part needs JavaScript. <a href={ROOT}>Surprise me</a> works without it.</p></noscript>
 		<div class="blanks" aria-hidden="true"><div></div><div></div><div></div></div>
@@ -871,9 +892,9 @@
 			{#if going.length}<h2 class="first">Places</h2>{/if}
 			<Feed items={keeping} {now} href={hrefOf} ways />
 		{:else if going.length}
-			<p class="quiet">Places you save will be here too, on this device only.</p>
+			<p class="quiet">Places you save are kept on this device.</p>
 		{:else}
-			<div class="empty"><p>Places you save will be here, on this device only.</p><div class="art"><Art drawing="two seats" /></div><a class="pill" href="{ROOT}?go=surprise" onclick={(e) => { e.preventDefault(); surprise(); }}>Surprise me</a></div>
+			<div class="empty"><p>Places you save are kept on this device.</p><div class="art"><Art drawing="two seats" /></div><a class="pill" href="{ROOT}?go=surprise" onclick={(e) => { e.preventDefault(); surprise(); }}>Surprise me</a></div>
 		{/if}
 		{#if places.size > 200 && [...saved, ...plans.map((p) => p.place)].some((id) => !places.has(id))}
 			<div class="also other"><p>Missing something? It may be in another city, or gone from our map.</p><Cities view="saved" /></div>
@@ -927,7 +948,11 @@
 			{/if}
 		</section>{/if}
 	{:else if view === 'roll' && areas.length}
-		{#await import('#lib/Roll.svelte') then { default: Roll }}<Roll code={roll} {places} {now} onroll={() => rollOn()} onshare={() => share(`${ROOT}#roll=${roll}`, 'Roll with me. We get the same place.', 'plaza³')} />{/await}
+		{#await import('#lib/Roll.svelte') then { default: Roll }}<Roll code={roll} {places} {now} onroll={() => rollOn()} onshare={() => share(`${ROOT}#roll=${roll}`, roll.includes('~') ? 'Here is the place that fits us both.' : 'Roll with me. We get the same place.', 'plaza³')} />{/await}
+	{:else if view === 'meet' && meet !== undefined && areas.length}
+		{#await import('#lib/Meet.svelte') then { default: Meet }}<Meet code={meet} {places} {hoods} {now} {me} {locate} start={hoods.has(start) ? start : ''} {spare} {share} />{/await}
+	{:else if view === 'draw' && drawn}
+		{#await import('#lib/Draw.svelte') then { default: Draw }}<Draw trace={drawn} {places} {areas} {now} spot={hoods.has(close) ? { name: close, at: hoods.get(close)! } : null} {spare} onspare={drawn.live ? redraw : undefined} busy={dealing} back={drawn.place ? `${ROOT}?go=${drawn.place}${when}&try=${at.get('try')}${shared ? `#roll=${roll}` : ''}` : ROOT} onpick={(id) => goto(`${ROOT}?place=${id}`)} />{/await}
 	{:else if view === 'hop' && hop !== undefined && areas.length}
 		{#await import('#lib/Hop.svelte') then { default: Hop }}<Hop code={hop} {places} {now} {me} {finding} {locate} mood={wish.trim() ? null : moment} order={order ?? (faults.includes(NO_MOODS) ? [] : undefined)} {share} onkept={recall} />{/await}
 	{:else if view === 'tell' && (left || !lost)}
@@ -942,7 +967,7 @@
 		{#key `${card.href} ${at.has('card')}`}
 			<Card
 				{place} text={card.text} label={spared?.says ?? (!card.story && because?.place === place.id ? because.says : card.label)} by={card.by} seed={card.story ?? card.id}
-				how={spared?.count ?? (!card.story && count?.place === place.id ? count : undefined)} onagain={(draw) => words?.afresh(places.values(), draw)}
+				how={spared?.count ?? (!card.story && count?.place === place.id ? count : undefined)} watch={!spared && !card.story && count?.place === place.id && drawn?.place === place.id ? `${card.href}&view=draw${shared ? `#roll=${roll}` : ''}` : undefined} onagain={(draw) => words?.afresh(places.values(), draw)}
 				tint={!card.story && because?.place === place.id ? because.paint : undefined} rolled={!card.story && !spared} pocket={at.has('card') && (!looked || plans.some((p) => p.id === card.id))} {now} kept={planKept}
 				other={!card.story && because?.place === place.id ? because.other : undefined}
 				far={spared?.far ?? howFar(place)} {opens} onspare={nextDoor}
@@ -973,7 +998,7 @@
 		<div class="empty lost"><div><h1 tabindex="-1" data-focus>{at.get('story') || lost ? 'That note is not here.' : 'That place is not here.'}</h1>{#if at.get('story')}<p>It may have been taken down.</p>{/if}</div><div class="art"><Art drawing="globe" /></div><a class="pill" href={ROOT}>Back to plaza³</a></div>
 	{/if}
 </main>
-{#if view === 'home' || view === 'saved' || view === 'near' || view === 'roll' || view === 'hop'}<footer><a class="link" href="/about">About</a><p>Places and hours from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p></footer>{/if}
+{#if view === 'home' || view === 'saved' || view === 'near' || view === 'roll' || view === 'meet' || view === 'hop'}<footer><a class="link" href="/about">About</a><p>Places and hours from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p></footer>{/if}
 
 {#snippet key()}
 	<ul class="key">
@@ -1009,9 +1034,12 @@
 	.also { display: grid; gap: 6px; }
 	/* It stays in the page while it is empty, so that a screen reader hears it fill, and takes no room. */
 	.also [role='status']:empty { margin-top: -6px; }
-	.picks, .ways { display: flex; flex-wrap: wrap; align-items: center; }
-	.picks { gap: 8px; }
-	.ways { gap: 0 18px; }
+	.picks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+	/* Each way in is a name to press with a few quiet words under it, two to a row, so four of them read as a set and not as four sentences. */
+	.ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; }
+	.ways > span { display: grid; justify-items: start; align-content: start; }
+	.ways .quiet { position: relative; margin-top: -9px; font-size: 15px; }
+	.ways > .quiet { grid-column: 1 / -1; margin-top: 0; }
 	/* A choice is a field: a fill of its own, with the question small above the answer. Nothing else on the page is drawn so, and a link is never mistaken for one. */
 	.from { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; padding: 7px 34px 7px 12px; border-radius: var(--inner); background: var(--soft); color: var(--quiet); font-size: 15px; font-weight: 600; line-height: 19px; }
 	.from:hover { background: var(--soft-hover); }

@@ -122,7 +122,7 @@
 			<button class="pill soft" onclick={() => roll(own ? 'me' : draw.start, own?.from)}>Roll again</button>
 			{#if !by.length}<button class="pill soft" onclick={async () => { const it = code; copied = (await share(`${ROOT}#hop=${it}`, `A hop of ${stops.length === 1 ? 'one place' : `${stops.length} places`}. Open it and you get the same.`, 'plaza³')) ? it : ''; }}>{copied === code ? 'Link copied' : 'Share'}</button>{/if}
 		</div>
-		<div role="status">{#if took?.code === code}<p>{took.kept ? `Got it. Your hop of ${stops.length} is under Saved, on this device.` : 'This browser cannot keep plans after you leave.'} <a href="{ROOT}?view=saved">See {took.kept ? 'it' : 'them'}</a></p>{/if}</div>
+		<div role="status">{#if took?.code === code}<p>{took.kept ? `Got it. Your hop of ${stops.length} is saved on this device.` : 'This browser cannot keep plans after you leave.'} <a href="{ROOT}?view=saved">See {took.kept ? 'it' : 'them'}</a></p>{/if}</div>
 		<!-- Right under the buttons, where "Share" is or would be: how long the link holds, or why there is none. What to check before going is said here too, since it changes what somebody does. How the rest works is under "How this was picked". -->
 		<p class="note">{by.includes('the mood you chose') ? `This hop went by ${own ? 'where you are and ' : ''}the mood you chose, so there is no link to send.` : own ? 'This hop went by where you are, which is in no link, so there is none to send.' : `The link is good until ${at(draw.minute + FRESH)}, and everybody who opens it gets the same hop.`}{stops.some((s) => doors(s.found.place, new Date(s.minute * 60_000)).guess) ? ` ${check(new Date(draw.minute * 60_000))}` : ''}</p>
 		{#if stops.length > 1}
@@ -158,6 +158,8 @@
 <style>
 	.hop { display: grid; grid-template-columns: 1.15fr 1fr; justify-items: start; align-items: start; gap: 18px 40px; margin: 18px var(--edge) 48px; }
 	.hop > * { grid-column: 1; }
+	/* Kept for what it may say, without a row of its own until then. */
+	.hop > [role='status']:empty { margin-bottom: -18px; }
 	.ask { grid-template-columns: 1fr; align-content: space-between; min-height: 320px; padding: 26px; border-radius: var(--box); background: var(--pink); }
 	.why { display: flex; align-items: center; gap: 10px; }
 	.plan { font-weight: 700; line-height: 1.25; }

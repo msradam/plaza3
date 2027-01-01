@@ -39,8 +39,13 @@
 		spot?: { name: string; at: [number, number] } | null;
 		/** What lies over the bottom of the map on a phone, which points have to stay clear of. */
 		panel?: HTMLElement;
+		/** Where each place went when a card was dealt, by the number of the step that left it out, and the step to show. Places left out by then are drawn pale and small, and the rest dark. */
+		out?: Map<string, number>;
+		step?: number;
+		/** Set when no search box lies over the top of the map. */
+		bare?: boolean;
 	};
-	let { places, stories, areas = [], focus, now, onpick, pairs = [], onpair, picked = null, lit = [], glow = '#ffcf45', show = null, aim = '', spot = null, panel }: Props = $props();
+	let { places, stories, areas = [], focus, now, onpick, pairs = [], onpair, picked = null, lit = [], glow = '#ffcf45', show = null, aim = '', spot = null, panel, out, step = 0, bare = false }: Props = $props();
 
 	let box: HTMLDivElement;
 	let gl: typeof import('maplibre-gl') | undefined;
@@ -94,7 +99,7 @@
 			type: 'FeatureCollection' as const,
 			features: [...places.values()].map((p) => {
 				const { says, open } = now ? doors(p, now) : { says: '', open: null };
-				return { type: 'Feature' as const, properties: { id: p.id, name: p.name, status: open === null ? '' : says, closed: open === false, cup: held.has(p.id), sign: markOf(p.kind, open === false ? null : look(p.kind, p.id).paint) }, geometry: { type: 'Point' as const, coordinates: p.at } };
+				return { type: 'Feature' as const, properties: { id: p.id, name: p.name, status: open === null ? '' : says, closed: open === false, gone: out?.get(p.id) ?? 9999, cup: held.has(p.id), sign: markOf(p.kind, open === false ? null : look(p.kind, p.id).paint) }, geometry: { type: 'Point' as const, coordinates: p.at } };
 			})
 		};
 	});
@@ -170,7 +175,7 @@
 	};
 
 	/** An open string hides the search box on a short screen, so that there is room for both its ends. */
-	const top = () => (panel?.querySelector('h2') && innerHeight < 800 ? 48 : 205);
+	const top = () => (bare || (panel?.querySelector('h2') && innerHeight < 800) ? 48 : 205);
 	/** Leaves the search box and the panel at the bottom clear of anything that matters. On a short, wide window both stand beside it. */
 	const room = () => (focus ? 50 : box.clientWidth < 700 && (box.clientWidth < 560 || box.clientHeight > 500) ? { top: top(), bottom: Math.min(panel ? box.getBoundingClientRect().bottom - panel.getBoundingClientRect().top + 34 : 150, box.clientHeight - top() - 75), left: 36, right: 36 } : { top: 60, bottom: 60, left: 370, right: 60 });
 	/** How far east or north a place has to be to have that part of all the places west or south of it. */
@@ -255,7 +260,7 @@
 				if (gone) return;
 				gl.setWorkerUrl(workerUrl);
 				made = new gl.Map({
-					container: box, style: style(), ...(left && !focus ? { center: left.center, zoom: left.zoom } : { bounds: bounds() }),
+					container: box, style: style(), ...(left && !focus && !out ? { center: left.center, zoom: left.zoom } : { bounds: bounds() }),
 					fitBoundsOptions: { padding: room(), maxZoom: 14.6 },
 					minZoom: 8, maxBounds: [[CITY.frame[0][0] - 1.5, CITY.frame[0][1] - 0.7], [CITY.frame[1][0] + 1.5, CITY.frame[1][1] + 0.7]], attributionControl: false, interactive: !focus, dragRotate: false, pitchWithRotate: false
 				});
@@ -270,7 +275,8 @@
 					m.getCanvas().removeAttribute('tabindex');
 					return;
 				}
-				m.on('moveend', () => { const { lng, lat } = m.getCenter(); left = { center: [lng, lat], zoom: m.getZoom(), at: location.href, aim }; });
+				// A deal shown on the map moves it by itself, and that is not where anybody left the city's map.
+				m.on('moveend', () => { if (out) return; const { lng, lat } = m.getCenter(); left = { center: [lng, lat], zoom: m.getZoom(), at: location.href, aim }; });
 				m.touchZoomRotate.disableRotation();
 				m.getCanvas().setAttribute('aria-label', `Map of places in ${CITY.name}. Arrow keys move it, plus and minus zoom. Every place is also in the search box.`);
 				// A glowing dot is larger than the dots under it, and a sign stands above its dot, so anywhere on either means that place.
@@ -344,6 +350,15 @@
 	$effect(() => {
 		map?.setPaintProperty('lit', 'circle-color', glow);
 	});
+	// A deal shown step by step: what a step has left out goes pale and small, under the rest. Only the paint changes from step to step, so nothing is drawn again.
+	$effect(() => {
+		if (!map) return;
+		const gone = ['<=', ['get', 'gone'], step], or = (a: unknown, b: unknown) => ['case', gone, a, b], size = (a: number, b: number, c: number) => ['interpolate', ['linear'], ['zoom'], 9, a, 13, b, 16, c];
+		map.setPaintProperty('dots', 'circle-color', (out ? or('#c3bad6', '#1c1430') : ['case', ['get', 'closed'], '#c3bad6', '#6a5b8f']) as never);
+		map.setPaintProperty('dots', 'circle-opacity', (out ? or(0.5, 1) : 1) as never);
+		map.setPaintProperty('dots', 'circle-radius', (out ? or(size(1, 2.2, 4), size(2.2, 4.4, 7.5)) : size(1.2, 3, 6)) as never);
+		map.setLayoutProperty('dots', 'circle-sort-key', (out ? or(0, 1) : 0) as never);
+	});
 	$effect(() => {
 		// The place being circled keeps its sign whatever is beside it.
 		map?.setFilter('here', ['all', ['==', ['get', 'id'], one?.id ?? ''], ['!', ['get', 'cup']]]);
@@ -382,7 +397,7 @@
 	});
 </script>
 
-<section class={['map', { still: focus }]} aria-label={focus ? undefined : 'Map'} data-turning={turning || undefined}>
+<section class={['map', { still: focus, bare }]} aria-label={focus ? undefined : 'Map'} data-turning={turning || undefined}>
 	<div class="canvas" bind:this={box}></div>
 	{#if map}
 		{#each cups as c (c.place.id)}
@@ -406,7 +421,7 @@
 	.spot::after { content: ''; position: absolute; top: 100%; left: 50%; translate: -50% 0; border: 8px solid transparent; border-top-color: var(--ink); border-bottom: 0; }
 	.views { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; }
 	/* On a phone the search box lies across the top. */
-	@media (max-width: 699px) { .views { top: 213px; } }
+	@media (max-width: 699px) { .views { top: 213px; } .bare .views { top: 16px; } }
 	.still .views { top: 12px; right: 12px; }
 	/* The land is the colour a white pill turns when pointed at, and on a phone it stays that colour after a press. An edge keeps it a pill, and is the ring of one that is on. */
 	.views .pill { border: 2.5px solid var(--ink); padding-block: 8px; box-shadow: none; }

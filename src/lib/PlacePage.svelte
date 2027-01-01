@@ -54,7 +54,8 @@
 		<h1 id="place-title" tabindex="-1" data-focus={story ? undefined : ''}>{place.name}</h1>
 		{#if saved && !kept}<p class="quiet">This browser will forget that you saved it when you leave.</p>{/if}
 		<p class="quiet">{[about(place), place.street, town()].filter(Boolean).join(', ')}</p>
-		<p class="quiet">{place.kind === 'chess' && !place.hours ? 'No hours listed. Bring your own pieces.' : hoursOf(place, now)}</p>
+		<!-- Whether it is open decides, so that part alone is in ink. A warning about today follows it quietly. -->
+		<p class="quiet">{#each (place.kind === 'chess' && !place.hours ? 'No hours listed. Bring your own pieces.' : hoursOf(place, now)).split(/(?<=\.) (?=It’s a holiday|Holiday hours|Check before|Bring)/) as part, i (i)}{#if i}{' '}{part}{:else}<b class="open">{part}</b>{/if}{/each}</p>
 		{#if line}<p class="quiet">{line}</p>{/if}
 		{#if head || mapped(place)}<p class="quiet">{[head, mapped(place)].filter(Boolean).join(' ').replace(/\.$/, '')}</p>{/if}
 		{#if site}<a class="link" href={site.href} rel="external noopener nofollow">{site.hostname.replace(/^www\./, '')}</a>{/if}
@@ -129,6 +130,7 @@
 	.about h1 { font-size: clamp(30px, 4vw, 52px); margin-bottom: 8px; }
 	.about p { text-wrap: pretty; }
 	.quiet { color: var(--quiet); }
+	.open { color: var(--ink); font-weight: 600; }
 	.told { margin-top: 14px; font-size: 21px; line-height: 1.35; }
 	.words { margin: 18px 0 6px; font-size: 21px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
 	.how { margin-top: 20px; padding: 18px 20px; border-radius: var(--inner); background: var(--soft); }

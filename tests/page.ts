@@ -9,6 +9,8 @@ export const test = base.extend<{ page: Page }>({
 		const thrown: string[] = [];
 		page.on('pageerror', (e) => thrown.push(e.message));
 		await page.route('https://tiles.openfreemap.org/**', (r) => r.abort());
+		// Amplify's own server answers pages and leaves the files to its CDN. The preview has the same files from the same build, so it stands in for the CDN.
+		if (process.env.BUNDLED) await page.context().route(new RegExp(`^${process.env.BUNDLED}/(?:_app/|places/|art/|service-worker\\.js|site\\.webmanifest|[\\w-]+\\.(?:png|svg|ico)$)`), (r) => r.continue({ url: r.request().url().replace(process.env.BUNDLED!, 'http://localhost:4317') }));
 		await page.clock.install({ time: AFTERNOON });
 		await use(page);
 		expect(thrown).toEqual([]);

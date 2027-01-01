@@ -35,7 +35,7 @@ test('a simulated week in seven cities', () => {
 		for (let hour = 0; hour < 7 * 24; hour++) {
 			const now = new Date(Date.UTC(2027, 0, 4, 12) + hour * 3_600_000), { minute } = cityTime(now);
 			if (![600, 840, 1080, 1260].includes(minute)) continue;
-			const open = places.flatMap((p) => { const left = openFor(p.hours, now) ?? 0; return left >= 45 && !/\b(market|juice|deli)\b/i.test(p.name) ? [{ p, left }] : []; });
+			const open = places.flatMap((p) => { const left = openFor(p.hours, now) ?? 0; return left >= 45 && !(p.kind === 'cafe' && /\b(market|juice|deli)\b/i.test(p.name)) ? [{ p, left }] : []; });
 			for (const [i, area] of [undefined, ...areas].entries()) for (const text of i ? [ASKED[(i + hour) % ASKED.length]] : ASKED) {
 				const wants = ask(area ? `${text} in ${area[0]}` : text, areas), day = minute < 1020 && !wants.kinds.includes('bar'), mood = i % 2 ? ('playful_mood' as const) : null;
 				if (area) assert.deepEqual(wants.areas, [area]);
@@ -130,12 +130,12 @@ test('the counts under "How this was picked" are the real ones', () => {
 				// Counted here from the places alone, and not from what the dealer keeps.
 				const near = (p: Place) => (wants.areas.length ? wants.areas.map((a) => ({ name: a[0], far: miles([a[1], a[2]], p.at) })) : from ? [{ name: '', far: miles(from, p.at) }] : []).sort((a, b) => a.far - b.far)[0];
 				const stay = (p: Place) => openFor(p.hours, now)! - (wants.areas.length || !from ? 0 : Math.min(near(p).far, 2) * 25), told = not.map((id) => places.find((p) => p.id === id)!.name);
-				// The walk as a card says it: the miles to one place after the point, at 20 minutes a mile. None without a start.
-				const walk = (p: Place) => (near(p) ? Math.round(Number(near(p).far.toFixed(1)) * 20) : 0), there = (p: Place) => Math.min(spare! - 2 * walk(p), openFor(p.hours, now)! - walk(p));
+				// The walk as a card says it: the miles to one place after the point, at 25 minutes a mile. None without a start.
+				const walk = (p: Place) => (near(p) ? Math.round(Number(near(p).far.toFixed(1)) * 25) : 0), there = (p: Place) => Math.min(spare! - 2 * walk(p), openFor(p.hours, now)! - walk(p));
 				const test = (what: Step['what'], as: Step['as']): ((p: Place, i: number, all: Place[]) => boolean) => ({
-					all: () => true, open: (p: Place) => (openFor(p.hours, now) ?? 0) >= 45, shop: (p: Place) => p.kind !== 'chess' && (p.kind === 'bar' || !/\b(market|juice|deli)\b/i.test(p.name)),
+					all: () => true, open: (p: Place) => (openFor(p.hours, now) ?? 0) >= 45, shop: (p: Place) => p.kind !== 'chess' && !(p.kind === 'cafe' && /\b(market|juice|deli)\b/i.test(p.name)),
 					no: (p: Place) => !wants.refused.includes(p.kind) && !wants.without.some((k) => holds(p, k)) && !(wants.avoid.length && (!p.area || wants.avoid.includes(p.area))), borough: (p: Place) => wants.borough!.areas.includes(p.area ?? ''),
-					walk: (p: Place) => stay(p) >= 45, time: (p: Place) => there(p) >= 20, dry: (p: Place) => p.kind !== 'bar', chair: (p: Place) => (as ? p.chair === 'yes' : p.chair !== 'no'), kind: (p: Place) => wants.kinds.includes(p.kind), games: (p: Place) => !!p.has?.includes('games') && ['cafe', 'bar', 'library', 'game', 'chess'].includes(p.kind),
+					walk: (p: Place) => stay(p) >= 45, time: (p: Place) => there(p) >= 20, both: () => true, dry: (p: Place) => p.kind !== 'bar', chair: (p: Place) => (as ? p.chair === 'yes' : p.chair !== 'no'), paid: (p: Place) => p.fee !== 'yes', kind: (p: Place) => wants.kinds.includes(p.kind), games: (p: Place) => !!p.has?.includes('games') && ['cafe', 'bar', 'library', 'game', 'chess'].includes(p.kind),
 					things: (p: Place) => { const n = wants.things.filter((k) => holds(p, k)).length; return as ? n === wants.things.length : n === got.things.length; }, fresh: (p: Place) => !not.includes(p.id), again: (p: Place) => p.id !== not.at(-1),
 					near: (p: Place) => near(p).far <= Number(as), long: (p: Place) => stay(p) >= Math.min(90, spare ?? 90), mood: (p: Place) => half.includes(p.id), inside: (p: Place) => (as ? near(p).far <= 0.4 : p.area === near(p).name && near(p).far <= 1),
 					nearest: (p: Place, _: number, all: Place[]) => near(p).far === Math.min(...all.map((x) => near(x).far)), best: (p: Place, _: number, all: Place[]) => all.filter((x) => order.indexOf(x.id) < order.indexOf(p.id)).length < 8, drawn: (p: Place) => p.kind === as, branch: (p: Place) => !told.includes(p.name)
@@ -143,6 +143,9 @@ test('the counts under "How this was picked" are the real ones', () => {
 				let left = places;
 				for (const { what, n, as } of got.steps) { left = left.filter(test(what, as)); counts++; seen.add(what); if (left.length !== n) { wrong++; console.log(slug, i, what, as, 'said', n, 'counted', left.length); } }
 				if (!left.includes(got.place)) { wrong++; console.log(slug, i, got.place.name, 'is not among those left'); }
+				// What a map shows goes by where each place is said to have gone. At every step it must show as many as the count says, and at the end only the place that was dealt.
+				got.steps.forEach(({ what, n }, at) => { const shown = places.filter((p) => !((got.out.get(p.id) ?? Infinity) <= at)).length; if (shown !== n) { wrong++; console.log(slug, i, what, 'the map would show', shown, 'and the count says', n); } });
+				if (got.out.has(got.place.id) || got.out.size !== places.length - 1 || got.reach < 1) { wrong++; console.log(slug, i, got.place.name, 'where the places went does not add up'); }
 				// What the card says of the time adds up, and is there only when they said how long they have.
 				if (spare) { timed++; const t = got.time!; if (t.spare !== spare || t.walk !== (near(got.place) ? walk(got.place) : null) || t.there !== there(got.place) || t.there < 20 || 2 * (t.walk ?? 0) + t.there > spare || t.shut !== t.there < spare - 2 * (t.walk ?? 0)) { wrong++; console.log(slug, i, got.place.name, 'time', t); } }
 				else if (got.time || got.steps.some((s) => s.what === 'time')) wrong++;

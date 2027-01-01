@@ -5,15 +5,14 @@ import type { Page } from '@playwright/test';
 const HERE = { latitude: 40.72917, longitude: -73.98713 }, RESERVOIR = { latitude: 40.7855, longitude: -73.9625 };
 const deal = (page: Page) => page.getByRole('button', { name: 'Surprise me', exact: true }).click();
 /** Tomorrow at 10:30 am by the clock these pages open on, as a card's address carries it, and what such a card says of its hours. */
-const MORNING = (Date.parse('2027-01-12T10:30:00-05:00') / 60_000).toString(36), LISTED = /Open tomorrow at 10:30 am(?:, until [\w: ]+)?, by its listed hours\. Check before you go\./;
+const MORNING = (Date.parse('2027-01-12T10:30:00-05:00') / 60_000).toString(36), LISTED = /Open tomorrow at 10:30 am(?:, until [\w: ]+)?, by its listed hours\s*Check before you go\./;
 /** The walk each way and the minutes there, as the card says them, and whether it says that the place closes first. */
 async function line(page: Page) {
-	const step = await page.locator('.step').innerText(), [said = '', walk, there] = /(?:About (\d+) minutes each way on foot|No walk to speak of)\. (?:That|It closes first, which) leaves (\d+) minutes there\./.exec(step) ?? [];
-	expect(said, step).not.toBe('');
-	// The walk is the one the card says of the distance, when it says one.
-	const foot = /bout (\d+) minutes on foot/.exec(step)?.[1];
-	if (foot) expect(foot).toBe(walk);
-	return { walk: +(walk ?? 0), there: +there, shut: said.includes('closes first') };
+	const step = await page.locator('.step .facts').innerText(), walk = /Walk\s+About (\d+) minutes each way/.exec(step)?.[1], there = /Stay\s+(\d+) minutes/.exec(step)?.[1];
+	expect(there, step).toBeDefined();
+	// One walk is said, and it is the walk each way.
+	expect(step).not.toMatch(/on foot/);
+	return { walk: +(walk ?? 0), there: +there!, shut: step.includes('It closes before your') };
 }
 
 test('with no limit a card is dealt as before, and says nothing about time', async ({ page }) => {
@@ -21,7 +20,7 @@ test('with no limit a card is dealt as before, and says nothing about time', asy
 	await expect(page.getByLabel('I have')).toHaveValue('0');
 	await deal(page);
 	await expect(page.locator('.step h2')).toBeVisible();
-	await expect(page.locator('.step')).not.toContainText(/each way|minutes there/);
+	await expect(page.locator('.step')).not.toContainText(/each way|Stay/);
 	await page.locator('summary').click();
 	await expect(page.locator('.steps')).toContainText('open long enough');
 	await expect(page.locator('.steps')).not.toContainText('that fit in your');
@@ -92,7 +91,7 @@ test('when nothing fits the time, the page says so and offers more time or the w
 	// With the whole city there is no walk to count, and the card says that too.
 	await look(page);
 	await page.getByRole('button', { name: 'Anywhere in New York' }).click();
-	await expect(page.locator('.step')).toContainText('No walk is counted here. It is open for all 60 of your minutes.');
+	await expect(page.locator('.step .facts')).toContainText(/Stay\s*60 minutes\s*No walk is counted here\./);
 });
 test('a later time is dealt by listed hours, says so where "Open now" would be, and is carried by the address alone', async ({ page }) => {
 	const sent: string[] = [];

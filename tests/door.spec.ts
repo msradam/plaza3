@@ -9,7 +9,7 @@ import { AFTERNOON, expect, look, open, test } from './page.ts';
 const places = (JSON.parse(readFileSync('static/places/nyc.json', 'utf8')) as { places: Place[] }).places;
 const at = (page: Page) => new URL(page.url()).searchParams;
 /** The place, where it is and its hours, as the card's white panel says them. */
-const facts = (page: Page) => page.locator('.step h2, .step > p:not(.told, .quiet, .easy)').allInnerTexts();
+const facts = (page: Page) => page.locator('.step h2, .step > p:not(.told, .quiet), .step .facts').allInnerTexts();
 const door = (page: Page) => page.getByRole('button', { name: 'If the door is shut' });
 /** A name as it stands, inside a pattern. */
 const plain = (name: string) => name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
@@ -98,7 +98,7 @@ test('if the door is shut, the nearest place a deal could pick is one press away
 	await page.waitForURL(/[?&]go=/);
 	const first = places.find((p) => p.id === at(page).get('go'))!, why = await page.locator('.plan').innerText(), href = page.url();
 	// The link ends the line about the hours, on the card and on the plan made from it.
-	await expect(page.locator('.step > p', { has: door(page) })).toHaveText(/(Open now|open until)[^.]*\..* If the door is shut\s*$/);
+	await expect(page.locator('.step .open dd', { has: door(page) })).toHaveText(/(Open now|open until)[\s\S]*If the door is shut\s*$/);
 	await look(page);
 	const before = sent.length;
 	// By keyboard: Enter goes to the spare, and reading starts at what to try there.

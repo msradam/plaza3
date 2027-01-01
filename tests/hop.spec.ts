@@ -109,7 +109,7 @@ test('taking a hop keeps it on this device, by keyboard, its walk opens in a map
 	await expect(page.getByRole('button', { name: 'Take this hop with me' })).toBeFocused();
 	await expect(page.locator('div.hop .row').getByRole('button')).toHaveText(['Take this hop with me', 'Roll again', 'Share']);
 	await page.keyboard.press('Enter');
-	await expect(page.getByRole('status').filter({ hasText: 'Got it' })).toHaveText('Got it. Your hop of 3 is under Saved, on this device. See it');
+	await expect(page.getByRole('status').filter({ hasText: 'Got it' })).toHaveText('Got it. Your hop of 3 is saved on this device. See it');
 	const plans = await page.evaluate(() => JSON.parse(localStorage.getItem('third-plaza:plans') ?? '[]') as { place: string; text: string; hop: string; minute: number; where: { name: string } }[]);
 	expect(plans.map((p) => p.where.name)).toEqual(names);
 	expect(plans.map((p) => p.text)).toEqual(tries);

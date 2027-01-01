@@ -28,7 +28,9 @@
 		/** The city, when somebody was sent this card. Empty when it was dealt here. */
 		town: string;
 		/** How it was picked, in counts, when it was dealt here. `guess` is true when a mood had a part. `again` is what it takes to run the draw again, or why nobody can, and `draw` is the draw itself when anybody can. `time` is the walk and the stay, when they said how long they have. */
-		how?: { says: string; guess: boolean; again?: string; draw?: Run; time?: string };
+		how?: { says: string; guess: boolean; again?: string; draw?: Run; time?: string; budget?: { spare: number; walk: number | null; there: number; shut: boolean } };
+		/** Where the same deal is shown on the map, step by step, while this page still has it. */
+		watch?: string;
 		/** Deals a draw again in this page and says what came out. */
 		onagain: (draw: Run) => string | undefined;
 		/** Another of our cities, when they named one. */
@@ -71,12 +73,11 @@
 		again?: string;
 		onshare: () => Promise<boolean>;
 	};
-	let { place, text, label, by, seed, tint, rolled, pocket, town, how, onagain, other, far, opens, reach, prior, onprior, planned, on, onpick, got, kept, now, back, card, href, tail = '', onback, onplan, onfinish, onanother, onelse, drew, onspare, again = 'Try another place', onshare }: Props = $props();
+	let { place, text, label, by, seed, tint, rolled, pocket, town, how, watch, onagain, other, far, opens, reach, prior, onprior, planned, on, onpick, got, kept, now, back, card, href, tail = '', onback, onplan, onfinish, onanother, onelse, drew, onspare, again = 'Try another place', onshare }: Props = $props();
 	const { paint, drawing } = $derived(look(place.kind, seed, tint));
 	const open = $derived(doors(place, now).open), hours = $derived(hoursOf(place, now));
 	/** Where to look, when the sight close by is what this is about. */
 	const spot = $derived(seed.startsWith('near-') ? way(place) : null);
-	const address = $derived([place.street, place.area].filter(Boolean).join(', '));
 	/** Which card's link is on the clipboard. */
 	const link = $derived(`${place.id} ${text}`);
 	let copied = $state('');
@@ -93,6 +94,13 @@
 	/** What is good to know and decides nothing, as one small line. A happy hour or a late night is about today, so a card for a later time leaves that out. */
 	// How old the hours are is a quieter thing than the hours. A warning for today, such as a holiday, is not, and stays with them.
 	const age = $derived(opens ? '' : dated(place, now)), first = $derived(age && hours.endsWith(age) ? hours.slice(0, -age.length).trimEnd() : opens || hours);
+	/** What decides comes first and alone: open or not, and until when. A warning about today stands under it, with how old the hours are. */
+	const [main, ...warned] = $derived(first.split(/(?<=\.) (?=It’s a holiday|Holiday hours|Check before)/));
+	/** The walk as minutes when there is one to count, and where that is from. A plan taken along was timed at the deal, so it keeps the distance alone. */
+	const budget = $derived(pocket ? undefined : how?.budget), [apart = '', foot] = $derived((far ?? '').split(/, (?=about \d+ minutes? on foot$)/));
+	const walk = $derived(budget ? (budget.walk ? `About ${budget.walk} minutes each way` : apart.endsWith(' on foot') ? '' : apart) : foot ? `A${foot.slice(1)}` : apart);
+	/** Where the walk is from, unless the line above is all there is to say. */
+	const from = $derived(walk === apart || apart.endsWith(' on foot') ? '' : apart);
 	const more = $derived([!opens && fact(place, now), admits(place, heads(place))].filter(Boolean).map((says) => String(says).replace(/\.$/, '')).join('. '));
 </script>
 
@@ -118,25 +126,33 @@
 	</div>
 	<div class="step">
 		<h2><a href="{ROOT}?place={place.id}">{place.name}</a></h2>
-		<p>{[pocket ? address || about(place) : about(place), town].filter(Boolean).join(', ')}</p>
-		<!-- A neighborhood's name helps only those who know the city. One line for the street and the way there keeps the buttons on a phone's screen. -->
-		{#if (place.street && !pocket) || far}<p>{[!pocket && place.street, how?.time && !pocket ? far?.replace(/, about \d+ minutes? on foot$/, '') : far].filter(Boolean).join('. ')}</p>{/if}
-		<!-- It was true at the minute of the deal, so a plan taken along does not carry it. It gives the walk each way, so the line above leaves its own walk out. -->
-		{#if how?.time && !pocket}<p>{how.time}</p>{/if}
-		<!-- The one line that decides whether to go, so it alone is in ink. -->
-		<p class="open">{first}{#if first !== (opens || hours)}{' '}<span class="aside">{age}</span>{/if}{#if spare !== 'lone' && !opens}{hours.endsWith('.') ? ' ' : '. '}<button class="link door js" onclick={async () => { spare = 'asked'; if (!(await onspare())) spare = 'none'; }}>If the door is shut</button>{/if} <span role="status">{#if spare === 'none'}Nothing close by is open now.{/if}</span></p>
+		<p>{[about(place), town].filter(Boolean).join(', ')}</p>
+		<!-- What somebody checks before they go, a row each, so the eye finds one without reading the rest. The hours decide, so they alone are in heavy ink. -->
+		<dl class="facts">
+			<div class="open">
+				<dt>Hours</dt>
+				<dd>
+					<b>{main.replace(/\.$/, '')}</b>
+					{#if warned.length || first !== (opens || hours)}<small>{warned.join(' ')} <span class="aside">{first !== (opens || hours) ? age : ''}</span></small>{/if}
+					{#if spare !== 'lone' && !opens}<button class="link door js" onclick={async () => { spare = 'asked'; if (!(await onspare())) spare = 'none'; }}>If the door is shut</button>{/if}
+					<span role="status">{#if spare === 'none'}Nothing close by is open now.{/if}</span>
+				</dd>
+			</div>
+			{#if walk}<div><dt>{walk.includes(' minute') ? 'Walk' : 'Distance'}</dt><dd>{walk}{#if from}<small>{from}</small>{/if}</dd></div>{/if}
+			<!-- True at the minute of the deal, so a plan taken along does not carry it. -->
+			{#if budget}<div><dt>Stay</dt><dd>{budget.there} minutes{#if budget.shut}<small>It closes before your {budget.spare} minutes are up.</small>{:else if budget.walk === null}<small>No walk is counted here.</small>{/if}</dd></div>{/if}
+			{#if place.street}<div><dt>Address</dt><dd>{place.street}</dd></div>{/if}
+		</dl>
 		{#if more}<p class="more">{more}</p>{/if}
 		{#if place.has}<p class="told">{mentioned(place, place.has.filter((k) => THINGS[k]?.try === text))}</p>{/if}
 		{#if pocket}
 			<a class={['pill', { soft: open === false }]} href={directions(place)} target="_blank" rel="noopener" onclick={() => { if (!planned) onplan(); }}>Get directions</a>
 			{#if planned}{#await import('./When.svelte') then { default: When }}<When {place} text={seed.includes('@') ? text : 'Something from a note on plaza³'} seed={seed.split('@')[0]} link={new URL(href, location.href).href} {now} {on} {onpick} />{:catch}<!-- The plan is fine without a time. -->{/await}{/if}
 			<a class="pill soft" href={ROOT}>Back to plaza³</a>
-			<p class="easy">You can change your mind.</p>
-			<div role="status">{#if planned}<p class="quiet">{kept ? 'It is under Saved, on this device, until you remove it.' : 'This browser cannot keep the plan after you leave.'}</p>{/if}</div>
+			<div class="saved" role="status">{#if planned}<p class="quiet">{kept ? 'Saved on this device.' : 'This browser cannot keep the plan after you leave.'}</p>{/if}</div>
 			{#if planned}<button class="link" onclick={onfinish}>Remove this plan</button>{/if}
 		{:else}
 			<a class="pill take" href={card} onclick={onplan}>Take this with me</a>
-			<p class="quiet under">Keeps it under Saved, on this device.</p>
 			<div class="two">
 				<a class="pill soft" href={directions(place)} target="_blank" rel="noopener">Get directions</a>
 				<button class="pill soft js" onclick={onanother}>{again}</button>
@@ -144,7 +160,6 @@
 			{#if onelse}<button class="link reach js" onclick={onelse}>Something else to try here</button>{/if}
 			{#if reach}<button class="link reach js" onclick={reach.go}>{reach.says}</button>{/if}
 			{#if prior}<button class="link prior" onclick={onprior}>Back to {prior}</button>{/if}
-			<p class="easy">Nothing to prove. Looking around counts, too.</p>
 			{#if how}
 				<details>
 					<!-- The counts run down in the place of the words, once the line is on the screen. Then the words are back. A screen reader hears only the words. Nearly all of it counts as seen, since a page can stop a part of a pixel short. -->
@@ -155,6 +170,7 @@
 					</summary>
 					<!-- The line breaks stay in the text, for whoever copies it. A grid does not draw them. -->
 					<p class="steps">{#each tally(how.says) as [n, rest], i (i)}{i ? '\n' : ''}<b>{n}</b><span>{rest}</span>{/each}</p>
+					{#if watch}<a class="link" href={watch}>Watch it on the map</a>{/if}
 					<!-- The draw still gives the same place. What it gave to try is said, since that is no longer on the card. -->
 					{#if how.again}<div class="again">{how.again}{#if drew && how.again.startsWith('Anybody')}{`\nWhat to try was swapped afterwards. The draw gave “${drew}”`}{/if}</div>{/if}
 					<!-- The proof without a copy of the code: the same seed, minute and start are dealt again in this page, and it says what came out. -->
@@ -202,16 +218,21 @@
 	.reach { margin-inline-end: 20px; }
 	.other { display: flex; width: fit-content; margin: 8px 0 6px; }
 	/* Tall enough for a finger, without moving the line. */
-	.door { display: inline-block; min-height: 0; padding: 11px 0; margin: -11px 0; }
+	.door { display: block; min-height: 0; padding: 11px 0; margin: -7px 0 -11px; }
 	/* Three levels under the name: the line that says whether it is open, then where and what it is, then small print. */
 	.step > p { color: var(--quiet); }
-	.step > .open { margin-top: 4px; color: var(--ink); font-weight: 600; }
-	.aside { color: var(--quiet); font-weight: 450; }
-	.more, .told, .easy, details > :not(summary) { font-size: 15px; }
+	.facts { display: grid; gap: 10px; margin: 14px 0 0; }
+	.facts > div { display: grid; grid-template-columns: 4em minmax(0, 1fr); gap: 10px; align-items: baseline; }
+	dt, dd small { color: var(--quiet); font-size: 15px; }
+	dt { font-weight: 600; }
+	dd { margin: 0; overflow-wrap: anywhere; text-wrap: pretty; }
+	dd small { display: block; text-wrap: balance; }
+	dd b { font-weight: 600; }
+	.more, .told, details > :not(summary) { font-size: 15px; }
 	.more, .told { margin-top: 8px; }
 	.more + .told { margin-top: 2px; }
-	.easy { margin-top: 20px; font-weight: 550; }
-	details { margin-top: 4px; color: var(--quiet); }
+	details { margin-top: 12px; color: var(--quiet); }
+	.saved p { margin-top: 16px; }
 	summary, details .link, details [role='status'] { color: var(--ink); }
 	details [role='status'] { font-weight: 600; }
 	/* The numbers run down a column of their own, so the eye can follow them getting smaller. */
@@ -225,7 +246,6 @@
 	.count i { font-style: normal; opacity: 0; }
 	details p + p, .again { margin-top: 8px; }
 	.quiet { margin-top: 4px; color: var(--quiet); }
-	.under { font-size: 15px; text-align: center; }
 	@media (max-width: 899px) {
 		.phone { display: none; }
 		.card { grid-template: auto 1fr auto / minmax(0, 1fr); gap: 0; }
