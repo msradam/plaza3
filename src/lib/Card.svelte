@@ -91,6 +91,8 @@
 	$effect(() => { within(700, onspare(true)).then((any) => { if (any === false) spare ||= 'lone'; }); });
 	const counts = $derived(how?.says.match(/^(?:[\d,]+|One drawn)/gm) ?? []);
 	/** What is good to know and decides nothing, as one small line. A happy hour or a late night is about today, so a card for a later time leaves that out. */
+	// The first sentence says whether it is open. What follows says how old that is, which is a quieter thing.
+	const [first, ...aside] = $derived((opens || hours).split(/(?<=\.) /));
 	const more = $derived([!opens && fact(place, now), admits(place, heads(place))].filter(Boolean).map((says) => String(says).replace(/\.$/, '')).join('. '));
 </script>
 
@@ -122,7 +124,7 @@
 		<!-- It was true at the minute of the deal, so a plan taken along does not carry it. It gives the walk each way, so the line above leaves its own walk out. -->
 		{#if how?.time && !pocket}<p>{how.time}</p>{/if}
 		<!-- The one line that decides whether to go, so it alone is in ink. -->
-		<p class="open">{opens || hours}{#if spare !== 'lone' && !opens}{hours.endsWith('.') ? ' ' : '. '}<button class="link door js" onclick={async () => { spare = 'asked'; if (!(await onspare())) spare = 'none'; }}>If the door is shut</button>{/if} <span role="status">{#if spare === 'none'}Nothing close by is open now.{/if}</span></p>
+		<p class="open">{first}{#if aside.length}{' '}<span class="aside">{aside.join(' ')}</span>{/if}{#if spare !== 'lone' && !opens}{hours.endsWith('.') ? ' ' : '. '}<button class="link door js" onclick={async () => { spare = 'asked'; if (!(await onspare())) spare = 'none'; }}>If the door is shut</button>{/if} <span role="status">{#if spare === 'none'}Nothing close by is open now.{/if}</span></p>
 		{#if more}<p class="more">{more}</p>{/if}
 		{#if place.has}<p class="told">{mentioned(place, place.has.filter((k) => THINGS[k]?.try === text))}</p>{/if}
 		{#if pocket}
@@ -204,6 +206,7 @@
 	/* Three levels under the name: the line that says whether it is open, then where and what it is, then small print. */
 	.step > p { color: var(--quiet); }
 	.step > .open { margin-top: 4px; color: var(--ink); font-weight: 600; }
+	.aside { color: var(--quiet); font-weight: 450; }
 	.more, .told, .easy, details > :not(summary) { font-size: 15px; }
 	.more, .told { margin-top: 8px; }
 	.more + .told { margin-top: 2px; }
