@@ -42,6 +42,14 @@ typography:
     fontFamily: "Gabarito Variable, Arial, system-ui, sans-serif"
     fontSize: "15px"
     fontWeight: 550
+  emphasis:
+    fontFamily: "Gabarito Variable, Arial, system-ui, sans-serif"
+    fontSize: "17px"
+    fontWeight: 600
+  button:
+    fontFamily: "Gabarito Variable, Arial, system-ui, sans-serif"
+    fontSize: "17px"
+    fontWeight: 700
 rounded:
   box: "34px"
   inner: "24px"
@@ -66,6 +74,15 @@ components:
     rounded: "{rounded.pill}"
   pill-soft-hover:
     backgroundColor: "{colors.soft-hover}"
+  pill-chosen:
+    backgroundColor: "{colors.soft-hover}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+  field:
+    backgroundColor: "{colors.soft}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.inner}"
+    padding: "7px 34px 7px 12px"
   pill-white:
     backgroundColor: "{colors.white}"
     textColor: "{colors.ink}"
@@ -96,7 +113,9 @@ The instruction comes first. What there is to try comes before the name of the p
 
 Ink is for words and for the one main action on a screen. Quiet is for facts such as the kind of place and its hours. Soft is for moods and second actions. White is the page and the facts panel.
 
-Coral, yellow, mint, sky, pink and lilac are cover paints. They fill a cover or the small round picture in a list. Pink is also for an error, an empty page and a question we ask. Text on every paint is ink.
+Coral, yellow, mint, sky, pink and lilac are cover paints. They fill a cover or the small round picture in a list. Pink is also for an error, an empty page and a question we ask. The shared roll draws from yellow, mint, sky and lilac. Text on every paint is ink.
+
+Ink fill means the one main action. What is chosen (a mood, a time, a view of the map) is the soft hover fill with a 2.5 px ink ring inside it, so it can never be taken for the main button.
 
 Paint stays on covers. There is no paint on buttons, links, headings or page backgrounds. The reply that gives the 988 number has no paint and no drawing.
 
@@ -104,7 +123,11 @@ The paints are listed once, as `PAINT` in `src/lib/ui.ts`. The rest are properti
 
 ## Typography
 
-Gabarito does everything, and size and weight make the levels. One line on a screen is very large (on a phone it is 36 to 52 px). Below it are headings at 30, row titles at 21, facts at 17 and small print at 15.
+Gabarito does everything, and size and weight make the levels. One line on a screen is very large (on a phone it is 36 to 52 px, and no page headline is smaller than 36). Below it are headings at 30, small box headings at 24, row titles at 21, facts at 17 and small print at 15. About's headings are 26, the size at which a heading's first line sits on the line of the text beside it. Type on a cover is fitted to the cover and is outside these steps.
+
+There are six weights: 450 for reading, 550 for small print, 600 for emphasis and links, 700 for buttons, 750 for row titles and 800 for headings.
+
+Under any name there are three levels and no more: one ink line that decides (is it open, what to try), quiet facts, and small print at 15. A note about how the app works goes under "How this was picked" or on About, and not under a name. A count is a number in a narrow column with its words beside it.
 
 A card's headline has three sizes by length: up to 45 letters, up to 70, and longer. Headlines are balanced over their lines, and paragraphs avoid a last line of one word.
 
@@ -122,7 +145,7 @@ The only shadow is under an open menu, which floats over the page. There are no 
 
 A box on the page has 34 px corners, a box inside it or over the map has 24, and fields have 16. Only something to press, or a short notice, is fully round.
 
-A pill means press. A round pill is a mood or an action. Going to another view, or changing the city, is an underlined link.
+A pill means press. A round pill is a mood or an action. A choice from a list (where to start, how long, when) is a field: a soft box with 24 px corners, a quiet label over the chosen value, and a small arrow. Going to another view, or changing the city, is an underlined link.
 
 ## Components
 
@@ -131,17 +154,20 @@ A pill means press. A round pill is a mood or an action. Going to another view, 
 | Pill | | Ink for the one main action, soft for the others, white on a cover. When a step fails, the way out is the ink one |
 | Mood box | `Wish.svelte` | The example inside it is at 72% opacity, also while it types itself. The line under the drawing says back what was heard, and what we cannot do, before the button is pressed |
 | Card | `Card.svelte` | One label above the headline says whose words it is. The facts sit in a white panel |
-| Row | `Rows.svelte` | A round picture, the thing to try, the place, then the facts |
+| Row | `Rows.svelte` | A round picture, the thing to try, the place, then the facts. Saved plans and the three to pick from are rows too |
+| Field | front page | A native select drawn as a soft box. The label is quiet and small, the value is ink at 600 |
+| Receipt | `Card.svelte`, `Hop.svelte` | The counts under "How this was picked": each number in a column, its words beside it |
 | Drawings | `Art.svelte` | Pixel models that turn slowly. They are never icons for buttons |
 | Focus | | A 3 px ink ring, 3 px away |
 
-Only the cube, the drawings and the opening of a card move. With reduced motion set, nothing does.
+What moves: the cube when it is thrown, the drawings, a card as it opens, the counts running down under "How this was picked", a plan tucking away when it is saved, a note being set down, and the mood box changing its paint. With reduced motion set, nothing does.
 
 ## Do's and Don'ts
 
 - Do say each thing once. If the headline says it, no caption repeats it.
 - Do use plain words and short sentences.
 - Do keep targets at least 44 px high.
+- Do rank what sits under a name. A wall of lines in one weight, or a stack of disclaimers, is a fault.
 - Don't show stars, scores, rankings or streaks.
 - Don't add a badge, an icon tile, an uppercase label or a second typeface.
 - Don't show an invented note, visit, number or quote.
