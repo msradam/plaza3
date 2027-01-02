@@ -445,7 +445,7 @@ test('a deal keeps to the minutes somebody has, counts what that left out, and s
 	const tight = deal(all, now, { areas: [HARLEM], spare: 30, kinds: ['book'] })!, said = how(tight, 'New York', { areas: [HARLEM] });
 	assert.match(said, /^3 places in New York\.\n2 that fit in your 30 minutes, with the walk there and back and 20 minutes or more there\.\n/);
 	assert.match(reason(tight, { kinds: ['book'], city: 'New York', has: new Set(['cafe', 'book'] as const) }), /^We found no bookstores open near Harlem within your 30 minutes\. /);
-	assert.match(how(deal(all, now, { ...me, spare: 60 })!, 'New York'), /\n1 after keeping to those open for 60 minutes or more\.\n/);
+	assert.match(how(deal(all, now, { ...me, spare: 60 })!, 'New York'), /\n1 open for 60 minutes or more\.\n/);
 	// No start, or one the device only knows roughly: no walk is counted, so the limit takes no place away and no step says it did.
 	for (const start of [{}, { ...me, rough: true }]) {
 		const far = deal([all[1]], now, { ...start, spare: 30 })!;

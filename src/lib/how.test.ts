@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { visit } from './city.ts';
 import type { Place } from './data.ts';
-import { afresh, answered, fitting, freshMeet, freshRoll, hood, how, over, picked, readMeet, readRoll, redeal, rolled, timed, trace, upTo, writeRoll, type Draw } from './how.ts';
-import { deal, miles, seeded, type Want } from './ui.ts';
+import { afresh, answered, fitting, freshMeet, freshRoll, hood, how, lines, over, picked, readMeet, readRoll, redeal, rolled, timed, trace, upTo, writeRoll, type Draw } from './how.ts';
+import { deal, miles, seeded, type Step, type Want } from './ui.ts';
 
 visit('nyc');
 const places = (JSON.parse(readFileSync(new URL('../../static/places/nyc.json', import.meta.url), 'utf8')) as { places: Place[] }).places;
@@ -157,12 +157,14 @@ test('the receipt says that bars were left out for a child, and not that the vis
 test('where each place went adds up to the counts, and the lines stand for the steps', () => {
 	const found = redeal(places, { seed: 42, minute: MINUTE, start: 'NoHo', spare: 30 })!, shown = trace(found, 'New York', { areas: hood(places, 'NoHo') });
 	assert.equal(shown.place, found.place.id);
-	assert.equal(shown.steps, found.steps.length);
+	// One or two places of a crowd get no line of their own, so there can be fewer lines than steps.
+	assert.ok(shown.steps <= found.steps.length && shown.steps > 2);
 	assert.equal(shown.lines.at(-1), 'One drawn');
 	assert.equal(`${shown.lines.join('.\n')}.`, how(found, 'New York', { areas: hood(places, 'NoHo') }));
 	// At every step a map shows as many places as the count beside it says, and at the end the one that was dealt.
 	found.steps.forEach(({ n }, at) => assert.equal(places.filter((p) => !((found.out.get(p.id) ?? Infinity) <= at)).length, n));
-	assert.deepEqual(places.filter((p) => !found.out.has(p.id)), [found.place]);
+	shown.lines.slice(0, shown.steps).forEach((line, at) => assert.equal(places.filter((p) => !((shown.out.get(p.id) ?? Infinity) <= at)).length, Number(line.split(' ')[0].replaceAll(',', '')), line));
+	assert.deepEqual(places.filter((p) => !shown.out.has(p.id)), [found.place]);
 });
 test('a deal that finds nothing still says where the places went, and claims no draw', () => {
 	let miss: Parameters<NonNullable<Want['missed']>>[0] | undefined;
@@ -228,4 +230,13 @@ test('somebody who asked for free is not dealt a place the map says charges, whi
 		assert.notEqual(found.place.fee, 'yes', `${seed} ${found.place.name}`);
 		if (found.steps.some((s) => s.what === 'paid')) assert.match(how(found, 'New York', { areas }), /\n[\d,]+ after leaving out places that charge to get in\.\n/);
 	}
+});
+test('a step that leaves out one or two of a crowd is said with the step before it', () => {
+	const steps: Step[] = [{ what: 'all', n: 3419 }, { what: 'open', n: 1544 }, { what: 'shop', n: 1543 }, { what: 'dry', n: 114 }, { what: 'long', n: 112, as: 60 }];
+	assert.deepEqual(lines({ steps }, 'New York'), ['3,419 places in New York', '1,543 open for 45 minutes or more, after leaving out corner shops', '112 after leaving out bars, since it is before 5 pm, and open for 60 minutes or more', 'One drawn']);
+	// On a map, a place goes with the line its step is said in.
+	const shown = trace({ steps, out: new Map([['a', 2], ['b', 3], ['c', 4]]) }, 'New York');
+	assert.deepEqual([shown.steps, [...shown.out]], [3, [['a', 1], ['b', 2], ['c', 2]]]);
+	// A small deal keeps a line for every step.
+	assert.equal(lines({ steps: [{ what: 'all', n: 3 }, { what: 'open', n: 2 }, { what: 'long', n: 1, as: 60 }] }, 'New York').length, 4);
 });

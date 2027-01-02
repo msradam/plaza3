@@ -128,12 +128,15 @@ const SCENES: Record<string, (t: number) => Mesh> = {
 	crate: (t) => yaw([...[-1, 1].flatMap((s) => [0, 34].flatMap((y) => move(box(196, 28, 8, '#d99a55', 2), 0, y, s * 62))), ...[-1, 1].flatMap((s) => [0, 34].flatMap((y) => move(box(8, 28, 124, '#d99a55', 2), s * 96, y))), ...move(box(188, 6, 120, INK), 0, 0),
 		...[BLUE, YELLOW, ORANGE, WHITE, GREEN, YELLOW, BLUE].flatMap((c, i) => move(pitch(box(150, 118, 8, c, 1), -10 + 12 * hop(t, 0.06 + i * 0.1, 0.34 + i * 0.1)), 0, 6 + 34 * hop(t, 0.06 + i * 0.1, 0.34 + i * 0.1), -48 + i * 15))], -24)
 };
+/** A closed book standing on its foot, as it does on a shelf. */
+const spine = (w: number, h: number, c: string): Mesh => [...box(w, h, 76, c, 2), ...move(box(w - 10, 6, 68, WHITE), 0, h - 3), ...move(box(w - 4, 10, 1, WHITE), 0, h * 0.62, 38)];
 function ease(t: number, a: number, b: number) { const g = min(1, max(0, (t - a) / (b - a))); return g * g * (3 - 2 * g); }
 /** The small symbols on the map and in lists, and the die that is thrown when a card is dealt. It is still by the end of its throw. */
 const SYMBOLS: Record<(typeof MARKS)[number], (t: number) => Mesh> = {
 	cafe: (t) => move(yaw(move(grow(cup(), 1.12), -8), -28 + 40 * wave(t)), 0, 14 * hop(t, 0, 0.4)),
 	book: (t) => yaw(grow(open(t, BLUE), 0.82), -14 + 10 * wave(t)),
-	library: (t) => yaw([...move(box(40, 124, 84, BLUE, 3), -44), ...move(box(34, 100, 80, YELLOW, 3), -5), ...move(roll(box(34, 116, 80, ORANGE, 3), 16 - 16 * hop(t, 0.1, 0.9)), 50 - 6 * hop(t, 0.1, 0.9), 4)], -28 + 24 * wave(t)),
+	// Four books on end, spines to the front, the last one leaning: narrow, of different heights, each with its white pages showing on top and a band across its spine. Three wide blocks read as shopping bags.
+	library: (t) => yaw([...move(spine(30, 126, BLUE), -57), ...move(spine(24, 98, YELLOW), -28), ...move(spine(30, 114, GREEN), 1), ...move(roll(spine(26, 108, ORANGE), 15 - 15 * hop(t, 0.1, 0.9)), 44 - 5 * hop(t, 0.1, 0.9), 3)], -20 + 18 * wave(t)),
 	game: (t) => move(grow(pawn(WHITE), 2.1), 0, 26 * (hop(t, 0, 0.45) + 0.5 * hop(t, 0.5, 0.85))),
 	bar: (t) => move(yaw(roll(move(grow(mug(), 1.14), -10), 12 * wave(t)), -24), 0, 12 * hop(t, 0, 0.4)),
 	museum: (t) => yaw([...box(150, 12, 84, WHITE), ...[-54, -18, 18, 54].flatMap((x, i) => move(turned([[0, 0], [11, 0], [11, 58 + 8 * hop(t, i * 0.12, 0.4 + i * 0.12)], [0, 58]], i % 2 ? WHITE : '#ded4ee', 8), x, 12, 22)), ...move(box(120, 58, 30, BLUE), 0, 12, -14), ...move(box(150, 12, 84, WHITE), 0, 70 + 6 * hop(t, 0.1, 0.8)),

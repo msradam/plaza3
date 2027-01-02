@@ -43,7 +43,7 @@ test('a wish for a fireplace is met where people have mentioned one', async ({ p
 	await open(page, '/seattle');
 	expect(await wish(page, 'somewhere with a fireplace')).toMatch(/^People have mentioned a fireplace\./);
 	await expect(page).toHaveURL(/&try=thing-fire$/);
-	await expect(page.locator('.told')).toContainText('a fireplace');
+	await expect(page.locator('.told')).toContainText('A fireplace');
 });
 test('somebody who keeps their location to themselves still gets a place', async ({ page }) => {
 	await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (_, no) => no?.({ code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError); });

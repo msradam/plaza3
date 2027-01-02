@@ -6,24 +6,35 @@ import { cityTime, clock, holiday, LONG, openFor } from './opening.ts';
 import { called } from './things.ts';
 import { deal, either, inside, LEFT, MANY, middles, ONE, seeded, SPARES, STAY, strolled, the, type Dealt, type Step, type Want, moodless } from './ui.ts';
 
-/** How a place was picked, in counts, one step to a line: "1,680 places in New York. 912 open long enough. One drawn." */
+/** How a place was picked, in counts, one step to a line: "1,680 places in New York. 912 open for 45 minutes or more. One drawn." */
 export const how = (...given: Parameters<typeof lines>): string => `${lines(...given).join('.\n')}.`;
-/** The same, a line at a time. The first lines stand for `steps`, one each and in that order, so a map can go through them. `drawn` is false when nothing was found, and then no draw is claimed. */
+/** A step that leaves out only a place or two of a hundred or more gets no line to itself. It is said with the step before it, in a line that gives the count after both, so every count stays true and none is spent on one place. */
+const FEW = 2, CROWD = 100;
+/** The line each step of a deal is said in, counted from 0. The first step is every place, and nothing is folded into that. */
+const rows = (steps: Pick<Step, 'n'>[]): number[] => { let row = -1; return steps.map(({ n }, i) => (i > 1 && steps[i - 1].n >= CROWD && steps[i - 1].n - n <= FEW ? row : ++row)); };
+/** Two steps in one line: "open for 45 minutes or more, after leaving out corner shops". */
+const also = (first: string, then: string) => (!then.startsWith('after ') ? `${first}, and ${then}` : first.startsWith('after ') ? `${first}, and ${then.slice(6)}` : `${first}, ${then}`);
+/** The same, a line at a time. The first lines stand for `steps` in that order, so a map can go through them: a line each, but for a step that is folded into the one before it. `drawn` is false when nothing was found, and then no draw is claimed. */
 export function lines({ steps, rested, unmet }: Pick<Dealt, 'steps'> & Partial<Pick<Dealt, 'rested' | 'unmet'>>, city: string, { mood, areas = [], refused = [], young, both }: Pick<Want, 'mood' | 'areas' | 'refused' | 'young' | 'both'> = {}, drawn = true): string[] {
 	const there = areas.map((a) => the(a[0])).join(' or '), long = (n: number) => (n === 0.5 ? 'half a mile' : n === 1 ? 'a mile' : `${n} miles`), off = (n: number) => `${long(n)}${there && ` of ${there}`}`;
 	const says: Record<Step['what'], (as: never, n: number) => string> = {
-		all: () => `places in ${city}`, open: () => 'open long enough', shop: () => 'after leaving out corner shops', no: () => `after leaving out ${young ? `${refused.length > 1 ? 'what you said no to, and ' : ''}bars, since a child is coming along` : 'what you said no to'}`, borough: (b: string) => inside(b), walk: () => 'with time left after the walk', time: (m: number) => `that fit in ${both ? `${m} minutes from ${there}` : `your ${m} minutes`}, with the walk there and back and ${STAY} minutes or more there`, both: (m: number) => `that also fit in ${m} minutes from ${the(both?.name ?? '')}`,
+		all: () => `places in ${city}`, open: () => `open for ${LEFT} minutes or more`, shop: () => 'after leaving out corner shops', no: () => `after leaving out ${young ? `${refused.length > 1 ? 'what you said no to, and ' : ''}bars, since a child is coming along` : 'what you said no to'}`, borough: (b: string) => inside(b), walk: () => 'with time left after the walk', time: (m: number) => `that fit in ${both ? `${m} minutes from ${there}` : `your ${m} minutes`}, with the walk there and back and ${STAY} minutes or more there`, both: (m: number) => `that also fit in ${m} minutes from ${the(both?.name ?? '')}`,
 		dry: () => 'after leaving out bars, since it is before 5 pm', chair: (sure: number) => (sure ? 'with wheelchair access' : 'after leaving out those without wheelchair access'), kind: (k: string) => `after keeping to ${either(k.split(',').map((x) => MANY[x as Kind]))}`, games: () => 'with games to play',
-		things: (all: number) => `with ${all ? '' : 'some of '}what you asked for`, fresh: () => 'you have not seen yet', again: () => 'apart from the one you just saw', paid: () => 'after leaving out places that charge to get in', near: (n: number) => (both ? `no more than ${long(n)} from either start` : `within ${off(n)}`), long: (m = 90) => `after keeping to those open for ${m} minutes or more`, mood: () => `that may be good ${mood ? MOMENTS[mood].good : ''}`,
+		things: (all: number) => `with ${all ? '' : 'some of '}what you asked for`, fresh: () => 'you have not seen yet', again: () => 'apart from the one you just saw', paid: () => 'after leaving out places that charge to get in', near: (n: number) => (both ? `no more than ${long(n)} from either start` : `within ${off(n)}`), long: (m = 90) => `open for ${m} minutes or more`, mood: () => `that may be good ${mood ? MOMENTS[mood].good : ''}`,
 		inside: (i: number) => (i ? `within ${off(0.4)}` : `in ${there}`), nearest: () => 'that is the nearest', best: () => 'that suit it best', drawn: (k: Kind, n: number) => `of them ${n === 1 ? ONE[k] : MANY[k]}, after drawing a kind at random`, branch: () => 'with another name than the last one'
 	};
 	const sat = rested && `${MANY[rested][0].toUpperCase()}${MANY[rested].slice(1)} sat this one out, after two in a row`;
-	return [...steps.map(({ what, n, as }) => `${n.toLocaleString('en-US')} ${says[what](as as never, n)}`), sat, unmet && `${unmet.toLocaleString('en-US')} not dealt on this device before`, drawn && 'One drawn'].filter((x): x is string => !!x);
+	const to = rows(steps), told: { n: number; says: string }[] = [];
+	for (const [i, { what, n, as }] of steps.entries()) { const words = says[what](as as never, n), before = told[to[i]]; told[to[i]] = { n, says: before ? also(before.says, words) : words }; }
+	return [...told.map(({ n, says }) => `${n.toLocaleString('en-US')} ${says}`), sat, unmet && `${unmet.toLocaleString('en-US')} not dealt on this device before`, drawn && 'One drawn'].filter((x): x is string => !!x);
 }
 /** What a map needs to show a deal being made: the lines above, where each place went, and the place that came out, which is nothing when none did. All of it is the deal's own. */
 export type Trace = { place: string; lines: string[]; steps: number; out: Map<string, number> };
-export const trace = (found: Pick<Dealt, 'steps' | 'out'> & Partial<Dealt>, city: string, want: Parameters<typeof lines>[2] = {}): Trace =>
-	({ place: found.place?.id ?? '', lines: lines(found, city, want, !!found.place), steps: found.steps.length, out: found.out });
+export function trace(found: Pick<Dealt, 'steps' | 'out'> & Partial<Dealt>, city: string, want: Parameters<typeof lines>[2] = {}): Trace {
+	// A place left out by a folded step goes with the line that step is said in.
+	const to = rows(found.steps);
+	return { place: found.place?.id ?? '', lines: lines(found, city, want, !!found.place), steps: (to.at(-1) ?? -1) + 1, out: new Map([...found.out].map(([id, step]) => [id, to[step]])) };
+}
 /** Past a mile and a half, which is half an hour on foot, few would call it a walk, so only the miles are said. */
 const STROLL = 1.2;
 /** How far a card's place is from where deals start, with the walk when it is one: "0.4 miles from you, about 8 minutes on foot". `from` is "you", or "the middle of NoHo". */

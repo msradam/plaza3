@@ -59,7 +59,7 @@ test('a card dealt here says how it was picked, and a card from a link does not'
 	const how = page.locator('details', { hasText: 'How this was picked' });
 	await expect(how.locator('p').first()).toBeHidden();
 	await how.locator('summary').click();
-	await expect(how.locator('p')).toHaveText(/^3,\d{3} places in New York\.\s[\d,]+ open long enough\.\s.+\.\sOne drawn\.$/s);
+	await expect(how.locator('p')).toHaveText(/^3,\d{3} places in New York\.\s[\d,]+ open for 45 minutes or more[^.]*\.\s.+\.\sOne drawn\.$/s);
 	// Anybody can run this draw, so the card deals it again where it stands and says what came out.
 	const sent: string[] = [];
 	page.on('request', (r) => sent.push(r.url()));
@@ -108,9 +108,9 @@ test('three cards in a row are plenty: the fourth press shows the three, a row o
 	await expect(page).toHaveTitle('Three is plenty, plaza³');
 	await expect(rows.locator('b')).toHaveText(tries);
 	await expect(rows.locator('.where')).toHaveText(names.map((n) => `${n}.`));
-	await expect(rows.locator('.where + .quiet')).toHaveText(kinds);
+	await expect(rows.locator('.where + span')).toHaveText(kinds);
 	// Each says when it is open, as the rows of the front page do.
-	await expect(rows.locator('.quiet + .quiet')).toHaveText(Array(3).fill(/open/i));
+	await expect(rows.locator('.where + span + span')).toHaveText(Array(3).fill(/open/i));
 	await expect(page.getByRole('main').getByRole('button')).toHaveText(['Keep rolling']);
 	// The heading, the three and the button are all there is: no count of presses is shown, and none is kept.
 	await expect(page.locator('div.plenty > *')).toHaveCount(3);

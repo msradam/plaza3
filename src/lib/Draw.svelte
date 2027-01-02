@@ -54,9 +54,19 @@
 	// Once few enough are left to tell apart, the map goes to them. Before that it stays on the city.
 	const show = $derived(done && place ? [place.at] : at > 0 && left.length > 0 && left.length <= 400 ? left.map((p) => p.at) : null);
 	const span = (n: number) => (n === 60 ? 'an hour' : n ? `${n} minutes` : 'all day');
-	// The newest line stays in sight when the list is longer than its box.
-	$effect(() => { void shown.length; tick().then(() => { const list = panel?.querySelector('ol'); if (list) list.scrollTop = list.scrollHeight; }); });
+	// The newest line stays in sight when the list is longer than its box, and the box ends on a whole row: it is made just short enough that no row is cut in half at its top.
+	function fit() {
+		const list = panel?.querySelector('ol');
+		if (!list) return;
+		list.style.maxHeight = '';
+		const over = list.scrollHeight - list.clientHeight, first = over > 0 && [...list.children].find((row) => (row as HTMLElement).offsetTop - list.offsetTop >= over);
+		if (first) list.style.maxHeight = `${list.scrollHeight - ((first as HTMLElement).offsetTop - list.offsetTop)}px`;
+		list.scrollTop = list.scrollHeight;
+	}
+	$effect(() => { void shown.length; tick().then(fit); });
 </script>
+
+<svelte:window onresize={fit} />
 
 <div class="stage">
 	<MapView {places} {areas} stories={[]} {now} out={trace.out} step={at} {show} aim="draw {trace.place} {at}" lit={done && place ? [place.id] : []} glow="#ff6a45" {spot} bare {panel} {onpick} />
@@ -121,6 +131,8 @@
 	.out { background: #c3bad6; }
 	.it { width: 14px; height: 14px; border: 2.5px solid var(--ink); background: #ff6a45; }
 	@media (forced-colors: active) { .key i { outline: 3px solid #fff; background-clip: padding-box; } }
+	/* On a short screen the counts need the room more than the words about them do. */
+	@media (max-height: 800px) and (min-width: 600px) { .panel > .quiet { display: none; } }
 	@media (max-width: 599px) {
 		.stage { height: calc(100svh - 68px); }
 		/* A card has no bar above it on a phone, and neither has the map of its deal. */

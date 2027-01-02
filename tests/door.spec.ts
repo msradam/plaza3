@@ -9,7 +9,7 @@ import { AFTERNOON, expect, look, open, test } from './page.ts';
 const places = (JSON.parse(readFileSync('static/places/nyc.json', 'utf8')) as { places: Place[] }).places;
 const at = (page: Page) => new URL(page.url()).searchParams;
 /** The place, where it is and its hours, as the card's white panel says them. */
-const facts = (page: Page) => page.locator('.step h2, .step > p:not(.told, .quiet), .step .facts').allInnerTexts();
+const facts = (page: Page) => page.locator('.step h2, .step > p:not(.told, .quiet), .step .facts > div:not(.told)').allInnerTexts();
 const door = (page: Page) => page.getByRole('button', { name: 'If the door is shut' });
 /** A name as it stands, inside a pattern. */
 const plain = (name: string) => name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');

@@ -353,11 +353,20 @@
 	// A deal shown step by step: what a step has left out goes pale and small, under the rest. Only the paint changes from step to step, so nothing is drawn again.
 	$effect(() => {
 		if (!map) return;
-		const gone = ['<=', ['get', 'gone'], step], or = (a: unknown, b: unknown) => ['case', gone, a, b], size = (a: number, b: number, c: number) => ['interpolate', ['linear'], ['zoom'], 9, a, 13, b, 16, c];
+		const gone = ['<=', ['get', 'gone'], step], or = (a: unknown, b: unknown) => ['case', gone, a, b], size = (a: unknown, b: unknown, c: unknown) => ['interpolate', ['linear'], ['zoom'], 9, a, 13, b, 16, c];
 		map.setPaintProperty('dots', 'circle-color', (out ? or('#c3bad6', '#1c1430') : ['case', ['get', 'closed'], '#c3bad6', '#6a5b8f']) as never);
 		map.setPaintProperty('dots', 'circle-opacity', (out ? or(0.5, 1) : 1) as never);
-		map.setPaintProperty('dots', 'circle-radius', (out ? or(size(1, 2.2, 4), size(2.2, 4.4, 7.5)) : size(1.2, 3, 6)) as never);
+		map.setPaintProperty('dots', 'circle-radius', (out ? size(or(1, 2.2), or(2.2, 4.4), or(4, 7.5)) : size(1.2, 3, 6)) as never);
 		map.setLayoutProperty('dots', 'circle-sort-key', (out ? or(0, 1) : 0) as never);
+	});
+	// While a deal is shown, another place's name under the dot would read as the name of the one drawn. So only that one is named, at any zoom, clear of its ring.
+	$effect(() => {
+		if (!map) return;
+		map.setFilter('names', out ? ['in', ['get', 'id'], ['literal', lit]] : null);
+		map.setLayerZoomRange('names', out ? 0 : 15.2, 24);
+		map.setLayoutProperty('names', 'text-allow-overlap', !!out);
+		map.setLayoutProperty('names', 'text-size', out ? 16 : 13);
+		map.setLayoutProperty('names', 'text-offset', out ? [0, 1.3] : [0, 0.8]);
 	});
 	$effect(() => {
 		// The place being circled keeps its sign whatever is beside it.

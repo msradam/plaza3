@@ -90,7 +90,6 @@
 	let spare = $state('');
 	// Asked again when the places arrive, since the answer goes by them. Known too late, the link would go from under a finger. Then it stays, and answers when pressed.
 	$effect(() => { within(700, onspare(true)).then((any) => { if (any === false) spare ||= 'lone'; }); });
-	const counts = $derived(how?.says.match(/^(?:[\d,]+|One drawn)/gm) ?? []);
 	/** What is good to know and decides nothing, as one small line. A happy hour or a late night is about today, so a card for a later time leaves that out. */
 	// How old the hours are is a quieter thing than the hours. A warning for today, such as a holiday, is not, and stays with them.
 	const age = $derived(opens ? '' : dated(place, now)), first = $derived(age && hours.endsWith(age) ? hours.slice(0, -age.length).trimEnd() : opens || hours);
@@ -101,7 +100,15 @@
 	const walk = $derived(budget ? (budget.walk ? `About ${budget.walk} minutes each way` : apart.endsWith(' on foot') ? '' : apart) : foot ? `A${foot.slice(1)}` : apart);
 	/** Where the walk is from, unless the line above is all there is to say. */
 	const from = $derived(walk === apart || apart.endsWith(' on foot') ? '' : apart);
-	const more = $derived([!opens && fact(place, now), admits(place, heads(place))].filter(Boolean).map((says) => String(says).replace(/\.$/, '')).join('. '));
+	/** One more thing the map has, when it is true now: a happy hour or a late night today, or the year it opened. */
+	const extra = $derived.by((): [label: string, says: string] | null => {
+		const says = opens ? '' : fact(place, now);
+		return !says ? null : says.startsWith('Opened in ') ? ['Since', says.slice(10)] : says.startsWith('Tonight is ') ? ['Tonight', `I${says.slice(12)}`] : ['Today', says.replace(/ today$/, '')];
+	});
+	/** What to know at the door: an age, a price, stairs, a wheelchair. */
+	const entry = $derived(admits(place, heads(place)).replace(/\.$/, ''));
+	/** What people have mentioned about it, as a list: "A fireplace and board games". */
+	const heard = $derived(place.has ? mentioned(place, place.has.filter((k) => THINGS[k]?.try === text)).replace(/^People have mentioned (.)(.*)\.$/, (_, a: string, rest: string) => a.toUpperCase() + rest) : '');
 </script>
 
 <div class={['card', { pocket }]} style:background={paint}>
@@ -142,9 +149,11 @@
 			<!-- True at the minute of the deal, so a plan taken along does not carry it. -->
 			{#if budget}<div><dt>Stay</dt><dd>{budget.there} minutes{#if budget.shut}<small>It closes before your {budget.spare} minutes are up.</small>{:else if budget.walk === null}<small>No walk is counted here.</small>{/if}</dd></div>{/if}
 			{#if place.street}<div><dt>Address</dt><dd>{place.street}</dd></div>{/if}
+			{#if extra}<div><dt>{extra[0]}</dt><dd>{extra[1]}</dd></div>{/if}
+			{#if entry}<div><dt>Entry</dt><dd>{entry}</dd></div>{/if}
+			<!-- People's own words about the place, and not something we checked. -->
+			{#if heard}<div class="told"><dt>Heard</dt><dd>{heard}</dd></div>{/if}
 		</dl>
-		{#if more}<p class="more">{more}</p>{/if}
-		{#if place.has}<p class="told">{mentioned(place, place.has.filter((k) => THINGS[k]?.try === text))}</p>{/if}
 		{#if pocket}
 			<a class={['pill', { soft: open === false }]} href={directions(place)} target="_blank" rel="noopener" onclick={() => { if (!planned) onplan(); }}>Get directions</a>
 			{#if planned}{#await import('./When.svelte') then { default: When }}<When {place} text={seed.includes('@') ? text : 'Something from a note on plaza³'} seed={seed.split('@')[0]} link={new URL(href, location.href).href} {now} {on} {onpick} />{:catch}<!-- The plan is fine without a time. -->{/await}{/if}
@@ -162,12 +171,7 @@
 			{#if prior}<button class="link prior" onclick={onprior}>Back to {prior}</button>{/if}
 			{#if how}
 				<details>
-					<!-- The counts run down in the place of the words, once the line is on the screen. Then the words are back. A screen reader hears only the words. Nearly all of it counts as seen, since a page can stop a part of a pixel short. -->
-					<summary>
-						<span class="count" style:--n={counts.length} {@attach (line) => { const seen = new IntersectionObserver(([e]) => e.isIntersecting && line.classList.add('go'), { threshold: 0.9 }); seen.observe(line); return () => seen.disconnect(); }}>
-							<span>How this was picked</span>{#each counts as n, i (i)}<i aria-hidden="true" style:--i={i}>{n}{n === 'One drawn' ? '' : n === '1' ? ' place' : ' places'}</i>{/each}
-						</span>
-					</summary>
+					<summary>How this was picked</summary>
 					<!-- The line breaks stay in the text, for whoever copies it. A grid does not draw them. -->
 					<p class="steps">{#each tally(how.says) as [n, rest], i (i)}{i ? '\n' : ''}<b>{n}</b><span>{rest}</span>{/each}</p>
 					{#if watch}<a class="link" href={watch}>Watch it on the map</a>{/if}
@@ -228,9 +232,7 @@
 	dd { margin: 0; overflow-wrap: anywhere; text-wrap: pretty; }
 	dd small { display: block; text-wrap: balance; }
 	dd b { font-weight: 600; }
-	.more, .told, details > :not(summary) { font-size: 15px; }
-	.more, .told { margin-top: 8px; }
-	.more + .told { margin-top: 2px; }
+	details > :not(summary) { font-size: 15px; }
 	details { margin-top: 12px; color: var(--quiet); }
 	.saved p { margin-top: 16px; }
 	summary, details .link, details [role='status'] { color: var(--ink); }
@@ -240,10 +242,6 @@
 	.steps b { color: var(--ink); font-weight: 600; text-align: end; font-variant-numeric: tabular-nums; }
 	summary { display: flex; align-items: center; width: fit-content; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 	.again { white-space: pre-line; }
-	/* The words and every count share one place, so nothing moves when they change. */
-	.count { display: grid; }
-	.count > * { grid-area: 1 / 1; }
-	.count i { font-style: normal; opacity: 0; }
 	details p + p, .again { margin-top: 8px; }
 	.quiet { margin-top: 4px; color: var(--quiet); }
 	@media (max-width: 899px) {
@@ -263,12 +261,6 @@
 		h1 { margin-top: 14px; font-size: clamp(36px, 12.4vw, 56px); }
 	}
 	@media (prefers-reduced-motion: no-preference) {
-		/* Each count has its turn within one second, and waits for the line to be seen. */
-		.count > * { animation: wait 1s paused; }
-		.count i { animation: turn calc(1s / var(--n)) calc(var(--i) * 1s / var(--n)) paused; }
-		.count:global(.go) > * { animation-play-state: running; }
-		@keyframes wait { from, to { opacity: 0; } }
-		@keyframes turn { from, to { opacity: 1; } }
 		.card { animation: up 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 		.pocket { animation: tuck 420ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 		/* Folded along the top, then opened flat, like something from a pocket. */

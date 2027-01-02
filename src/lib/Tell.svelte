@@ -226,7 +226,7 @@
 	.done .checked { margin: -12px 0 20px; }
 	summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 	/* A white edge, since one of the covers is as pink as the page. */
-	.preview { width: 100%; margin-top: 20px; align-self: end; border: 6px solid #fff; border-radius: var(--box); background: #fff; }
+	.preview { width: 100%; margin-top: 20px; align-self: start; border: 6px solid #fff; border-radius: var(--box); background: #fff; }
 	/* Under each other where "Late at night" would be cut off. */
 	.when { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8.6em, 100%), 1fr)); gap: 8px 10px; }
 	@media (forced-colors: active) { select { appearance: auto; background-image: none; } }

@@ -86,7 +86,7 @@ test('the same seed and later minute deal the same card again, and the card says
 	assert.equal(card({ ...draw, start: 'NoHo' }), card({ ...draw, start: 'NoHo' }));
 	assert.ok(new Set(Array.from({ length: 12 }, (_, seed) => card({ ...draw, seed }).split(' ')[0])).size > 1);
 	// Old hours are left out for later, so fewer places are open long enough than the same minute counts for now.
-	const open = (d: object) => Number(/^([\d,]+) open long enough/m.exec(card({ ...draw, ...d }))![1].replace(',', ''));
+	const open = (d: object) => Number(/^([\d,]+) open for 45 minutes or more/m.exec(card({ ...draw, ...d }))![1].replace(',', ''));
 	assert.ok(open({}) < open({ ahead: false }));
 	// The minute is still to come, so the card says what it is and not what it was.
 	const found = deal(places, new Date(minute * 60_000), { ahead: true, random: seeded(draw.seed) })!, { again: says, draw: run } = picked(places, found, draw, { ahead: true }, false);

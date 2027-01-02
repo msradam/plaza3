@@ -22,7 +22,7 @@ test('with no limit a card is dealt as before, and says nothing about time', asy
 	await expect(page.locator('.step h2')).toBeVisible();
 	await expect(page.locator('.step')).not.toContainText(/each way|Stay/);
 	await page.locator('summary').click();
-	await expect(page.locator('.steps')).toContainText('open long enough');
+	await expect(page.locator('.steps')).toContainText('open for 45 minutes or more');
 	await expect(page.locator('.steps')).not.toContainText('that fit in your');
 	await expect(page.locator('.again')).toContainText('Anybody can run this draw again');
 	await expect(page.locator('.again')).not.toContainText('Time limit');

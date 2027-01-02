@@ -961,7 +961,7 @@
 			{#await data.Tell ?? import('#lib/Tell.svelte').then((m) => m.default) then Tell}<Tell {first} {areas} {places} was={was ? places.get(was)?.name : undefined} bind:draft none={storiesDone && !faults.includes(NO_NOTES) && around.every((s) => s.example)} {left} {kept} {now} storyHref={hrefOf} onback={back} {onleft} {onheld} out={approved.some((s) => s.id === left?.id)} />{:catch}<div class="empty lost"><div><h1 tabindex="-1" data-focus>There is no connection right now.</h1><p>This part of plaza³ loads when it is first opened.</p></div><a class="pill" href={ROOT}>Back to plaza³</a></div>{/await}
 		{/key}
 	{:else if view === 'plenty' && Plenty}
-		<Plenty {Rows} cards={hand} {places} more={(p) => (hence ? [about(p)] : row(p, now))} onpick={revisit} onroll={() => surprise()} />
+		<Plenty {Art} cards={hand} {places} more={(p) => (hence ? [about(p)] : row(p, now))} onpick={revisit} onroll={() => surprise()} />
 	{:else if view === 'card' && place && card}
 		<!-- A translator puts its own words in place of ours, and those stay until the whole card is drawn again. -->
 		{#key `${card.href} ${at.has('card')}`}
