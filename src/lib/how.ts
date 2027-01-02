@@ -31,9 +31,9 @@ export function lines({ steps, rested, unmet }: Pick<Dealt, 'steps'> & Partial<P
 /** What a map needs to show a deal being made: the lines above, where each place went, and the place that came out, which is nothing when none did. All of it is the deal's own. */
 export type Trace = { place: string; lines: string[]; steps: number; out: Map<string, number> };
 export function trace(found: Pick<Dealt, 'steps' | 'out'> & Partial<Dealt>, city: string, want: Parameters<typeof lines>[2] = {}): Trace {
-	// A place left out by a folded step goes with the line that step is said in.
-	const to = rows(found.steps);
-	return { place: found.place?.id ?? '', lines: lines(found, city, want, !!found.place), steps: (to.at(-1) ?? -1) + 1, out: new Map([...found.out].map(([id, step]) => [id, to[step]])) };
+	// A place left out by a folded step goes with the line that step is said in. One that lost the draw has the number after the last step, and keeps the one after the last line.
+	const to = rows(found.steps), steps = (to.at(-1) ?? -1) + 1;
+	return { place: found.place?.id ?? '', lines: lines(found, city, want, !!found.place), steps, out: new Map([...found.out].map(([id, step]) => [id, to[step] ?? steps])) };
 }
 /** Past a mile and a half, which is half an hour on foot, few would call it a walk, so only the miles are said. */
 const STROLL = 1.2;

@@ -413,7 +413,8 @@
 			<a class="cup" href="{ROOT}?place={c.place.id}" aria-label={c.story ? `“${headline(c.story)}” ${c.place.name}` : c.place.name} title={c.place.name} inert={!!focus} onfocus={() => reach(c.place.at)} {@attach pinned(c)}><Art disc={c.paint} kind={c.place.kind} /></a>
 		{/each}
 	{/if}
-	{#if map && spot}{#key spot}<div class="spot" {@attach flagged(spot.at)}>{spot.name}</div>{/key}{/if}
+	<!-- Once the drawn place is named, the pill for where the deal started would sit on that name on a small screen, so it steps aside. -->
+	{#if map && spot && !(out && lit.length)}{#key spot}<div class="spot" {@attach flagged(spot.at)}>{spot.name}</div>{/key}{/if}
 	{#if map && (!focus || one)}<div class="views">{#if deep && !focus}<button class="pill white" onclick={turn}>Turn</button>{/if}<button class="pill white" aria-pressed={deep} onclick={stand}>{one ? 'See it in 3D' : '3D map'}</button></div>{/if}
 	{#if hovering}<p class="name" aria-hidden="true">{hovering}</p>{/if}
 	{#if coming}<p class="failed coming">Loading the map</p>{/if}

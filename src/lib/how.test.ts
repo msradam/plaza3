@@ -164,7 +164,7 @@ test('where each place went adds up to the counts, and the lines stand for the s
 	// At every step a map shows as many places as the count beside it says, and at the end the one that was dealt.
 	found.steps.forEach(({ n }, at) => assert.equal(places.filter((p) => !((found.out.get(p.id) ?? Infinity) <= at)).length, n));
 	shown.lines.slice(0, shown.steps).forEach((line, at) => assert.equal(places.filter((p) => !((shown.out.get(p.id) ?? Infinity) <= at)).length, Number(line.split(' ')[0].replaceAll(',', '')), line));
-	assert.deepEqual(places.filter((p) => !shown.out.has(p.id)), [found.place]);
+	assert.deepEqual(places.filter((p) => !((shown.out.get(p.id) ?? Infinity) <= shown.steps)), [found.place]);
 });
 test('a deal that finds nothing still says where the places went, and claims no draw', () => {
 	let miss: Parameters<NonNullable<Want['missed']>>[0] | undefined;
@@ -235,8 +235,9 @@ test('a step that leaves out one or two of a crowd is said with the step before 
 	const steps: Step[] = [{ what: 'all', n: 3419 }, { what: 'open', n: 1544 }, { what: 'shop', n: 1543 }, { what: 'dry', n: 114 }, { what: 'long', n: 112, as: 60 }];
 	assert.deepEqual(lines({ steps }, 'New York'), ['3,419 places in New York', '1,543 open for 45 minutes or more, after leaving out corner shops', '112 after leaving out bars, since it is before 5 pm, and open for 60 minutes or more', 'One drawn']);
 	// On a map, a place goes with the line its step is said in.
-	const shown = trace({ steps, out: new Map([['a', 2], ['b', 3], ['c', 4]]) }, 'New York');
-	assert.deepEqual([shown.steps, [...shown.out]], [3, [['a', 1], ['b', 2], ['c', 2]]]);
+	// One that lost the draw goes with "One drawn".
+	const shown = trace({ steps, out: new Map([['a', 2], ['b', 3], ['c', 4], ['d', 5]]) }, 'New York');
+	assert.deepEqual([shown.steps, [...shown.out]], [3, [['a', 1], ['b', 2], ['c', 2], ['d', 3]]]);
 	// A small deal keeps a line for every step.
 	assert.equal(lines({ steps: [{ what: 'all', n: 3 }, { what: 'open', n: 2 }, { what: 'long', n: 1, as: 60 }] }, 'New York').length, 4);
 });
